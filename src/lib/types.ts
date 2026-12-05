@@ -15,9 +15,17 @@ export type ParticipationType = "on_ground" | "virtual";
 export type ActivityStatus = "pending" | "approved" | "rejected" | "needs_revision";
 export type LogLifecycleStatus = "draft" | "logged" | "exported" | "submitted_to_iou" | "iou_reviewed";
 export type PlanningStatus = "idea" | "planned" | "scheduled" | "active" | "completed" | "archived";
-export type EventType = "webinar" | "booth" | "info_session" | "workshop" | "meeting" | "other";
-export type EventStatus = "draft" | "published" | "completed" | "cancelled";
-export type EventRsvpStatus = "going" | "maybe" | "declined";
+export type EventType =
+  | "webinar"
+  | "workshop"
+  | "outreach"
+  | "meeting"
+  | "training"
+  | "fundraiser"
+  | "social"
+  | "other";
+export type EventStatus = "draft" | "scheduled" | "live" | "completed" | "cancelled";
+export type EventRsvpStatus = "going" | "interested" | "cancelled";
 export type RsvpStatus = EventRsvpStatus;
 export type AwarenessReportStatus = "draft" | "submitted" | "returned" | "accepted";
 export type AnnouncementScope = "global" | "committee";

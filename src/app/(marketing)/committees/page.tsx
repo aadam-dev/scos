@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { CommitteesMap } from "@/components/map/committees-map";
-import { COMMITTEE_SEEDS } from "@/content/committees-seed";
+import { getCommitteeMapItems } from "@/lib/committee-map";
 import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -11,8 +11,8 @@ export const metadata: Metadata = {
     "Interactive map of IOU Student Committees worldwide, including Palestine. Self-hosted — no Google Maps.",
 };
 
-export default function CommitteesPage() {
-  const committees = COMMITTEE_SEEDS.filter((c) => c.is_public && c.status === "active");
+export default async function CommitteesPage() {
+  const committees = await getCommitteeMapItems();
 
   return (
     <div className="bg-[color:var(--bg,var(--paper))]">

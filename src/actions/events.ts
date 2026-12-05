@@ -9,7 +9,16 @@ import type { ActionResult } from "@/lib/types";
 const eventSchema = z.object({
   title: z.string().min(3),
   summary: z.string().min(10),
-  eventType: z.enum(["webinar", "booth", "info_session", "workshop", "meeting", "other"]),
+  eventType: z.enum([
+    "webinar",
+    "workshop",
+    "outreach",
+    "meeting",
+    "training",
+    "fundraiser",
+    "social",
+    "other",
+  ]),
   startsAt: z.string().min(1),
   endsAt: z.string().optional(),
   timezone: z.string().default("Africa/Accra"),
@@ -47,7 +56,7 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
     title: parsed.data.title,
     summary: parsed.data.summary,
     event_type: parsed.data.eventType,
-    status: parsed.data.publish ? "published" : "draft",
+    status: parsed.data.publish ? "scheduled" : "draft",
     published: Boolean(parsed.data.publish),
     starts_at: new Date(parsed.data.startsAt).toISOString(),
     ends_at: parsed.data.endsAt ? new Date(parsed.data.endsAt).toISOString() : null,
@@ -71,22 +80,33 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
 
 export async function publishEvent(formData: FormData): Promise<ActionResult> {
   await requireAdminProfile();
-  const id = String(formData.get("eventId") || "");
+  const id = String(formData.get("eventId") || formData.get("id") || "");
+  const intent = String(formData.get("intent") || "publish");
   if (!id) return { ok: false, message: "Missing event." };
+  const patch =
+    intent === "cancel"
+      ? { published: false, status: "cancelled" as const }
+      : intent === "unpublish"
+        ? { published: false, status: "draft" as const }
+        : { published: true, status: "scheduled" as const };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("events")
-    .update({ published: true, status: "published" })
-    .eq("id", id);
+  const { error } = await supabase.from("events").update(patch).eq("id", id);
   if (error) return { ok: false, message: error.message };
   revalidateEvents();
-  return { ok: true, message: "Event published." };
+  return {
+    ok: true,
+    message: intent === "cancel" ? "Event cancelled." : intent === "unpublish" ? "Event unpublished." : "Event published.",
+  };
 }
 
 export async function rsvpEvent(formData: FormData): Promise<ActionResult> {
   const profile = await requireProfile();
   const eventId = String(formData.get("eventId") || "");
-  const status = (String(formData.get("status") || "going") as "going" | "maybe" | "declined");
+  const raw = String(formData.get("status") || "going");
+  const status = raw === "maybe" ? "interested" : raw === "declined" ? "cancelled" : raw;
+  if (!["going", "interested", "cancelled"].includes(status)) {
+    return { ok: false, message: "Choose going, interested, or cancelled." };
+  }
   if (!eventId) return { ok: false, message: "Missing event." };
   const supabase = await createClient();
   const { error } = await supabase.from("event_rsvps").upsert(
@@ -100,7 +120,7 @@ export async function rsvpEvent(formData: FormData): Promise<ActionResult> {
 
 export async function rsvpToEvent(
   eventId: string,
-  status: "going" | "maybe" | "declined" = "going"
+  status: "going" | "interested" | "cancelled" = "going"
 ): Promise<ActionResult> {
   const fd = new FormData();
   fd.set("eventId", eventId);
@@ -109,17 +129,22 @@ export async function rsvpToEvent(
 }
 
 export async function markAttendance(formData: FormData): Promise<ActionResult> {
-  await requireAdminProfile();
+  const admin = await requireAdminProfile();
   const eventId = String(formData.get("eventId") || "");
   const profileId = String(formData.get("profileId") || formData.get("memberId") || "");
   const attended = formData.get("attended") === "on" || formData.get("attended") === "true";
   if (!eventId || !profileId) return { ok: false, message: "Missing RSVP target." };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("event_rsvps")
-    .update({ attended })
-    .eq("event_id", eventId)
-    .eq("profile_id", profileId);
+  const { error } = await supabase.from("event_attendance").upsert(
+    {
+      event_id: eventId,
+      profile_id: profileId,
+      attended,
+      marked_by: admin.id,
+      marked_at: new Date().toISOString(),
+    },
+    { onConflict: "event_id,profile_id" },
+  );
   if (error) return { ok: false, message: error.message };
   revalidateEvents();
   return { ok: true, message: attended ? "Marked attended." : "Attendance cleared." };

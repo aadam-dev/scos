@@ -21,8 +21,8 @@ export async function getCommitteeMapItems(): Promise<CommitteeMapItem[]> {
   try {
     const supabase = await createClient();
     const { data, error } = await supabase
-      .from("committees")
-      .select("name, slug, city, country_code, lat, lon, chair_name, is_placeholder")
+      .from("public_committees")
+      .select("name, slug, city, country_code, lat, lon, is_placeholder")
       .order("name");
     if (error || !data?.length) return COMMITTEE_SEEDS;
 
