@@ -24,6 +24,7 @@ import {
   FileText,
   ChevronRight,
 } from "lucide-react";
+import { DashboardTour } from "@/components/tour/dashboard-tour";
 
 export default async function DashboardPage() {
   const profile = await getCurrentProfile();
@@ -70,8 +71,12 @@ export default async function DashboardPage() {
     .toUpperCase()
     .slice(0, 2) || "U";
 
+  const tourState = (profile.tour_progress as { member?: { event?: string } } | null)?.member;
+  const tourDone = tourState?.event === "completed" || tourState?.event === "dismissed";
+
   return (
-    <div className="space-y-6 animate-in">
+    <div className="space-y-6 animate-in" data-tour="dashboard">
+      <DashboardTour initialCompleted={tourDone} />
       {/* Welcome Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-4">

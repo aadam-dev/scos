@@ -19,4 +19,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
+      - run: npm run test:palestine
+      - run: npm run test:rls
+      - run: npm run test:awareness
       - run: npm run build
+    # E2E against a live server is optional; enable when PLAYWRIGHT_BASE_URL + staging are set.
+    # - run: npx playwright install --with-deps chromium
+    # - run: npm run test:e2e

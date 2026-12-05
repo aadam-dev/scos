@@ -8,10 +8,18 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:verify": "node scripts/db-verify.mjs",
+    "map:fetch": "node tools/geo/fetch-world-tiles.mjs",
+    "test:e2e": "playwright test",
+    "test:rls": "vitest run src/lib/rls",
+    "test:palestine": "vitest run src/lib/geo",
+    "test:awareness": "vitest run src/lib/awareness-state.test.ts",
+    "test:load": "echo 'Run with k6: k6 run load/awareness-deadline.js'"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
+    "@protomaps/basemaps": "^5.7.2",
     "@react-pdf/renderer": "^4.4.0",
     "@supabase/ssr": "^0.10.0",
     "@supabase/supabase-js": "^2.102.1",
@@ -20,7 +28,9 @@
     "exceljs": "^4.4.0",
     "framer-motion": "^12.40.0",
     "lucide-react": "^1.17.0",
+    "maplibre-gl": "^6.21.0",
     "next": "^15.5.18",
+    "pmtiles": "^4.5.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "resend": "^6.12.4",
@@ -30,6 +40,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

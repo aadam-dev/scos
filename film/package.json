@@ -1,0 +1,24 @@
+{
+  "name": "@scos/film",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Remotion project for the SCOS pitch, walkthrough and workflow films. Declared only — run `npm install` inside film/ when you are ready to render.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:pitch": "remotion render src/index.ts Pitch out/scos-pitch.mp4",
+    "render:walkthrough": "remotion render src/index.ts Walkthrough out/scos-walkthrough.mp4",
+    "render:workflows": "node scripts/render-workflows.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "^19",
+    "typescript": "^5"
+  }
+}

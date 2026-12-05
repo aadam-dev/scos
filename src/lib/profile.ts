@@ -5,8 +5,8 @@ import { isActiveMember, type ActiveProfile } from "./profile-client";
 
 export { isActiveMember, type ActiveProfile };
 
-const PROFILE_FIELDS =
-  "id, committee_id, full_name, email, role, joined_date, bio, orientation_completed_at, membership_status";
+/** Prefer star so new columns appear after migrations without breaking older DBs mid-rollout. */
+const PROFILE_FIELDS = "*";
 
 export async function getCurrentProfile() {
   const supabase = await createClient();
@@ -55,6 +55,27 @@ export async function requireAdminProfile() {
   const profile = await requireProfile();
   if (!["chair", "secretary"].includes(profile.role as CommitteeRole)) {
     redirect("/");
+  }
+  return profile;
+}
+
+/** Chair, secretary, or committee treasurer may manage the finance ledger. */
+export async function requireFinanceProfile() {
+  const profile = await requireProfile();
+  const isAdmin = ["chair", "secretary"].includes(profile.role as CommitteeRole);
+  const isTreasurer = profile.position === "treasurer";
+  if (!isAdmin && !isTreasurer) {
+    redirect("/dashboard?message=Finance access is for chairs, secretaries and treasurers.");
+  }
+  return profile;
+}
+
+export async function requireOfficerProfile() {
+  const { user, profile } = await getAuthProfileState();
+  if (!user) redirect("/login");
+  if (!profile) redirect("/login?message=Profile not ready.");
+  if (profile.platform_role !== "officer") {
+    redirect("/dashboard?message=Officer access required.");
   }
   return profile;
 }

@@ -80,6 +80,12 @@ export default async function ActivitiesPage({ searchParams }: ActivitiesPagePro
               Download PDF
             </Button>
           </Link>
+          <Link href="/api/exports/certificate">
+            <Button variant="outline" className="border-ink-300">
+              <Download className="mr-2 h-4 w-4" />
+              Certificate
+            </Button>
+          </Link>
           <Link href="/activities/new">
             <Button className="bg-brand-700 text-white hover:bg-brand-800">
               <Plus className="mr-2 h-4 w-4" />

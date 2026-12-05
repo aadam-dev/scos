@@ -290,38 +290,74 @@ export type Database = {
       committees: {
         Row: {
           chair_name: string
+          city: string | null
+          country: string | null
+          country_code: string | null
           created_at: string
+          founded_on: string | null
           id: string
+          is_active: boolean
+          is_placeholder: boolean
+          is_public: boolean
+          lat: number | null
           location: string
           logo_url: string | null
+          lon: number | null
           name: string
+          region: string | null
           secretary_name: string
           semester_end: string
           semester_start: string
+          slug: string | null
+          status: Database["public"]["Enums"]["committee_status"]
           updated_at: string
         }
         Insert: {
           chair_name: string
+          city?: string | null
+          country?: string | null
+          country_code?: string | null
           created_at?: string
+          founded_on?: string | null
           id?: string
+          is_active?: boolean
+          is_placeholder?: boolean
+          is_public?: boolean
+          lat?: number | null
           location: string
           logo_url?: string | null
+          lon?: number | null
           name: string
+          region?: string | null
           secretary_name: string
           semester_end: string
           semester_start: string
+          slug?: string | null
+          status?: Database["public"]["Enums"]["committee_status"]
           updated_at?: string
         }
         Update: {
           chair_name?: string
+          city?: string | null
+          country?: string | null
+          country_code?: string | null
           created_at?: string
+          founded_on?: string | null
           id?: string
+          is_active?: boolean
+          is_placeholder?: boolean
+          is_public?: boolean
+          lat?: number | null
           location?: string
           logo_url?: string | null
+          lon?: number | null
           name?: string
+          region?: string | null
           secretary_name?: string
           semester_end?: string
           semester_start?: string
+          slug?: string | null
+          status?: Database["public"]["Enums"]["committee_status"]
           updated_at?: string
         }
         Relationships: []
@@ -809,10 +845,13 @@ export type Database = {
           academy_quiz_passed_at: string | null
           academy_quiz_score: number | null
           phone: string | null
+          platform_role: Database["public"]["Enums"]["platform_role"]
+          position: Database["public"]["Enums"]["committee_position"]
           preferred_positions: string[]
           program_type: string | null
           role: Database["public"]["Enums"]["committee_role"]
           target_hours: number | null
+          tour_progress: Json | null
           updated_at: string
         }
         Insert: {
@@ -829,10 +868,13 @@ export type Database = {
           academy_quiz_passed_at?: string | null
           academy_quiz_score?: number | null
           phone?: string | null
+          platform_role?: Database["public"]["Enums"]["platform_role"]
+          position?: Database["public"]["Enums"]["committee_position"]
           preferred_positions?: string[]
           program_type?: string | null
           role?: Database["public"]["Enums"]["committee_role"]
           target_hours?: number | null
+          tour_progress?: Json | null
           updated_at?: string
         }
         Update: {
@@ -849,10 +891,13 @@ export type Database = {
           academy_quiz_passed_at?: string | null
           academy_quiz_score?: number | null
           phone?: string | null
+          platform_role?: Database["public"]["Enums"]["platform_role"]
+          position?: Database["public"]["Enums"]["committee_position"]
           preferred_positions?: string[]
           program_type?: string | null
           role?: Database["public"]["Enums"]["committee_role"]
           target_hours?: number | null
+          tour_progress?: Json | null
           updated_at?: string
         }
         Relationships: [
@@ -1114,6 +1159,533 @@ export type Database = {
         }
         Relationships: []
       }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          committee_id: string | null
+          created_at: string
+          entity_id: string | null
+          entity_type: string
+          id: string
+          meta: Json
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          committee_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type: string
+          id?: string
+          meta?: Json
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          committee_id?: string | null
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string
+          id?: string
+          meta?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "audit_log_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "audit_log_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          audience: string | null
+          committee_id: string | null
+          contact_email: string | null
+          created_at: string
+          created_by: string | null
+          ends_at: string | null
+          event_type: Database["public"]["Enums"]["event_type"]
+          hours_suggest: number | null
+          id: string
+          join_url: string | null
+          location: string | null
+          published: boolean
+          registration_url: string | null
+          starts_at: string
+          status: Database["public"]["Enums"]["event_status"]
+          summary: string
+          timezone: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          audience?: string | null
+          committee_id?: string | null
+          contact_email?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          event_type?: Database["public"]["Enums"]["event_type"]
+          hours_suggest?: number | null
+          id?: string
+          join_url?: string | null
+          location?: string | null
+          published?: boolean
+          registration_url?: string | null
+          starts_at: string
+          status?: Database["public"]["Enums"]["event_status"]
+          summary?: string
+          timezone?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          audience?: string | null
+          committee_id?: string | null
+          contact_email?: string | null
+          created_at?: string
+          created_by?: string | null
+          ends_at?: string | null
+          event_type?: Database["public"]["Enums"]["event_type"]
+          hours_suggest?: number | null
+          id?: string
+          join_url?: string | null
+          location?: string | null
+          published?: boolean
+          registration_url?: string | null
+          starts_at?: string
+          status?: Database["public"]["Enums"]["event_status"]
+          summary?: string
+          timezone?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_rsvps: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          profile_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          profile_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          profile_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_rsvps_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_rsvps_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "event_rsvps_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      awareness_cycles: {
+        Row: {
+          created_at: string
+          deadline: string | null
+          ends_on: string
+          id: string
+          opened_by: string | null
+          starts_on: string
+          template: Json
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          deadline?: string | null
+          ends_on: string
+          id?: string
+          opened_by?: string | null
+          starts_on: string
+          template?: Json
+          title: string
+        }
+        Update: {
+          created_at?: string
+          deadline?: string | null
+          ends_on?: string
+          id?: string
+          opened_by?: string | null
+          starts_on?: string
+          template?: Json
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "awareness_cycles_opened_by_fkey"
+            columns: ["opened_by"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "awareness_cycles_opened_by_fkey"
+            columns: ["opened_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      awareness_reports: {
+        Row: {
+          activities: Json
+          committee_id: string
+          created_at: string
+          cycle_id: string
+          evidence_paths: string[]
+          funds: Json
+          id: string
+          lessons: string | null
+          officer_notes: string | null
+          reach: Json
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["awareness_report_status"]
+          submitted_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          activities?: Json
+          committee_id: string
+          created_at?: string
+          cycle_id: string
+          evidence_paths?: string[]
+          funds?: Json
+          id?: string
+          lessons?: string | null
+          officer_notes?: string | null
+          reach?: Json
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["awareness_report_status"]
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          activities?: Json
+          committee_id?: string
+          created_at?: string
+          cycle_id?: string
+          evidence_paths?: string[]
+          funds?: Json
+          id?: string
+          lessons?: string | null
+          officer_notes?: string | null
+          reach?: Json
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["awareness_report_status"]
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "awareness_reports_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "awareness_reports_cycle_id_fkey"
+            columns: ["cycle_id"]
+            isOneToOne: false
+            referencedRelation: "awareness_cycles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "awareness_reports_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "awareness_reports_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      announcements: {
+        Row: {
+          body: string
+          committee_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          published_at: string | null
+          scope: string
+          title: string
+        }
+        Insert: {
+          body: string
+          committee_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          published_at?: string | null
+          scope: string
+          title: string
+        }
+        Update: {
+          body?: string
+          committee_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          published_at?: string | null
+          scope?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "announcements_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "announcements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "announcements_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_entries: {
+        Row: {
+          amount: number
+          campaign: string | null
+          committee_id: string
+          created_at: string
+          created_by: string | null
+          currency: string
+          entry_type: string
+          id: string
+          note: string | null
+          receipt_path: string | null
+        }
+        Insert: {
+          amount: number
+          campaign?: string | null
+          committee_id: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          entry_type: string
+          id?: string
+          note?: string | null
+          receipt_path?: string | null
+        }
+        Update: {
+          amount?: number
+          campaign?: string | null
+          committee_id?: string
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          entry_type?: string
+          id?: string
+          note?: string | null
+          receipt_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_entries_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "finance_entries_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      officer_invites: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          id: string
+          invited_by: string | null
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          email: string
+          id?: string
+          invited_by?: string | null
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "officer_invites_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "officer_invites_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      committee_invites: {
+        Row: {
+          accepted_at: string | null
+          committee_id: string
+          created_at: string
+          email: string
+          id: string
+          invited_by: string | null
+          role: Database["public"]["Enums"]["committee_role"]
+        }
+        Insert: {
+          accepted_at?: string | null
+          committee_id: string
+          created_at?: string
+          email: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["committee_role"]
+        }
+        Update: {
+          accepted_at?: string | null
+          committee_id?: string
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["committee_role"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "committee_invites_committee_id_fkey"
+            columns: ["committee_id"]
+            isOneToOne: false
+            referencedRelation: "committees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "committee_invites_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "member_semester_stats"
+            referencedColumns: ["member_id"]
+          },
+          {
+            foreignKeyName: "committee_invites_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       member_semester_stats: {
@@ -1136,18 +1708,36 @@ export type Database = {
           },
         ]
       }
+      public_committees: {
+        Row: {
+          city: string | null
+          country: string | null
+          country_code: string | null
+          founded_on: string | null
+          id: string | null
+          is_placeholder: boolean | null
+          lat: number | null
+          lon: number | null
+          name: string | null
+          slug: string | null
+          status: Database["public"]["Enums"]["committee_status"] | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       calculate_member_attendance_rate: {
         Args: { p_committee_id: string; p_member_id: string }
         Returns: number
       }
+      can_read_committee: { Args: { cid: string }; Returns: boolean }
       current_user_committee_id: { Args: never; Returns: string }
       current_user_role: {
         Args: never
         Returns: Database["public"]["Enums"]["committee_role"]
       }
       is_committee_admin: { Args: never; Returns: boolean }
+      is_sc_officer: { Args: never; Returns: boolean }
       refresh_hours_log_for_activity: {
         Args: { p_activity_id: string }
         Returns: undefined
@@ -1158,8 +1748,28 @@ export type Database = {
       activity_status: "pending" | "approved" | "rejected" | "needs_revision"
       attendance_mode: "button" | "code"
       attendance_status: "present" | "absent" | "excused"
+      awareness_report_status: "draft" | "submitted" | "returned" | "accepted"
+      committee_position:
+        | "none"
+        | "vice_chair"
+        | "assistant_secretary"
+        | "treasurer"
+        | "outreach"
+        | "events"
+        | "it"
       committee_role: "chair" | "secretary" | "member"
+      committee_status: "draft" | "active" | "paused" | "archived"
       email_event_status: "queued" | "sent" | "failed" | "cancelled"
+      event_status: "draft" | "scheduled" | "live" | "completed" | "cancelled"
+      event_type:
+        | "webinar"
+        | "workshop"
+        | "outreach"
+        | "meeting"
+        | "training"
+        | "fundraiser"
+        | "social"
+        | "other"
       hours_source_type: "activity" | "attendance_bonus"
       log_lifecycle_status:
         | "draft"
@@ -1174,6 +1784,7 @@ export type Database = {
         | "active"
         | "completed"
         | "archived"
+      platform_role: "member" | "officer"
       intake_status: "new" | "contacted" | "accepted" | "declined"
       internship_track: "local_internship" | "volunteer"
       asset_category:
@@ -1314,8 +1925,30 @@ export const Constants = {
       activity_status: ["pending", "approved", "rejected", "needs_revision"],
       attendance_mode: ["button", "code"],
       attendance_status: ["present", "absent", "excused"],
+      awareness_report_status: ["draft", "submitted", "returned", "accepted"],
+      committee_position: [
+        "none",
+        "vice_chair",
+        "assistant_secretary",
+        "treasurer",
+        "outreach",
+        "events",
+        "it",
+      ],
       committee_role: ["chair", "secretary", "member"],
+      committee_status: ["draft", "active", "paused", "archived"],
       email_event_status: ["queued", "sent", "failed", "cancelled"],
+      event_status: ["draft", "scheduled", "live", "completed", "cancelled"],
+      event_type: [
+        "webinar",
+        "workshop",
+        "outreach",
+        "meeting",
+        "training",
+        "fundraiser",
+        "social",
+        "other",
+      ],
       hours_source_type: ["activity", "attendance_bonus"],
       log_lifecycle_status: [
         "draft",
@@ -1332,6 +1965,7 @@ export const Constants = {
         "completed",
         "archived",
       ],
+      platform_role: ["member", "officer"],
     },
   },
 } as const

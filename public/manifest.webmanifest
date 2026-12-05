@@ -1,0 +1,26 @@
+{
+  "name": "SCOS — Student Committee Operating System",
+  "short_name": "SCOS",
+  "description": "Meetings, hours, events and Awareness Month for IOU Student Committees.",
+  "id": "/",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f1ea",
+  "theme_color": "#1f6fd4",
+  "lang": "en",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Log hours", "url": "/activities/new" },
+    { "name": "Events", "url": "/events" },
+    { "name": "Committees map", "url": "/committees" }
+  ]
+}

@@ -16,6 +16,10 @@ const PUBLIC_PREFIXES = [
   "/outreach",
   "/internships",
   "/webinars",
+  "/events",
+  "/demo",
+  "/impact",
+  "/map",
 ];
 const MEMBERSHIP_PATHS = ["/membership"];
 const ONBOARDING_PATHS = ["/orientation", "/onboarding"];
@@ -72,7 +76,7 @@ export async function updateSession(request: NextRequest) {
     pathname.includes(".");
   const isApiRoute = pathname.startsWith("/api/");
 
-  if (!user && !publicPath && !isAsset) {
+  if (!user && !publicPath && !isAsset && !isApiRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirectedFrom", pathname);

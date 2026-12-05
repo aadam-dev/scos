@@ -9,10 +9,11 @@ import { Menu } from "lucide-react";
 
 const navigation = [
   { name: "About", href: "/about" },
+  { name: "Map", href: "/committees" },
+  { name: "Events", href: "/events" },
   { name: "Roles", href: "/roles" },
   { name: "Webinars", href: "/webinars" },
-  { name: "Outreach", href: "/outreach" },
-  { name: "Internships", href: "/internships" },
+  { name: "Demo", href: "/demo" },
   { name: "Journal", href: "/journal" },
 ];
 

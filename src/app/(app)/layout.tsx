@@ -1,5 +1,7 @@
 import { AppShell } from "@/components/layout/app-shell";
+import { CommandPalette } from "@/components/layout/command-palette";
 import { PoweredByAadam } from "@/components/layout/powered-by-aadam";
+import { getRequestLocale } from "@/lib/i18n/locale";
 import { getCurrentProfile } from "@/lib/profile";
 
 export default async function AppLayout({
@@ -7,15 +9,14 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const profile = await getCurrentProfile();
+  const [profile, locale] = await Promise.all([getCurrentProfile(), getRequestLocale()]);
 
   return (
-    <div className="flex min-h-full flex-col bg-background pb-20 md:pb-0">
-      <AppShell profile={profile} />
-      <main className="mx-auto w-full max-w-6xl flex-1 p-4 md:p-6">
+    <>
+      <CommandPalette />
+      <AppShell profile={profile} locale={locale} footer={<PoweredByAadam />}>
         {children}
-      </main>
-      <PoweredByAadam />
-    </div>
+      </AppShell>
+    </>
   );
 }

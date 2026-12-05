@@ -48,3 +48,11 @@ CLAUDE.md
 
 # local supabase overrides (link your own project locally)
 supabase/.temp/
+
+# film (Remotion) — install and render outputs are local
+film/node_modules/
+film/out/
+
+# playwright
+/test-results/
+/playwright-report/
