@@ -23,8 +23,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="kente-divider absolute inset-x-0 top-0" />
         <BrandLogo href="/" size="lg" tone="dark" />
         <div className="max-w-md">
-          <p className="text-xs uppercase tracking-[0.2em] text-white/60">Workspace</p>
-          <h1 className="mt-4 font-display text-5xl leading-[0.95]">Sign in to the committee you keep.</h1>
+          <h1 className="font-display text-5xl leading-[0.95]">Sign in to the committee you keep.</h1>
           <p className="mt-5 text-base leading-relaxed text-white/70">
             Google for people on a real roster. During the pitch, the demo roles on the right open the same screens with synthetic Accra data.
           </p>

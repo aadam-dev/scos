@@ -48,8 +48,7 @@ export function MarketingFooter() {
           <div className="col-span-2 md:col-span-1">
             <BrandLogo size="sm" showWordmark={false} tone="dark" />
             <p className="mt-3 text-sm leading-relaxed text-ink-400">
-              The Ghana Accra Student Committee workspace for planning, meetings, service hours,
-              and continuity across SC generations.
+              The operating system for IOU Student Committees: meetings, service hours, events, and a record the next team can inherit.
             </p>
           </div>
 
