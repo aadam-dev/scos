@@ -25,9 +25,9 @@ export default async function CommitteesPage() {
             Student Committees on the map
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-            Every SC that runs on SCOS. The basemap is self-hosted OpenStreetMap tiles —
-            not Google — so Palestine stays labelled. Pins marked approximate are placeholders
-            until chairs confirm coordinates.
+            Every SC that runs on SCOS. The basemap is OpenStreetMap, and Palestine is drawn
+            and labelled by us. Pins marked approximate are placeholders until chairs confirm
+            coordinates.
           </p>
         </div>
       </section>

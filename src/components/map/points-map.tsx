@@ -157,7 +157,7 @@ export function PointsMap({
           layout: {
             "text-field": ["get", "name"],
             "text-size": ["case", ["==", ["get", "code"], "PS"], 13, 11],
-            "text-font": ["Open Sans Regular", "Arial Unicode MS Regular"],
+            "text-font": ["Noto Sans Regular"],
             "text-allow-overlap": false,
           },
           paint: {
@@ -232,6 +232,7 @@ export function PointsMap({
       map.on("load", () => {
         overlay();
         fitAll(map, pointsRef.current, false);
+        map.resize();
         setReady(true);
       });
 
@@ -302,8 +303,8 @@ export function PointsMap({
   }, [points]);
 
   return (
-    <div className={className}>
-      <div ref={box} role="region" aria-label={label} className="h-full w-full" />
+    <div className={`relative h-full w-full ${className ?? ""}`}>
+      <div ref={box} role="region" aria-label={label} className="absolute inset-0" />
       {!ready ? <div className="skeleton absolute inset-0 animate-pulse bg-muted" aria-hidden /> : null}
       {hover ? (
         <div

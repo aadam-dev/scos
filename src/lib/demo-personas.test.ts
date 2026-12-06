@@ -22,6 +22,7 @@ describe("demo persona gate", () => {
   });
 
   it("rejects unknown persona keys", () => {
+    expect(personaByKey("officer")?.name).toBe("Sister Noor");
     expect(personaByKey("officer")?.platformRole).toBe("officer");
     expect(personaByKey("root")).toBeNull();
   });

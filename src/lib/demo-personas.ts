@@ -58,8 +58,8 @@ export const DEMO_PERSONAS: DemoPersona[] = [
   },
   {
     key: "officer",
-    name: "Youssef Hamdan",
-    email: `youssef.hamdan${DEMO_EMAIL_DOMAIN}`,
+    name: "Sister Noor",
+    email: `sister.noor${DEMO_EMAIL_DOMAIN}`,
     role: "member",
     position: "none",
     platformRole: "officer",

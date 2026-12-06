@@ -8,6 +8,8 @@ import type { LngLatBoundsLike, Map as MlMap, StyleSpecification } from "maplibr
  */
 
 export const MAP_TILES_URL = "/map/tiles.pmtiles";
+/** Used when the self-hosted archive is not deployed. Palestine is still drawn by us. */
+export const REMOTE_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 export const WORLD: [[number, number], [number, number]] = [
   [-170, -55],
   [190, 75],
@@ -111,7 +113,7 @@ export async function createMap(
   const usedTiles = await tilesAvailable();
   const map = new ml.Map({
     container,
-    style: usedTiles ? styleFor(bm, isDark()) : solidStyle(isDark()),
+    style: usedTiles ? styleFor(bm, isDark()) : REMOTE_STYLE_URL,
     ...(opts.center
       ? { center: opts.center, zoom: opts.zoom ?? 2 }
       : { bounds: opts.bounds ?? WORLD, fitBoundsOptions: { padding: 24 } }),

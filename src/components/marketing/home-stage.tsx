@@ -147,7 +147,7 @@ export function HomeStage() {
           </h2>
           <div>
             <p className="max-w-prose text-ink-2">
-              The public map is self-hosted. Country names come from our list, and the Palestine overlay is drawn and labelled on purpose.
+              Country names on the overlay come from our list, and Palestine is drawn and labelled on purpose.
             </p>
             <ul className="mt-8 border-t border-line">
               {ledger.map(([name, city, note]) => (
