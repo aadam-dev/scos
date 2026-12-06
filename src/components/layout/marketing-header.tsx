@@ -8,21 +8,18 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { Menu } from "lucide-react";
 
 const navigation = [
-  { name: "About", href: "/about" },
   { name: "Map", href: "/committees" },
   { name: "Events", href: "/events" },
-  { name: "Roles", href: "/roles" },
-  { name: "Webinars", href: "/webinars" },
+  { name: "Impact", href: "/impact" },
   { name: "Demo", href: "/demo" },
-  { name: "Journal", href: "/journal" },
 ];
 
 export function MarketingHeader() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-ink-200/80 bg-paper/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 w-full border-b border-line/80 bg-bg/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <BrandLogo size="md" />
 
         <nav className="hidden items-center gap-1 md:flex">
@@ -30,7 +27,7 @@ export function MarketingHeader() {
             <Link
               key={item.name}
               href={item.href}
-              className="rounded-md px-3 py-2 text-sm font-medium text-ink-600 transition-colors hover:bg-brand-50 hover:text-brand-800"
+              className="rounded-full px-3 py-2 text-sm text-ink-2 transition-colors duration-200 hover:bg-surface hover:text-ink"
             >
               {item.name}
             </Link>
@@ -44,7 +41,7 @@ export function MarketingHeader() {
             </Button>
           </Link>
           <Link href="/login">
-            <Button className="bg-brand-600 text-white hover:bg-brand-700">Sign in</Button>
+            <Button className="rounded-full bg-ink text-white hover:bg-brand">Sign in</Button>
           </Link>
         </div>
 
@@ -74,7 +71,7 @@ export function MarketingHeader() {
                 Contact
               </Link>
               <Link href="/login" onClick={() => setIsOpen(false)} className="mt-4">
-                <Button className="w-full bg-brand-600 text-white hover:bg-brand-700">Sign in</Button>
+                <Button className="w-full rounded-full bg-ink text-white hover:bg-brand">Sign in</Button>
               </Link>
             </nav>
           </SheetContent>
