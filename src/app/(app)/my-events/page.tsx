@@ -12,6 +12,11 @@ import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Events - SCOS" };
 
+/** Events that started up to three hours ago still count as current. */
+function currentWindowStart() {
+  return new Date(Date.now() - 3 * 3_600_000).toISOString();
+}
+
 /** Member events live at /my-events; public calendar owns /events. */
 export default async function MemberEventsPage() {
   const profile = await requireProfile();
@@ -21,7 +26,7 @@ export default async function MemberEventsPage() {
     .from("events")
     .select("id, title, summary, starts_at, timezone, location, join_url, event_type, published")
     .eq("published", true)
-    .gte("starts_at", new Date(Date.now() - 3 * 3_600_000).toISOString())
+    .gte("starts_at", currentWindowStart())
     .or(`committee_id.eq.${profile.committee_id},committee_id.is.null`)
     .order("starts_at", { ascending: true });
 

@@ -13,11 +13,7 @@ function useCountUp(target: number, active: boolean, reduce: boolean | null) {
   const [value, setValue] = useState(reduce ? target : 0);
 
   useEffect(() => {
-    if (!active) return;
-    if (reduce) {
-      setValue(target);
-      return;
-    }
+    if (!active || reduce) return;
     const start = performance.now();
     const duration = 1200;
     let frame = 0;
@@ -31,7 +27,7 @@ function useCountUp(target: number, active: boolean, reduce: boolean | null) {
     return () => cancelAnimationFrame(frame);
   }, [active, reduce, target]);
 
-  return value;
+  return reduce ? target : value;
 }
 
 function StatCard({

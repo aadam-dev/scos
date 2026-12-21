@@ -51,7 +51,13 @@ export function CommandPalette() {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((value) => !value);
+        setOpen((value) => {
+          if (!value) {
+            setQuery("");
+            setActive(0);
+          }
+          return !value;
+        });
       } else if (event.key === "Escape") {
         setOpen(false);
       }
@@ -61,11 +67,7 @@ export function CommandPalette() {
   }, []);
 
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setActive(0);
-      inputRef.current?.focus();
-    }
+    if (open) inputRef.current?.focus();
   }, [open]);
 
   function go(route: PaletteRoute | undefined) {

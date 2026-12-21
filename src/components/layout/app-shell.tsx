@@ -168,11 +168,14 @@ export function AppShell({ profile, locale = "en", children, footer }: AppShellP
 
   // Restore after mount so server and first client render agree.
   useEffect(() => {
-    try {
-      if (window.localStorage.getItem(RAIL_STORAGE_KEY) === "1") setCollapsed(true);
-    } catch {
-      /* storage unavailable: keep default */
-    }
+    const frame = requestAnimationFrame(() => {
+      try {
+        if (window.localStorage.getItem(RAIL_STORAGE_KEY) === "1") setCollapsed(true);
+      } catch {
+        /* storage unavailable: keep default */
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function toggleRail() {
