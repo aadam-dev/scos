@@ -23,7 +23,7 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <div data-tour="page-header" className={cn("enter-head flex flex-wrap items-end justify-between gap-4 px-4 pt-7 pb-1 sm:px-8", className)}>
+    <div data-tour="page-header" className={cn("enter-head flex flex-wrap items-end justify-between gap-4 pb-1", className)}>
       <div className="grid min-w-0 gap-1">
         {back || meta ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">

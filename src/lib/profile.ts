@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { CommitteeRole, Profile } from "@/lib/types";
@@ -8,7 +9,8 @@ export { isActiveMember, type ActiveProfile };
 /** Prefer star so new columns appear after migrations without breaking older DBs mid-rollout. */
 const PROFILE_FIELDS = "*";
 
-export async function getCurrentProfile() {
+/** Cached per request: the layout, the page and its helpers ask once between them. */
+export const getCurrentProfile = cache(async function getCurrentProfile() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -23,9 +25,9 @@ export async function getCurrentProfile() {
     .single();
 
   return data as Profile | null;
-}
+});
 
-export async function getAuthProfileState() {
+export const getAuthProfileState = cache(async function getAuthProfileState() {
   const supabase = await createClient();
   const {
     data: { user },
@@ -40,7 +42,7 @@ export async function getAuthProfileState() {
     .single();
 
   return { user, profile: profile as Profile | null };
-}
+});
 
 
 export async function requireProfile(): Promise<ActiveProfile> {

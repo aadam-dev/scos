@@ -1,23 +1,17 @@
 import { AppShell } from "@/components/layout/app-shell";
-import { CommandPalette } from "@/components/layout/command-palette";
 import { DemoBanner } from "@/components/layout/demo-banner";
 import { PoweredByAadam } from "@/components/layout/powered-by-aadam";
 import { isDemoPersonaEmail } from "@/lib/demo-personas";
 import { getRequestLocale } from "@/lib/i18n/locale";
-import { getCurrentProfile } from "@/lib/profile";
+import { getShellData } from "@/lib/shell";
 
-export default async function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  const [profile, locale] = await Promise.all([getCurrentProfile(), getRequestLocale()]);
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const [{ profile, apps, card, badges }, locale] = await Promise.all([getShellData(), getRequestLocale()]);
 
   return (
     <>
       {isDemoPersonaEmail(profile?.email) ? <DemoBanner /> : null}
-      <CommandPalette />
-      <AppShell profile={profile} locale={locale} footer={<PoweredByAadam />}>
+      <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} locale={locale} footer={<PoweredByAadam />}>
         {children}
       </AppShell>
     </>

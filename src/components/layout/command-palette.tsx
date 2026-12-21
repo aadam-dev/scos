@@ -2,52 +2,63 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { CornerDownLeft, Search } from "lucide-react";
+import type { ShellApp } from "@/lib/apps";
 import { cn } from "@/lib/utils";
 
-type PaletteRoute = { href: string; label: string; group: string };
+type PaletteRoute = { href: string; label: string; group: string; keywords: string };
 
-const ROUTES: PaletteRoute[] = [
-  { href: "/dashboard", label: "Dashboard", group: "Member" },
-  { href: "/planning", label: "Planning", group: "Member" },
-  { href: "/meetings", label: "Meetings", group: "Member" },
-  { href: "/activities", label: "Logbook", group: "Member" },
-  { href: "/my-events", label: "Events (RSVP)", group: "Member" },
-  { href: "/announcements", label: "Announcements", group: "Member" },
-  { href: "/academy", label: "Academy", group: "Member" },
-  { href: "/archive", label: "Archive", group: "Member" },
-  { href: "/reports", label: "Reports", group: "Member" },
-  { href: "/admin", label: "Admin", group: "Admin" },
-  { href: "/admin/events", label: "Manage events", group: "Admin" },
-  { href: "/admin/awareness", label: "Awareness report", group: "Admin" },
-  { href: "/finance", label: "Finance ledger", group: "Admin" },
-  { href: "/officer", label: "Officer console", group: "Officer" },
-  { href: "/officer/awareness", label: "Awareness Month", group: "Officer" },
-  { href: "/officer/committees", label: "Committees", group: "Officer" },
-  { href: "/events", label: "Public events calendar", group: "Public" },
-  { href: "/committees", label: "Public committees map", group: "Public" },
+const PUBLIC: PaletteRoute[] = [
+  { href: "/events", label: "Public events calendar", group: "Public site", keywords: "calendar" },
+  { href: "/committees", label: "Committees map", group: "Public site", keywords: "map directory" },
 ];
 
+/** Opens the palette from anywhere (the search buttons in the shell). */
+export const PALETTE_EVENT = "scos:palette";
+export function openPalette() {
+  window.dispatchEvent(new Event(PALETTE_EVENT));
+}
+
 /**
- * ⌘K / Ctrl+K quick-jump dialog. Mount once inside the app layout.
- * Lists main routes; entries for roles you do not hold are redirected by the destination gate.
+ * ⌘K / Ctrl+K: go to any page this person can open. Built from the same app
+ * registry as the rail, so it never lists a page the person cannot reach.
  */
-export function CommandPalette() {
+export function CommandPalette({ apps }: { apps: ShellApp[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const routes = useMemo<PaletteRoute[]>(
+    () => [
+      ...apps.flatMap((a) =>
+        a.destinations.map((d) => ({
+          href: d.href,
+          label: d.label,
+          group: a.label,
+          keywords: [a.label, ...(d.keywords ?? [])].join(" ").toLowerCase(),
+        })),
+      ),
+      ...PUBLIC,
+    ],
+    [apps],
+  );
+
   const items = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return ROUTES;
-    return ROUTES.filter(
-      (r) => r.label.toLowerCase().includes(needle) || r.href.includes(needle) || r.group.toLowerCase().includes(needle),
+    if (!needle) return routes;
+    return routes.filter(
+      (r) => r.label.toLowerCase().includes(needle) || r.keywords.includes(needle) || r.href.includes(needle),
     );
-  }, [query]);
+  }, [query, routes]);
 
   useEffect(() => {
+    const show = () => {
+      setQuery("");
+      setActive(0);
+      setOpen(true);
+    };
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -63,7 +74,11 @@ export function CommandPalette() {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(PALETTE_EVENT, show);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(PALETTE_EVENT, show);
+    };
   }, []);
 
   useEffect(() => {
@@ -80,17 +95,17 @@ export function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 z-[90] grid place-items-start bg-black/40 px-4 pt-[15vh]"
+      className="fixed inset-0 z-[90] grid place-items-start bg-[oklch(0.2_0.02_265/0.35)] px-4 pt-[14vh] backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Command palette"
+      aria-label="Go to a page"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) setOpen(false);
       }}
     >
-      <div className="workspace-card mx-auto w-full max-w-lg overflow-hidden">
-        <div className="flex items-center gap-2 border-b border-[color:var(--line,#e5e7eb)] px-4">
-          <Search className="h-4 w-4 text-ink-500" aria-hidden="true" />
+      <div className="mx-auto w-full max-w-lg overflow-hidden rounded-panel border border-line bg-surface text-ink shadow-pop">
+        <div className="flex items-center gap-2 border-b border-line px-4">
+          <Search className="size-4 text-ink-3" aria-hidden="true" />
           <input
             ref={inputRef}
             value={query}
@@ -110,29 +125,35 @@ export function CommandPalette() {
                 go(items[active]);
               }
             }}
-            placeholder="Jump to..."
+            placeholder="Go to… logs, meetings, approvals"
             aria-label="Search pages"
-            className="h-12 w-full bg-transparent text-sm outline-none"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-results"
+            className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-ink-3"
           />
-          <kbd className="rounded border border-ink-200 px-1.5 py-0.5 text-[10px] text-ink-500">esc</kbd>
+          <kbd className="rounded-[6px] border border-line px-1.5 py-0.5 text-[10px] text-ink-3">esc</kbd>
         </div>
-        <ul className="max-h-80 overflow-auto p-2" role="listbox">
+        <ul id="palette-results" className="max-h-80 overflow-auto p-1.5" role="listbox" aria-label="Pages">
           {items.length === 0 ? (
-            <li className="px-3 py-6 text-center text-sm text-ink-500">No matching pages.</li>
+            <li className="px-3 py-6 text-center text-sm text-ink-3">No page matches “{query}”.</li>
           ) : (
             items.map((item, index) => (
-              <li key={item.href} role="option" aria-selected={index === active}>
+              <li key={`${item.group}-${item.href}`} role="option" aria-selected={index === active}>
                 <button
                   type="button"
                   onMouseEnter={() => setActive(index)}
                   onClick={() => go(item)}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm",
-                    index === active ? "bg-[color:var(--brand-tint,#eef4ff)] text-ink-900" : "text-ink-700",
+                    "flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2 text-left text-sm",
+                    index === active ? "bg-brand-tint text-ink" : "text-ink-2",
                   )}
                 >
-                  <span>{item.label}</span>
-                  <span className="text-xs text-ink-500">{item.group}</span>
+                  <span className="truncate">{item.label}</span>
+                  <span className="flex shrink-0 items-center gap-2 text-xs text-ink-3">
+                    {item.group}
+                    {index === active ? <CornerDownLeft className="size-3.5" aria-hidden /> : null}
+                  </span>
                 </button>
               </li>
             ))

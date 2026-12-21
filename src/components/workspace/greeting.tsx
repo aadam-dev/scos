@@ -30,7 +30,7 @@ export function Greeting({
   className?: string;
 }) {
   return (
-    <div data-tour="page-header" className={cn("enter-head flex flex-wrap items-end justify-between gap-x-10 gap-y-5 px-4 pt-7 pb-2 sm:px-8", className)}>
+    <div data-tour="page-header" className={cn("enter-head flex flex-wrap items-end justify-between gap-x-10 gap-y-5 pb-2", className)}>
       <div className="grid min-w-0 gap-1.5">
         {meta ? <div className="text-xs text-ink-3">{meta}</div> : null}
         <h1 className="text-[1.875rem] leading-[1.1] font-normal tracking-[-0.035em] text-ink sm:text-[2.375rem]">{title}</h1>

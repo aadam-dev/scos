@@ -58,13 +58,13 @@ export function Section({
 
 /** The body of a page made of sections: the same gutters on every page. */
 export function Sections({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("grid grid-cols-[minmax(0,1fr)] px-4 pb-10 sm:px-8", className)}>{children}</div>;
+  return <div className={cn("grid grid-cols-[minmax(0,1fr)]", className)}>{children}</div>;
 }
 
 /** Two columns: the work on the left, the person or context on the right. Stacks on a phone. */
 export function TwoColumn({ main, side, sideFirstOnMobile = false, className }: { main: ReactNode; side: ReactNode; sideFirstOnMobile?: boolean; className?: string }) {
   return (
-    <div className={cn("grid gap-x-4 px-4 pb-10 sm:px-8 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]", className)}>
+    <div className={cn("grid gap-x-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]", className)}>
       <div className="grid min-w-0 content-start">{main}</div>
       <aside className={cn("grid min-w-0 content-start", sideFirstOnMobile && "order-first xl:order-none")}>{side}</aside>
     </div>

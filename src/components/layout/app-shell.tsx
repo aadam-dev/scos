@@ -3,168 +3,50 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Bell, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import { signOut } from "@/actions/auth";
-import { isActiveMember } from "@/lib/profile-client";
-import type { Profile } from "@/lib/types";
+import { APP_ICONS, locate, type ShellApp, type ShellDestination } from "@/lib/apps";
+import type { Locale } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
-import {
-  LayoutDashboard,
-  Target,
-  CalendarDays,
-  CalendarRange,
-  ClipboardList,
-  FileBarChart,
-  Settings,
-  Users,
-  LogOut,
-  ChevronRight,
-  GraduationCap,
-  Archive,
-  Video,
-  Inbox,
-  Megaphone,
-  Wallet,
-  ShieldCheck,
-  HeartHandshake,
-  Network,
-  PanelLeftClose,
-  PanelLeftOpen,
-  type LucideIcon,
-} from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
-import type { Locale } from "@/lib/i18n/messages";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-
-type NavLink = { href: string; label: string; icon: LucideIcon };
-
-/* ── Navigation ─────────────────────────────────────── */
-
-const memberLinks: NavLink[] = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/planning", label: "Planning", icon: Target },
-  { href: "/meetings", label: "Meetings", icon: CalendarDays },
-  { href: "/activities", label: "Logbook", icon: ClipboardList },
-  { href: "/academy", label: "Academy", icon: GraduationCap },
-  { href: "/archive", label: "Archive", icon: Archive },
-  { href: "/reports", label: "Reports", icon: FileBarChart },
-];
-
-const adminLinks: NavLink[] = [
-  { href: "/admin", label: "Admin", icon: Settings },
-  { href: "/admin/planning", label: "Planning", icon: Target },
-  { href: "/admin/activities", label: "SC Logs", icon: ClipboardList },
-  { href: "/admin/events", label: "Events", icon: CalendarRange },
-  { href: "/admin/awareness", label: "Awareness", icon: HeartHandshake },
-  { href: "/admin/webinars", label: "Webinars", icon: Video },
-  { href: "/admin/intake", label: "Intake", icon: Inbox },
-  { href: "/admin/members", label: "Members", icon: Users },
-  { href: "/admin/handover", label: "Handover", icon: HeartHandshake },
-];
-
-/* Routes landing soon. Rendered only for the roles that will use them. */
-const eventLink: NavLink = { href: "/my-events", label: "Events", icon: CalendarRange };
-const announcementLink: NavLink = { href: "/announcements", label: "Announcements", icon: Megaphone };
-const financeLink: NavLink = { href: "/finance", label: "Finance", icon: Wallet };
-const adminEventsLink: NavLink = { href: "/admin/events", label: "Manage events", icon: CalendarRange };
-
-const officerLinks: NavLink[] = [
-  { href: "/officer", label: "Officer desk", icon: ShieldCheck },
-  { href: "/officer/awareness", label: "Awareness", icon: HeartHandshake },
-  { href: "/officer/committees", label: "Committees", icon: Network },
-];
-
-type ProfileWithPlatform = Profile & {
-  platform_role?: string | null;
-  position?: string | null;
-};
-
-/* ── Breadcrumbs ────────────────────────────────────── */
-
-type Crumb = { label: string; href?: string };
-
-function getBreadcrumbs(pathname: string): Crumb[] {
-  if (pathname === "/dashboard") return [{ label: "Dashboard" }];
-
-  const crumbs: Crumb[] = [{ label: "Dashboard", href: "/dashboard" }];
-
-  const segments = pathname.split("/").filter(Boolean);
-  if (segments[0] === "admin") {
-    crumbs.push({ label: "Admin" });
-    if (segments[1]) {
-      const sectionMap: Record<string, string> = {
-        activities: "SC Logs",
-        members: "Members",
-        planning: "Planning",
-        meetings: "Meetings",
-        attendance: "Attendance",
-        committee: "Settings",
-        reports: "Reports",
-        intake: "Intake",
-        outreach: "Outreach",
-        webinars: "Webinars",
-        archive: "Archive",
-        events: "Events",
-      };
-      crumbs.push({ label: sectionMap[segments[1]] || segments[1] });
-    }
-  } else if (segments[0] === "officer") {
-    crumbs.push({ label: "Officer" });
-    if (segments[1]) {
-      const sectionMap: Record<string, string> = {
-        awareness: "Awareness",
-        committees: "Committees",
-      };
-      crumbs.push({ label: sectionMap[segments[1]] || segments[1] });
-    }
-  } else {
-    const sectionMap: Record<string, string> = {
-      planning: "Planning",
-      meetings: "Meetings",
-      activities: "Logbook",
-      reports: "Reports",
-      notifications: "Notifications",
-      membership: "Membership",
-      onboarding: "Onboarding",
-      orientation: "Orientation",
-      academy: "Academy",
-      archive: "Archive",
-      events: "Events",
-      finance: "Finance",
-      announcements: "Announcements",
-    };
-    if (segments[0] && sectionMap[segments[0]]) {
-      crumbs.push({ label: sectionMap[segments[0]] });
-    }
-  }
-
-  return crumbs;
-}
-
-/* ── Shell ──────────────────────────────────────────── */
+import { CommandPalette, openPalette } from "@/components/layout/command-palette";
 
 const RAIL_STORAGE_KEY = "scos:rail-collapsed";
 
+export interface ShellViewer {
+  name: string;
+  initials: string;
+  /** "Chair, Accra SC" or "IOU SC Officer". */
+  title: string;
+}
+
 type AppShellProps = {
-  profile: Profile | null;
+  apps: ShellApp[];
+  viewer: ShellViewer | null;
+  unread: number;
   locale?: Locale;
-  /** Page content. Rendered inside the framed workspace window. */
   children?: ReactNode;
   /** Rendered below the window on the canvas (footer, disclaimers). */
   footer?: ReactNode;
 };
 
-export function AppShell({ profile, locale = "en", children, footer }: AppShellProps) {
+/**
+ * The workspace frame (Mirepa D52/D114): one window on a quiet canvas. A rail of
+ * the apps this person can open, then a panel with the current app's pages, then
+ * the page. The rail and panel never move between pages; only the highlight
+ * changes. Everything shown comes from `lib/apps.ts`.
+ */
+export function AppShell({ apps, viewer, unread, locale = "en", children, footer }: AppShellProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [seen, setSeen] = useState(pathname);
+  if (seen !== pathname) {
+    // Close the drawer when the page changes, so a menu never sits over the page it opened.
+    setSeen(pathname);
+    setDrawerOpen(false);
+  }
 
   // Restore after mount so server and first client render agree.
   useEffect(() => {
@@ -178,7 +60,7 @@ export function AppShell({ profile, locale = "en", children, footer }: AppShellP
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  function toggleRail() {
+  function togglePanel() {
     setCollapsed((prev) => {
       const next = !prev;
       try {
@@ -190,242 +72,130 @@ export function AppShell({ profile, locale = "en", children, footer }: AppShellP
     });
   }
 
-  const active = isActiveMember(profile);
-  const role = profile?.role as string | undefined;
-  const position = (profile as ProfileWithPlatform | null)?.position;
-  const isAdmin = active && (role === "chair" || role === "secretary");
-  const isTreasurer = active && position === "treasurer";
-  const isOfficer = (profile as ProfileWithPlatform | null)?.platform_role === "officer";
-
-  // Primary group: everything an active member sees.
-  const primaryLinks: NavLink[] = active ? [...memberLinks, eventLink, announcementLink] : [];
-  const financeLinks: NavLink[] = isAdmin || isTreasurer ? [financeLink] : [];
-  const manageLinks: NavLink[] = [
-    ...(isAdmin ? adminLinks : []),
-    ...(isAdmin || isOfficer ? [adminEventsLink] : []),
-  ];
-  const officerGroup: NavLink[] = isOfficer ? officerLinks : [];
-
-  const groups: { id: string; label: string | null; links: NavLink[] }[] = [
-    { id: "workspace", label: null, links: [...primaryLinks, ...financeLinks] },
-    { id: "admin", label: "Administration", links: manageLinks },
-    { id: "officer", label: "IOU SC Officer", links: officerGroup },
-  ].filter((group) => group.links.length > 0);
-
-  // Longest matching href wins so /admin/planning does not also light up /admin.
-  const allHrefs = groups.flatMap((g) => g.links.map((l) => l.href));
-  const activeHref = allHrefs
-    .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
-    .sort((a, b) => b.length - a.length)[0];
-
-  const breadcrumbs = getBreadcrumbs(pathname);
-  const pageTitle = breadcrumbs[breadcrumbs.length - 1]?.label ?? "Dashboard";
-
-  const userInitials =
-    profile?.full_name
-      ?.split(" ")
-      .map((n: string) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2) || "U";
+  const { app, destination } = locate(apps, pathname);
+  const home = apps.length ? "/dashboard" : "/";
+  const tabs = mobileTabs(apps);
 
   return (
-    <div className="workspace-canvas min-h-screen md:p-4">
+    <div className="workspace-canvas min-h-screen md:p-3 print:bg-bg print:p-0">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-elevation-3"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:rounded-control focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-pop"
       >
         Skip to content
       </a>
+      <CommandPalette apps={apps} />
 
-      <div className="workspace-window flex min-h-screen bg-surface-2 md:min-h-[calc(100vh-2rem)]">
-        {/* Left rail */}
-        <aside
-          aria-label="Primary"
-          className={cn(
-            "sticky top-0 hidden shrink-0 flex-col border-r border-line bg-surface-2 transition-[width] duration-200 ease-[var(--ease-out)] md:flex md:h-[calc(100vh-1rem)]",
-            collapsed ? "w-16" : "w-60",
-          )}
-        >
-          <div
-            className={cn(
-              "flex h-14 shrink-0 items-center",
-              collapsed ? "justify-center" : "px-4",
-            )}
-          >
-            <BrandLogo
-              href={active || isOfficer ? "/dashboard" : "/"}
-              size="md"
-              showWordmark={false}
-              showScos={!collapsed}
-            />
-          </div>
-
-          <nav className="flex-1 space-y-4 overflow-y-auto px-2 pb-4 pt-2">
-            {groups.map((group) => (
-              <div key={group.id} className="space-y-0.5">
-                {group.label &&
-                  (collapsed ? (
-                    <div className="mx-3 mb-1 mt-2 border-t border-line" aria-hidden="true" />
-                  ) : (
-                    <p className="px-3 pb-1 pt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">
-                      {group.label}
-                    </p>
-                  ))}
-                {group.links.map((link) => {
-                  const Icon = link.icon;
-                  const isActive = link.href === activeHref;
-                  return (
-                    <Link
-                      key={link.href}
-                      href={link.href}
-                      title={collapsed ? link.label : undefined}
-                      aria-label={collapsed ? link.label : undefined}
-                      aria-current={isActive ? "page" : undefined}
-                      className={cn(
-                        "flex h-10 items-center gap-3 rounded-full text-sm font-medium transition-colors duration-150",
-                        collapsed ? "mx-auto w-10 justify-center" : "px-3",
-                        isActive
-                          ? "bg-[var(--rail-active)] text-[var(--rail-active-ink)]"
-                          : "text-ink-2 hover:bg-surface hover:text-ink",
-                      )}
-                    >
-                      <Icon className="size-[18px] shrink-0" strokeWidth={isActive ? 2.25 : 1.75} aria-hidden="true" />
-                      {!collapsed && <span className="truncate">{link.label}</span>}
-                    </Link>
-                  );
-                })}
-              </div>
-            ))}
-          </nav>
-
-          <div className={cn("shrink-0 border-t border-line p-2", collapsed && "flex justify-center")}>
-            <button
-              type="button"
-              onClick={toggleRail}
-              aria-pressed={collapsed}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className={cn(
-                "flex h-10 items-center gap-3 rounded-full text-sm font-medium text-ink-2 transition-colors hover:bg-surface hover:text-ink",
-                collapsed ? "w-10 justify-center" : "w-full px-3",
-              )}
-            >
-              {collapsed ? (
-                <PanelLeftOpen className="size-[18px]" aria-hidden="true" />
-              ) : (
-                <>
-                  <PanelLeftClose className="size-[18px]" aria-hidden="true" />
-                  <span>Collapse</span>
-                </>
-              )}
-            </button>
-          </div>
-        </aside>
-
-        {/* Page column */}
-        <div className="flex min-w-0 flex-1 flex-col bg-bg">
-          {/* Top bar, 56px */}
-          <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line bg-surface/90 px-4 backdrop-blur-md md:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <div className="md:hidden">
-                <BrandLogo href={active ? "/dashboard" : "/"} size="sm" showWordmark={false} />
-              </div>
-
-              {/* Breadcrumbs (desktop) */}
-              <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center text-sm md:flex">
-                {breadcrumbs.map((crumb, index) => {
-                  const isLast = index === breadcrumbs.length - 1;
-                  return (
-                    <div key={`${crumb.label}-${index}`} className="flex min-w-0 items-center">
-                      {index > 0 && (
-                        <ChevronRight className="mx-1 size-4 shrink-0 text-ink-3" aria-hidden="true" />
-                      )}
-                      {crumb.href && !isLast ? (
-                        <Link
-                          href={crumb.href}
-                          className="truncate text-ink-2 transition-colors hover:text-brand-strong"
-                        >
-                          {crumb.label}
-                        </Link>
-                      ) : (
-                        <span
-                          aria-current={isLast ? "page" : undefined}
-                          className="truncate font-semibold text-ink"
-                        >
-                          {crumb.label}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </nav>
-
-              {/* Current page (mobile) */}
-              <span className="truncate text-sm font-semibold text-ink md:hidden">{pageTitle}</span>
+      <div className="flex min-h-screen bg-bg md:min-h-[calc(100vh-1.5rem)] md:rounded-window md:shadow-window print:shadow-none">
+        {/* The rail: every app this person can open, one icon each. */}
+        {apps.length ? (
+          <aside aria-label="Apps" className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-[4.25rem] shrink-0 flex-col items-center gap-2 py-3 md:flex print:hidden">
+            <BrandLogo href={home} size="sm" showWordmark={false} showScos={false} />
+            <nav aria-label="Your apps" className="-mx-1 mt-2 flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1 py-1 [scrollbar-width:none]">
+              {apps.map((a) => (
+                <RailApp key={a.key} app={a} active={a.key === app?.key} />
+              ))}
+            </nav>
+            <div className="flex shrink-0 flex-col items-center gap-1.5 pt-2">
+              <BellLink unread={unread} />
+              <form action={signOut}>
+                <button className="inline-flex size-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface hover:text-ink" aria-label="Sign out" title="Sign out">
+                  <LogOut className="size-4" aria-hidden />
+                </button>
+              </form>
+              {viewer ? (
+                <span title={`${viewer.name}, ${viewer.title}`} className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand-strong">
+                  {viewer.initials}
+                  <span className="sr-only">{viewer.name}</span>
+                </span>
+              ) : null}
             </div>
+          </aside>
+        ) : null}
 
-            <div className="flex shrink-0 items-center gap-2">
+        {/* The panel: the current app's pages, floating on the window. */}
+        {apps.length && !collapsed ? (
+          <aside aria-label={app ? `${app.label} pages` : "Workspace"} className="sticky top-6 my-3 hidden h-[calc(100vh-3rem)] w-60 shrink-0 flex-col rounded-panel bg-panel lg:flex print:hidden">
+            <div className="flex h-16 shrink-0 items-center gap-1 pr-2 pl-4">
+              <Link href={app?.href ?? home} className="flex min-w-0 items-center gap-2.5 rounded-control py-1 pr-1 hover:opacity-80">
+                {app ? <AppMark app={app} /> : null}
+                <span className="truncate text-[1.0625rem] font-medium tracking-[-0.015em]">{app ? app.label : "SCOS"}</span>
+              </Link>
+              <button type="button" onClick={togglePanel} aria-label="Hide page panel" title="Hide page panel" className="ml-auto inline-flex size-7 shrink-0 items-center justify-center rounded-[8px] text-ink-3 hover:bg-surface hover:text-ink">
+                <PanelLeftClose className="size-4" aria-hidden />
+              </button>
+            </div>
+            <div className="px-3">
+              <SearchButton />
+            </div>
+            <nav aria-label={app ? app.label : "Pages"} className="flex-1 overflow-y-auto px-3 py-4">
+              {app ? <Rows rows={app.destinations} current={destination?.href ?? null} /> : null}
+            </nav>
+            <div className="px-3 pb-1">
               <LocaleSwitcher current={locale} />
-              {profile ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    aria-label="Account menu"
-                    className="flex h-9 items-center gap-2 rounded-full pl-1 pr-1 transition-colors hover:bg-surface-2 md:pr-3"
-                  >
-                    <Avatar className="size-8 border border-line">
-                      <AvatarFallback className="bg-brand-tint text-xs font-semibold text-brand-strong">
-                        {userInitials}
-                      </AvatarFallback>
-                    </Avatar>
-                    <span className="hidden max-w-[10rem] truncate text-sm font-medium text-ink md:inline">
-                      {profile.full_name || "User"}
-                    </span>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    <div className="flex items-center gap-2 p-2">
-                      <Avatar className="size-8">
-                        <AvatarFallback className="bg-brand-tint text-xs font-semibold text-brand-strong">
-                          {userInitials}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-medium">{profile.full_name || "User"}</span>
-                        <span className="text-xs capitalize text-ink-2">{profile.role || "Member"}</span>
-                      </div>
-                    </div>
-                    <DropdownMenuSeparator />
-                    <Link href="/notifications" className="w-full">
-                      <DropdownMenuItem className="cursor-pointer">Notifications</DropdownMenuItem>
-                    </Link>
-                    {isAdmin && (
-                      <Link href="/admin" className="w-full">
-                        <DropdownMenuItem className="cursor-pointer">Admin Panel</DropdownMenuItem>
-                      </Link>
-                    )}
-                    <DropdownMenuSeparator />
-                    <form action={signOut} className="w-full">
-                      <DropdownMenuItem className="cursor-pointer text-ink-2">
-                        <LogOut className="mr-2 size-4" />
-                        Sign out
-                      </DropdownMenuItem>
-                    </form>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : (
-                <Link href="/login">
-                  <Button variant="outline" size="sm">
-                    Sign in
-                  </Button>
-                </Link>
-              )}
             </div>
+            {viewer ? (
+              <div className="m-2 flex shrink-0 items-center gap-2.5 rounded-card bg-surface p-2.5 shadow-card">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand-strong" aria-hidden>
+                  {viewer.initials}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[0.8125rem] font-medium">{viewer.name}</span>
+                  <span className="block truncate text-xs leading-snug text-ink-3">{viewer.title}</span>
+                </span>
+              </div>
+            ) : null}
+          </aside>
+        ) : null}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Phone and tablet bar. On wide screens the panel carries the location. */}
+          <header className={cn("sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-surface/95 px-2 backdrop-blur print:hidden", apps.length && !collapsed ? "lg:hidden" : "")}>
+            {apps.length ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDrawerOpen(true)}
+                  aria-label="Menu"
+                  aria-expanded={drawerOpen}
+                  className="inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink lg:hidden"
+                >
+                  <Menu className="size-5" aria-hidden />
+                </button>
+                {collapsed ? (
+                  <button
+                    type="button"
+                    onClick={togglePanel}
+                    aria-label="Show page panel"
+                    title="Show page panel"
+                    className="hidden size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink lg:inline-flex"
+                  >
+                    <PanelLeftOpen className="size-5" aria-hidden />
+                  </button>
+                ) : null}
+              </>
+            ) : null}
+            <Link href={app?.href ?? home} className="flex min-w-0 flex-1 items-center gap-2 px-1 text-sm font-semibold">
+              {app ? null : <BrandLogo href={home} size="sm" showWordmark={false} />}
+              <span className="truncate">{destination && app && destination.label !== app.label ? `${app.label} · ${destination.label}` : (app?.label ?? "SCOS")}</span>
+            </Link>
+            {apps.length ? (
+              <>
+                <button type="button" onClick={openPalette} aria-label="Search pages" className="inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink">
+                  <Search className="size-[1.125rem]" aria-hidden />
+                </button>
+                <span className="md:hidden">
+                  <BellLink unread={unread} square />
+                </span>
+              </>
+            ) : (
+              <Link href="/login" className="rounded-control px-3 py-1.5 text-sm font-medium text-brand hover:bg-brand-tint">
+                Sign in
+              </Link>
+            )}
           </header>
 
-          <main
-            id="main"
-            className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-24 md:p-8 md:pb-8"
-          >
+          <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-6 pb-28 md:px-8 md:pt-8 md:pb-12">
             {children}
           </main>
         </div>
@@ -433,36 +203,201 @@ export function AppShell({ profile, locale = "en", children, footer }: AppShellP
 
       {footer}
 
-      {/* Mobile navigation */}
-      {profile && active && (
-        <nav
-          aria-label="Primary"
-          className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface md:hidden"
-        >
+      {/* Phone: the first apps as tabs, the rest behind "More". */}
+      {tabs.length ? (
+        <nav aria-label="Apps" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
           <div className="mx-auto flex max-w-md justify-around px-1 py-1.5">
-            {memberLinks.slice(0, 5).map((link) => {
-              const Icon = link.icon;
-              const isActive = link.href === activeHref;
+            {tabs.map((a) => {
+              const Icon = APP_ICONS[a.key];
+              const isActive = a.key === app?.key;
               return (
                 <Link
-                  key={link.href}
-                  href={link.href}
+                  key={a.key}
+                  href={a.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={cn(
-                    "flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 transition-colors",
-                    isActive
-                      ? "bg-[var(--rail-active)] text-[var(--rail-active-ink)]"
-                      : "text-ink-2 hover:text-ink",
-                  )}
+                  className={cn("relative flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 transition-colors", isActive ? "bg-[var(--rail-active)] text-[var(--rail-active-ink)]" : "text-ink-2 hover:text-ink")}
                 >
-                  <Icon className="size-5" strokeWidth={isActive ? 2.25 : 1.75} aria-hidden="true" />
-                  <span className="text-[10px] font-medium">{link.label}</span>
+                  <Icon className="size-5" strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
+                  <span className="text-[10px] font-medium">{a.label}</span>
+                  {a.count ? <span className="absolute top-1 right-3 size-2 rounded-full bg-neg ring-2 ring-surface" aria-label={`${a.count} waiting`} /> : null}
                 </Link>
               );
             })}
+            <button type="button" onClick={() => setDrawerOpen(true)} className="flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-ink-2 hover:text-ink">
+              <LayoutGrid className="size-5" strokeWidth={1.75} aria-hidden />
+              <span className="text-[10px] font-medium">More</span>
+            </button>
           </div>
         </nav>
+      ) : null}
+
+      {drawerOpen ? <AppDrawer apps={apps} current={app?.key ?? null} currentHref={destination?.href ?? null} viewer={viewer} locale={locale} onClose={() => setDrawerOpen(false)} /> : null}
+    </div>
+  );
+}
+
+/** Home, Logbook, Meetings and Events first: the member's daily four. */
+function mobileTabs(apps: ShellApp[]) {
+  const order = ["home", "logbook", "meetings", "events"];
+  return order.map((k) => apps.find((a) => a.key === k)).filter((a): a is ShellApp => Boolean(a));
+}
+
+function AppMark({ app }: { app: ShellApp }) {
+  const Icon = APP_ICONS[app.key];
+  return (
+    <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: app.hue }} aria-hidden>
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+function RailApp({ app, active }: { app: ShellApp; active: boolean }) {
+  const Icon = APP_ICONS[app.key];
+  return (
+    <Link
+      href={app.href}
+      aria-current={active ? "page" : undefined}
+      title={app.label}
+      className={cn(
+        "relative inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150",
+        active ? "bg-[var(--rail-active)] text-[var(--rail-active-ink)]" : "text-ink-2 hover:bg-surface hover:text-ink",
       )}
+    >
+      <Icon className="size-[1.125rem]" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+      <span className="sr-only">
+        {app.label}
+        {app.count ? `, ${app.count} waiting` : ""}
+      </span>
+      {app.count ? <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-neg ring-2 ring-bg" aria-hidden /> : null}
+    </Link>
+  );
+}
+
+function BellLink({ unread, square = false }: { unread: number; square?: boolean }) {
+  return (
+    <Link
+      href="/notifications"
+      aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+      title="Notifications"
+      className={cn("relative inline-flex size-10 items-center justify-center text-ink-2 hover:bg-surface hover:text-ink", square ? "rounded-control" : "rounded-full")}
+    >
+      <Bell className="size-[1.125rem]" aria-hidden />
+      {unread ? <span className="absolute top-2 right-2.5 size-2 rounded-full bg-neg ring-2 ring-bg" aria-hidden /> : null}
+    </Link>
+  );
+}
+
+function SearchButton() {
+  return (
+    <button
+      type="button"
+      onClick={openPalette}
+      className="flex h-9 w-full items-center gap-2 rounded-control border border-line bg-surface px-3 text-[0.8125rem] text-ink-3 hover:border-line-strong hover:text-ink-2"
+    >
+      <Search className="size-3.5" aria-hidden />
+      <span className="flex-1 text-left">Go to…</span>
+      <kbd className="rounded-[5px] border border-line px-1 text-[10px]">⌘K</kbd>
+    </button>
+  );
+}
+
+function Rows({ rows, current }: { rows: ShellDestination[]; current: string | null }) {
+  const use = rows.filter((r) => r.group !== "manage");
+  const manage = rows.filter((r) => r.group === "manage");
+  return (
+    <div className="grid gap-5">
+      {use.length ? <RowGroup rows={use} current={current} /> : null}
+      {manage.length ? <RowGroup heading="Manage" rows={manage} current={current} /> : null}
+    </div>
+  );
+}
+
+function RowGroup({ heading, rows, current }: { heading?: string; rows: ShellDestination[]; current: string | null }) {
+  return (
+    <div className="grid gap-0.5">
+      {heading ? <p className="px-2.5 pb-1.5 text-[0.6875rem] font-medium tracking-[0.06em] text-ink-3 uppercase">{heading}</p> : null}
+      {rows.map((r) => {
+        const active = r.href === current;
+        return (
+          <Link
+            key={r.href}
+            href={r.href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex h-9 items-center gap-2 rounded-control px-2.5 text-[0.8125rem] transition-colors duration-150",
+              active ? "bg-surface font-medium text-ink shadow-card" : "text-ink-2 hover:bg-surface/70 hover:text-ink",
+            )}
+          >
+            <span className="flex-1 truncate">{r.label}</span>
+            {r.count ? <span className="num inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-neg-soft px-1.5 text-[11px] font-medium text-neg">{r.count}</span> : null}
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+function AppDrawer({
+  apps,
+  current,
+  currentHref,
+  viewer,
+  locale,
+  onClose,
+}: {
+  apps: ShellApp[];
+  current: string | null;
+  currentHref: string | null;
+  viewer: ShellViewer | null;
+  locale: Locale;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-[80] lg:hidden" role="dialog" aria-modal="true" aria-label="All apps">
+      <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[oklch(0.2_0.02_265/0.35)]" onClick={onClose} />
+      <div className="absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-panel p-3 shadow-pop">
+        <div className="flex items-center justify-between px-1 pb-3">
+          <BrandLogo href="/dashboard" size="sm" showWordmark={false} />
+          <button type="button" onClick={onClose} aria-label="Close menu" className="inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface">
+            <X className="size-5" aria-hidden />
+          </button>
+        </div>
+        <div className="grid gap-2">
+          {apps.map((a) => (
+            <details key={a.key} open={a.key === current} className="rounded-card bg-surface shadow-card">
+              <summary className="flex cursor-pointer list-none items-center gap-2.5 p-2.5 text-sm font-medium">
+                <AppMark app={a} />
+                <span className="flex-1">{a.label}</span>
+                {a.count ? <span className="num rounded-full bg-neg-soft px-1.5 text-[11px] text-neg">{a.count}</span> : null}
+              </summary>
+              <div className="px-2 pb-2">
+                <Rows rows={a.destinations} current={currentHref} />
+              </div>
+            </details>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-3 px-1">
+          <LocaleSwitcher current={locale} />
+          {viewer ? (
+            <p className="text-xs text-ink-3">
+              Signed in as <span className="font-medium text-ink-2">{viewer.name}</span>, {viewer.title}
+            </p>
+          ) : null}
+          <form action={signOut}>
+            <button className="inline-flex h-9 items-center gap-2 rounded-control px-2 text-sm text-ink-2 hover:bg-surface hover:text-ink">
+              <LogOut className="size-4" aria-hidden /> Sign out
+            </button>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }
