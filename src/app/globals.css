@@ -211,12 +211,12 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
-  /* Fonts: Archivo = public body/UI default, Source Sans 3 = workspace,
+  /* Fonts: Archivo = public body/UI default, Inter = workspace,
      Source Serif 4 = public display. */
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   --font-heading: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  --font-workspace: var(--font-source-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-workspace: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-source-serif), ui-serif, Georgia, serif;
 
   /* Semantic colour utilities: bg-surface, text-ink-2, border-line, text-pos … */
@@ -395,46 +395,42 @@
     }
   }
 
-  /* Status chip: tone + icon + label (never colour alone). See ui/status-chip.tsx */
+  /* Status chip: tone + icon + label (never colour alone). See ui/status-chip.tsx.
+     Soft pastel pills: the fill carries the meaning, the ink stays readable. */
   .status-chip {
-    --chip: var(--ink-2);
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.125rem 0.625rem 0.125rem 0.5rem;
+    height: 1.5rem;
+    max-width: 100%;
+    padding: 0 0.625rem 0 0.5rem;
     border-radius: 999px;
     font-size: 0.75rem;
-    font-weight: 600;
-    line-height: 1.25rem;
+    font-weight: 500;
     white-space: nowrap;
-    color: var(--chip);
-    background: color-mix(in oklch, var(--chip) 11%, var(--surface));
-    border: 1px solid color-mix(in oklch, var(--chip) 22%, var(--surface));
+    color: var(--ink-2);
+    background: var(--surface-2);
   }
-
   .status-chip[data-tone="pos"] {
-    --chip: var(--pos);
+    color: color-mix(in oklch, var(--pos) 82%, var(--ink));
+    background: var(--pos-soft);
   }
   .status-chip[data-tone="neg"] {
-    --chip: var(--neg);
+    color: color-mix(in oklch, var(--neg) 85%, var(--ink));
+    background: var(--neg-soft);
   }
   .status-chip[data-tone="warn"] {
-    --chip: var(--warn);
+    color: color-mix(in oklch, var(--warn) 58%, var(--ink));
+    background: var(--warn-soft);
   }
   .status-chip[data-tone="brand"] {
-    --chip: var(--brand-strong);
+    color: var(--brand-strong);
+    background: var(--brand-soft);
   }
   .status-chip[data-tone="brass"] {
-    --chip: var(--brass);
-  }
-  .status-chip[data-tone="neutral"] {
-    --chip: var(--ink-2);
-  }
-
-  /* Warn/brass chips need extra weight against light tints for contrast */
-  .status-chip[data-tone="warn"],
-  .status-chip[data-tone="brass"] {
-    color: color-mix(in oklch, var(--chip) 62%, var(--ink));
+    color: color-mix(in oklch, var(--brass) 62%, var(--ink));
+    background: color-mix(in oklch, var(--brass) 16%, var(--surface));
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--brass) 35%, transparent);
   }
 
   /* ── Public brand register ──────────────────────── */
@@ -587,4 +583,253 @@
     transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
+}
+
+/*
+ * ── The workspace look (Mirepa D52/D114, in IOU blue) ──────────────────────
+ *
+ * One framed window on a quiet canvas, tinted a little towards IOU blue. A
+ * tinted panel (--panel) holds white cards; pastel fills (--*-soft) carry pills
+ * and chart areas so colour is felt rather than shouted. Inter with tabular
+ * figures. Scoped to .workspace-canvas so the public site keeps its own face.
+ */
+:root {
+  --panel: oklch(0.958 0.007 255);
+  --pos-tint: oklch(0.955 0.03 155);
+  --neg-tint: oklch(0.955 0.03 27);
+  --warn-tint: oklch(0.96 0.04 85);
+  --brand-soft: oklch(0.915 0.04 255);
+  --pos-soft: oklch(0.925 0.055 155);
+  --neg-soft: oklch(0.935 0.04 27);
+  --warn-soft: oklch(0.935 0.06 85);
+  --area-top: oklch(0.62 0.12 257 / 0.26);
+  --area-bottom: oklch(0.62 0.12 257 / 0);
+  --focus: oklch(0.5 0.16 257 / 0.5);
+  --shadow-pop: 0 1px 2px oklch(0.2 0.02 265 / 0.06), 0 8px 24px oklch(0.2 0.02 265 / 0.1);
+
+  --chart-1: oklch(0.5 0.16 257);
+  --chart-2: oklch(0.72 0.1 240);
+  --chart-3: oklch(0.6 0.11 155);
+  --chart-4: oklch(0.68 0.11 75);
+  --chart-5: oklch(0.6 0.13 27);
+  --chart-6: oklch(0.62 0.06 300);
+  --chart-grid: oklch(0.915 0.006 265);
+
+  --row-h: 3.25rem;
+  --dur-micro: 150ms;
+  --dur-panel: 220ms;
+  --enter-base: 60ms;
+  --enter-step: 70ms;
+  --enter-dur: 280ms;
+}
+
+.dark {
+  --panel: oklch(0.185 0.013 265);
+  --pos-tint: oklch(0.29 0.05 155);
+  --neg-tint: oklch(0.29 0.06 27);
+  --warn-tint: oklch(0.3 0.05 85);
+  --brand-soft: oklch(0.32 0.06 257);
+  --pos-soft: oklch(0.3 0.05 155);
+  --neg-soft: oklch(0.31 0.06 27);
+  --warn-soft: oklch(0.32 0.05 85);
+  --area-top: oklch(0.74 0.12 255 / 0.28);
+  --area-bottom: oklch(0.74 0.12 255 / 0);
+  --focus: oklch(0.74 0.13 255 / 0.55);
+  --shadow-pop: 0 1px 2px oklch(0 0 0 / 0.3), 0 8px 24px oklch(0 0 0 / 0.4);
+
+  --chart-1: oklch(0.74 0.13 255);
+  --chart-2: oklch(0.82 0.08 230);
+  --chart-3: oklch(0.74 0.11 155);
+  --chart-4: oklch(0.8 0.1 80);
+  --chart-5: oklch(0.72 0.14 27);
+  --chart-6: oklch(0.76 0.06 300);
+  --chart-grid: oklch(0.3 0.014 265);
+}
+
+.workspace-canvas {
+  --canvas: oklch(0.928 0.011 255);
+  --bg: oklch(0.97 0.005 255);
+  --surface-2: oklch(0.962 0.006 255);
+  --line: oklch(0.918 0.008 255);
+  --ink-3: oklch(0.5 0.02 265); /* 4.5:1 on the tinted panel, not only on white */
+  --shadow-window: 0 1px 2px oklch(0.2 0.02 260 / 0.05), 0 24px 60px -24px oklch(0.2 0.02 260 / 0.18);
+  --shadow-card: 0 1px 2px oklch(0.2 0.02 260 / 0.035), 0 10px 28px -18px oklch(0.2 0.02 260 / 0.12);
+  font-feature-settings: "cv11";
+}
+.dark .workspace-canvas,
+.workspace-canvas.dark {
+  --canvas: oklch(0.125 0.01 265);
+  --bg: oklch(0.165 0.012 265);
+  --surface-2: oklch(0.24 0.015 265);
+  --line: oklch(0.3 0.014 265);
+  --ink-3: oklch(0.66 0.012 265);
+  --shadow-window: 0 0 0 1px oklch(1 0 0 / 0.04), 0 24px 60px -24px oklch(0 0 0 / 0.6);
+  --shadow-card: 0 0 0 1px oklch(1 0 0 / 0.03), 0 8px 24px -16px oklch(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --color-panel: var(--panel);
+  --color-pos-tint: var(--pos-tint);
+  --color-neg-tint: var(--neg-tint);
+  --color-warn-tint: var(--warn-tint);
+  --color-brand-soft: var(--brand-soft);
+  --color-pos-soft: var(--pos-soft);
+  --color-neg-soft: var(--neg-soft);
+  --color-warn-soft: var(--warn-soft);
+  --color-chart-6: var(--chart-6);
+  --shadow-window: var(--shadow-window);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Four radii, from a control to the window, so corners nest rather than clash. */
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-panel: 22px;
+  --radius-window: 28px;
+}
+
+@layer utilities {
+  /* Figures in the same face, tabular, rather than a monospace. */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+    letter-spacing: 0;
+  }
+}
+
+/* Bars are hatched: the fill reads as a measure, not a block. */
+.workspace-canvas .grow-x {
+  background-image: repeating-linear-gradient(-45deg, oklch(1 0 0 / 0.42) 0 1.5px, transparent 1.5px 5px);
+}
+
+/* The one feature card per screen: IOU blue deepening into a cool teal. */
+.feature-card {
+  color: oklch(0.98 0.005 255);
+  background:
+    radial-gradient(110% 85% at 88% 105%, oklch(0.8 0.1 195 / 0.85) 0%, transparent 55%),
+    radial-gradient(80% 70% at 12% 95%, oklch(0.55 0.17 257 / 0.85) 0%, transparent 60%),
+    radial-gradient(70% 60% at 70% 20%, oklch(0.45 0.14 250 / 0.7) 0%, transparent 65%),
+    linear-gradient(165deg, oklch(0.22 0.06 260) 0%, oklch(0.3 0.1 258) 55%, oklch(0.4 0.13 250) 100%);
+}
+
+/* Lists: one grid for the whole list, rows on its subgrid, so every metric
+   column lines up down the page. Below sm a row wraps instead. */
+@media (min-width: 40rem) {
+  .data-list {
+    display: grid;
+    grid-template-columns: var(--cols);
+  }
+  .data-list > .data-row-grid,
+  .data-list > .data-row-body,
+  .data-list > .data-row-body > .data-row-grid {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+  }
+}
+
+/* Tables in the workspace: figures line up, headers sit back. */
+@layer base {
+  :where(.workspace-canvas) :where(table) {
+    font-variant-numeric: tabular-nums;
+  }
+  :where(.workspace-canvas) :where(thead th) {
+    font-weight: 500;
+    color: var(--ink-3);
+  }
+}
+
+/* A link inside a sentence is underlined, not told apart by colour alone. */
+.workspace-canvas p > a:not([class*="inline-flex"]):not([class*="rounded"]) {
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 2px;
+}
+
+/* Loading shapes: a slow sheen, and a flat tone when motion is reduced. */
+.skeleton {
+  background: var(--surface-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface-2) 0%, var(--line) 50%, var(--surface-2) 100%) 0 0 / 200% 100%;
+    animation: skeleton-sheen 1.6s ease-in-out infinite;
+  }
+}
+@keyframes skeleton-sheen {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* A metric's explanation sits under its figure where anchor positioning exists. */
+@supports (position-area: bottom) {
+  .metric-pop {
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline;
+    margin: 0.375rem 0 0;
+    inset: auto;
+  }
+}
+
+/* A live change arriving: the row warms, then settles. */
+@keyframes live-flash {
+  from { background-color: var(--warn-tint); }
+  to { background-color: transparent; }
+}
+.live-flash { animation: live-flash 2.4s var(--ease-out) both; }
+
+/*
+ * Into a page (D51): header first, then each section ~70ms after the one before,
+ * rows 25ms apart, bars growing once their section is there. Settled < 700ms.
+ */
+@keyframes enter-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .enter-head {
+    animation: enter-rise var(--enter-dur) var(--ease-out) both;
+    animation-delay: var(--enter-base);
+  }
+  aside { --aside-offset: 50ms; }
+  .enter {
+    --enter-delay: calc(var(--enter-base) + 60ms + var(--aside-offset, 0ms));
+    animation: enter-rise var(--enter-dur) var(--ease-out) both;
+    animation-delay: var(--enter-delay);
+  }
+  .enter:nth-child(2) { --enter-delay: calc(var(--enter-base) + 60ms + var(--aside-offset, 0ms) + var(--enter-step)); }
+  .enter:nth-child(3) { --enter-delay: calc(var(--enter-base) + 60ms + var(--aside-offset, 0ms) + 2 * var(--enter-step)); }
+  .enter:nth-child(4) { --enter-delay: calc(var(--enter-base) + 60ms + var(--aside-offset, 0ms) + 3 * var(--enter-step)); }
+  .enter:nth-child(n + 5) { --enter-delay: calc(var(--enter-base) + 60ms + var(--aside-offset, 0ms) + 4 * var(--enter-step)); }
+
+  .data-row-body > li {
+    animation: enter-rise 240ms var(--ease-out) both;
+    animation-delay: calc(var(--enter-delay, var(--enter-base)) + 90ms + var(--row-i, 10) * 25ms);
+  }
+  .data-row-body > li:nth-child(1) { --row-i: 0; }
+  .data-row-body > li:nth-child(2) { --row-i: 1; }
+  .data-row-body > li:nth-child(3) { --row-i: 2; }
+  .data-row-body > li:nth-child(4) { --row-i: 3; }
+  .data-row-body > li:nth-child(5) { --row-i: 4; }
+  .data-row-body > li:nth-child(6) { --row-i: 5; }
+  .data-row-body > li:nth-child(7) { --row-i: 6; }
+  .data-row-body > li:nth-child(8) { --row-i: 7; }
+  .data-row-body > li:nth-child(9) { --row-i: 8; }
+
+  .grow-x {
+    transform-origin: left;
+    animation: bar-grow 520ms var(--ease-out) both;
+    animation-delay: calc(var(--enter-delay, var(--enter-base)) + 160ms);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter,
+  .enter-head,
+  .data-row-body > li,
+  .grow-x,
+  .live-flash { animation: none; }
 }
