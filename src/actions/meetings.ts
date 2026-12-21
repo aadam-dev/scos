@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { createHash } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -81,6 +82,12 @@ export async function openMeetingSession(formData: FormData) {
     .single();
 
   if (error || !data) return redirect("/admin/meetings?message=Could not open session.");
+  await notify(supabase, {
+    kind: "meeting.checkin_open",
+    committeeId: profile.committee_id,
+    meetingId: data.id,
+    title: parsed.data.title,
+  });
   revalidatePath("/meetings");
   return redirect("/admin/meetings?message=Meeting session opened.");
 }

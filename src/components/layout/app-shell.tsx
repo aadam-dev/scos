@@ -135,15 +135,18 @@ export function AppShell({ apps, viewer, unread, locale = "en", children, footer
               <LocaleSwitcher current={locale} />
             </div>
             {viewer ? (
-              <div className="m-2 flex shrink-0 items-center gap-2.5 rounded-card bg-surface p-2.5 shadow-card">
+              <Link
+                href="/profile"
+                className="m-2 flex shrink-0 items-center gap-2.5 rounded-card bg-surface p-2.5 shadow-card transition-shadow duration-150 hover:shadow-pop focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+              >
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand-strong" aria-hidden>
                   {viewer.initials}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[0.8125rem] font-medium">{viewer.name}</span>
+                  <span className="block truncate text-[0.8125rem] font-medium text-ink">{viewer.name}</span>
                   <span className="block truncate text-xs leading-snug text-ink-3">{viewer.title}</span>
                 </span>
-              </div>
+              </Link>
             ) : null}
           </aside>
         ) : null}

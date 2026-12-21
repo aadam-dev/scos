@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -44,6 +45,12 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
       created_by: profile.id,
     });
     if (error) return dbFailure(error, "Could not add the entry.");
+    await notify(supabase, {
+      kind: "finance.posted",
+      committeeId: profile.committee_id,
+      label: parsed.data.campaign,
+      amount: `${parsed.data.entryType === "in" ? "+" : "−"}${parsed.data.currency} ${parsed.data.amount.toFixed(2)}`,
+    });
   } catch {
     return { ok: false, message: "Could not add the entry right now." };
   }

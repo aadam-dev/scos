@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -79,7 +80,7 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
 }
 
 export async function publishEvent(formData: FormData): Promise<ActionResult> {
-  await requireAdminProfile();
+  const profile = await requireAdminProfile();
   const id = String(formData.get("eventId") || formData.get("id") || "");
   const intent = String(formData.get("intent") || "publish");
   if (!id) return { ok: false, message: "Missing event." };
@@ -90,8 +91,30 @@ export async function publishEvent(formData: FormData): Promise<ActionResult> {
         ? { published: false, status: "draft" as const }
         : { published: true, status: "scheduled" as const };
   const supabase = await createClient();
-  const { error } = await supabase.from("events").update(patch).eq("id", id);
+  const { data: event, error } = await supabase
+    .from("events")
+    .update(patch)
+    .eq("id", id)
+    .select("id, title, starts_at, committee_id")
+    .single();
   if (error) return { ok: false, message: error.message };
+  if (event && intent !== "unpublish") {
+    const committeeId: string | null = event.committee_id ?? (profile.platform_role === "officer" ? null : profile.committee_id);
+    await notify(
+      supabase,
+      intent === "cancel"
+        ? { kind: "event.cancelled", committeeId, eventId: event.id, title: event.title }
+        : {
+            kind: "event.published",
+            committeeId,
+            eventId: event.id,
+            title: event.title,
+            when: event.starts_at
+              ? new Date(event.starts_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Accra" })
+              : "Date to be confirmed",
+          },
+    );
+  }
   revalidateEvents();
   return {
     ok: true,

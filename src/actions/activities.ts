@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -66,9 +67,19 @@ export async function createActivity(formData: FormData) {
   });
 
   const file = formData.get("file");
-  if (file instanceof File && file.size > 0) {
+  const hasEvidence = file instanceof File && file.size > 0;
+  if (hasEvidence) {
     await storeActivityMedia(activity.id, file);
   }
+
+  await notify(supabase, {
+    kind: "log.recorded",
+    committeeId: profile.committee_id,
+    memberName: profile.full_name,
+    title: parsed.data.title,
+    activityId: activity.id,
+    hasEvidence,
+  });
 
   revalidatePath("/activities");
   revalidatePath("/admin/activities");
@@ -129,7 +140,7 @@ export async function markActivitySubmittedToIou(formData: FormData) {
 
   const { data: activity } = await supabase
     .from("activities")
-    .select("committee_id")
+    .select("committee_id, title, activity_participants(member_id)")
     .eq("id", activityId)
     .single();
 
@@ -144,6 +155,17 @@ export async function markActivitySubmittedToIou(formData: FormData) {
       submitted_to_iou_at: new Date().toISOString(),
     })
     .eq("id", activityId);
+
+  for (const participant of activity.activity_participants ?? []) {
+    await notify(supabase, {
+      kind: "log.stage",
+      committeeId: activity.committee_id,
+      memberId: participant.member_id,
+      title: activity.title,
+      activityId,
+      stage: "submitted_to_iou",
+    });
+  }
 
   revalidatePath("/");
   revalidatePath("/admin/activities");

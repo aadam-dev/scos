@@ -5,6 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminProfile } from "@/lib/profile";
 import { dbFailure } from "@/lib/ops";
+import { recordAudit } from "@/lib/audit";
 import type { ActionResult } from "@/lib/types";
 
 const rolloverSchema = z.object({
@@ -61,20 +62,20 @@ export async function runTermRollover(formData: FormData): Promise<ActionResult>
     if (error) return dbFailure(error, "Could not promote the new secretary.");
   }
 
-  const { error: auditError } = await supabase.from("audit_log").insert({
-    actor_id: admin.id,
-    committee_id: committeeId,
+  const audited = await recordAudit({
+    actorId: admin.id,
+    committeeId,
     action: "term.rollover",
-    entity_type: "committee",
-    entity_id: committeeId,
+    entityType: "committee",
+    entityId: committeeId,
     meta: {
       term_label: parsed.data.termLabel,
       new_chair_id: parsed.data.newChairId || null,
       new_secretary_id: parsed.data.newSecretaryId || null,
     },
   });
-  if (auditError) {
-    return dbFailure(auditError, "Roles updated but the audit log write failed.");
+  if (!audited) {
+    return { ok: false, message: "Roles updated but the audit log write failed. Tell the IOU SC Officer." };
   }
 
   revalidatePath("/admin/handover");
@@ -125,12 +126,13 @@ export async function transferMember(formData: FormData): Promise<ActionResult> 
     .eq("id", member.id);
   if (error) return dbFailure(error, "Could not transfer the member.");
 
-  await supabase.from("audit_log").insert({
-    actor_id: admin.id,
-    committee_id: parsed.data.targetCommitteeId,
+  await recordAudit({
+    actorId: admin.id,
+    committeeId: parsed.data.targetCommitteeId,
     action: "member.transfer",
-    entity_type: "profile",
-    entity_id: member.id,
+    entityType: "profile",
+    entityId: member.id,
+    subjectId: member.id,
     meta: {
       from_committee_id: member.committee_id,
       to_committee_id: parsed.data.targetCommitteeId,

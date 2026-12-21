@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -98,23 +99,11 @@ export async function publishStructuredMeetingMinutes(formData: FormData) {
   const attendeesPresent = parseAttendeeIds(formData);
   await upsertMinutes(parsedId.data, structured, attendeesPresent, true, profile.id);
 
-  const { data: members } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("committee_id", profile.committee_id);
-
-  if (members?.length) {
-    await supabase.from("notifications").insert(
-      members.map((member) => ({
-        committee_id: profile.committee_id,
-        recipient_id: member.id,
-        type: "meeting_minutes",
-        title: "Meeting minutes published",
-        body: "Structured minutes are now available for members.",
-        href: `/meetings/${parsedId.data}`,
-      })),
-    );
-  }
+  await notify(supabase, {
+    kind: "minutes.published",
+    committeeId: profile.committee_id,
+    meetingId: parsedId.data,
+  });
 
   revalidatePath("/meetings");
   revalidatePath("/admin/meetings");

@@ -125,6 +125,7 @@ export const APPS: AppDef[] = [
     destinations: [
       { href: "/dashboard", label: "Home", exact: true, keywords: ["dashboard", "overview"] },
       { href: "/notifications", label: "Notifications", badge: "unread", keywords: ["inbox", "alerts"] },
+      { href: "/profile", label: "Profile", keywords: ["account", "settings", "preferences", "email", "my data"] },
     ],
   },
   {

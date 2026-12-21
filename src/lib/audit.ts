@@ -1,0 +1,59 @@
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Events the database cannot see for itself: a document downloaded, an export
+ * generated, a certificate issued, a sign-in. Row changes (approvals, edits,
+ * deletions) are recorded by the `audit_row_change` trigger and need no call.
+ *
+ * Never throws: an audit write failing must not fail the action it describes.
+ * It returns false so a caller that must refuse without a record (a download
+ * of evidence) can do so.
+ */
+export type AuditAction =
+  | "auth.sign_in"
+  | "auth.demo_sign_in"
+  | "document.upload"
+  | "document.download"
+  | "document.delete"
+  | "export.logbook"
+  | "export.minutes"
+  | "export.report_pack"
+  | "export.audit"
+  | "certificate.issue"
+  | "certificate.verify"
+  | "notification.send"
+  | "term.rollover"
+  | "term.close"
+  | "member.transfer";
+
+export async function recordAudit(entry: {
+  actorId: string;
+  action: AuditAction;
+  entityType: string;
+  entityId?: string | null;
+  committeeId?: string | null;
+  subjectId?: string | null;
+  meta?: Record<string, unknown>;
+}): Promise<boolean> {
+  try {
+    const supabase = await createClient();
+    const { error } = await supabase.from("audit_log").insert({
+      actor_id: entry.actorId,
+      action: entry.action,
+      entity_type: entry.entityType,
+      entity_id: entry.entityId ?? null,
+      committee_id: entry.committeeId ?? null,
+      subject_id: entry.subjectId ?? null,
+      source: "app",
+      meta: entry.meta ?? {},
+    });
+    if (error) {
+      console.error("[audit] write failed", entry.action, error.message);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("[audit] write failed", entry.action, error);
+    return false;
+  }
+}

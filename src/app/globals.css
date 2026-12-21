@@ -778,6 +778,13 @@
 }
 .live-flash { animation: live-flash 2.4s var(--ease-out) both; }
 
+/* A notification arriving live: up from below, 220ms, no bounce. */
+@keyframes live-toast-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.live-toast { animation: live-toast-in 220ms var(--ease-out) both; }
+
 /*
  * Into a page (D51): header first, then each section ~70ms after the one before,
  * rows 25ms apart, bars growing once their section is there. Settled < 700ms.
@@ -832,4 +839,6 @@
   .data-row-body > li,
   .grow-x,
   .live-flash { animation: none; }
+  .live-toast { animation: live-toast-fade 150ms linear both; }
 }
+@keyframes live-toast-fade { from { opacity: 0; } to { opacity: 1; } }

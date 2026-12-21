@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -116,6 +117,13 @@ export async function requestCommitteeMembership(formData: FormData) {
     return redirect("/membership?message=Could not submit request.");
   }
 
+  const { data: applicant } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
+  await notify(supabase, {
+    kind: "membership.requested",
+    committeeId: parsed.data.committeeId,
+    applicantName: applicant?.full_name || "A new applicant",
+  });
+
   revalidatePath("/membership");
   revalidatePath("/admin/members");
   return redirect("/membership?message=Request submitted. Your chair or secretary will review it.");
@@ -164,25 +172,20 @@ export async function reviewMembershipRequest(formData: FormData) {
       })
       .eq("id", request.user_id);
 
-    await supabase.from("notifications").insert({
-      committee_id: admin.committee_id,
-      recipient_id: request.user_id,
-      type: "membership_approved",
-      title: "SC membership approved",
-      body: "You can now complete orientation and access SCOS.",
-      href: "/orientation",
+    await notify(supabase, {
+      kind: "membership.decided",
+      committeeId: request.committee_id,
+      memberId: request.user_id,
+      approved: true,
     });
   } else {
-    await supabase.from("notifications").insert({
-      committee_id: admin.committee_id,
-      recipient_id: request.user_id,
-      type: "membership_rejected",
-      title: "SC membership request update",
-      body: "Your join request was not approved. Contact your SC leadership if this is unexpected.",
-      href: "/membership",
+    await notify(supabase, {
+      kind: "membership.decided",
+      committeeId: request.committee_id,
+      memberId: request.user_id,
+      approved: false,
     });
   }
-
   revalidatePath("/admin/members");
   revalidatePath("/membership");
   return redirect(`/admin/members?message=Request ${decision}.`);

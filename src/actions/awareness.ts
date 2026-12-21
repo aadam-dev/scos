@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -41,14 +42,24 @@ export async function openAwarenessCycle(formData: FormData): Promise<ActionResu
 
   try {
     const supabase = await createClient();
-    const { error } = await supabase.from("awareness_cycles").insert({
+    const { data: cycle, error } = await supabase
+      .from("awareness_cycles")
+      .insert({
+        title: parsed.data.title,
+        starts_on: parsed.data.startsOn,
+        ends_on: parsed.data.endsOn,
+        deadline: new Date(parsed.data.deadline).toISOString(),
+        opened_by: officer.id,
+      })
+      .select("id")
+      .single();
+    if (error || !cycle) return dbFailure(error, "Could not open the cycle. Only platform officers can do this.");
+    await notify(supabase, {
+      kind: "awareness.cycle_opened",
+      cycleId: cycle.id,
       title: parsed.data.title,
-      starts_on: parsed.data.startsOn,
-      ends_on: parsed.data.endsOn,
-      deadline: new Date(parsed.data.deadline).toISOString(),
-      opened_by: officer.id,
+      due: new Date(parsed.data.deadline).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }),
     });
-    if (error) return dbFailure(error, "Could not open the cycle. Only platform officers can do this.");
   } catch {
     return { ok: false, message: "Could not open the cycle right now." };
   }
@@ -148,6 +159,24 @@ export async function saveAwarenessReport(formData: FormData): Promise<ActionRes
       : await supabase.from("awareness_reports").insert(payload);
     if (error) return dbFailure(error, "Could not save the report.");
 
+    if (parsed.data.submit) {
+      const { data: saved } = await supabase
+        .from("awareness_reports")
+        .select("id, committees(name)")
+        .eq("cycle_id", cycle.id)
+        .eq("committee_id", profile.committee_id)
+        .single();
+      const committee = Array.isArray(saved?.committees) ? saved?.committees[0] : saved?.committees;
+      if (saved) {
+        await notify(supabase, {
+          kind: "awareness.submitted",
+          committeeId: profile.committee_id,
+          committeeName: (committee as { name?: string } | null)?.name ?? "A committee",
+          reportId: saved.id,
+        });
+      }
+    }
+
     revalidateAwareness();
     const late = parsed.data.submit && cycle.deadline && isLate(cycle.deadline);
     return {
@@ -196,7 +225,7 @@ export async function reviewAwarenessReport(formData: FormData): Promise<ActionR
     const supabase = await createClient();
     const { data: report, error: readError } = await supabase
       .from("awareness_reports")
-      .select("id, status")
+      .select("id, status, committee_id")
       .eq("id", parsed.data.reportId)
       .single();
     if (readError || !report) return dbFailure(readError, "Report not found.");
@@ -214,6 +243,13 @@ export async function reviewAwarenessReport(formData: FormData): Promise<ActionR
       })
       .eq("id", report.id);
     if (error) return dbFailure(error, "Could not save the review. Only platform officers can do this.");
+    await notify(supabase, {
+      kind: "awareness.reviewed",
+      committeeId: report.committee_id,
+      reportId: report.id,
+      outcome: target === "accepted" ? "accepted" : "returned",
+      note: parsed.data.note ?? null,
+    });
   } catch {
     return { ok: false, message: "Could not save the review right now." };
   }
