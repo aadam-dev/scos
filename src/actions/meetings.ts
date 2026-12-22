@@ -1,7 +1,6 @@
 "use server";
 
 import { notify } from "@/lib/notify";
-import { createHash } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -9,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseAgendaLines } from "@/lib/meeting-minutes";
 import { mergeAgendaFromPlanningAndText, parsePlanningItemIds } from "@/lib/planning-sync";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
+import { hashMeetingCode, meetingCodeMatches } from "@/lib/security/compare";
 
 const meetingSchema = z.object({
   title: z.string().min(3),
@@ -57,15 +57,19 @@ export async function openMeetingSession(formData: FormData) {
       ? mergeAgendaFromPlanningAndText(planningTitles, agendaText)
       : parseAgendaLines(agendaText);
 
+  if (parsed.data.attendanceMode === "code" && code.trim().length < 4) {
+    return redirect("/admin/meetings?message=Use a session code of at least 4 characters.");
+  }
+
+  const meetingId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + parsed.data.sessionMinutes * 60 * 1000).toISOString();
   const codeHash =
-    parsed.data.attendanceMode === "code" && code
-      ? createHash("sha256").update(code).digest("hex")
-      : null;
+    parsed.data.attendanceMode === "code" && code ? hashMeetingCode(meetingId, code) : null;
 
   const { data, error } = await supabase
     .from("meetings")
     .insert({
+      id: meetingId,
       committee_id: profile.committee_id,
       title: parsed.data.title,
       scheduled_at: parsed.data.scheduledAt,
@@ -114,8 +118,16 @@ export async function markPresent(formData: FormData) {
   }
 
   if (meeting.attendance_mode === "code") {
-    const inputHash = createHash("sha256").update(sessionCode).digest("hex");
-    if (!meeting.session_code_hash || inputHash !== meeting.session_code_hash) {
+    // Five tries per member per meeting every ten minutes (gap G-03).
+    const { data: allowed } = await supabase.rpc("hit_rate_limit", {
+      bucket: `checkin:${meetingId}:${profile.id}`,
+      max_hits: 5,
+      window_seconds: 600,
+    });
+    if (allowed === false) {
+      return redirect("/meetings/live?message=Too many tries. Wait a few minutes and ask the chair for the code.");
+    }
+    if (!meetingCodeMatches(meetingId, sessionCode, meeting.session_code_hash)) {
       return redirect("/meetings/live?message=Invalid session code.");
     }
   }
@@ -138,11 +150,14 @@ export async function closeMeetingSession(formData: FormData) {
   if (!meetingId) return redirect("/admin/meetings?message=Missing meeting.");
 
   const supabase = await createClient();
-  await requireAdminProfile();
-  await supabase
+  const profile = await requireAdminProfile();
+  const { data: closed } = await supabase
     .from("meetings")
     .update({ closed_at: new Date().toISOString() })
-    .eq("id", meetingId);
+    .eq("id", meetingId)
+    .eq("committee_id", profile.committee_id)
+    .select("id");
+  if (!closed?.length) return redirect("/admin/meetings?message=That meeting isn't in your committee.");
 
   revalidatePath("/meetings");
   revalidatePath("/admin/meetings");
@@ -159,8 +174,16 @@ export async function updateAttendanceStatus(formData: FormData) {
   }
 
   const supabase = await createClient();
-  await requireAdminProfile();
-  await supabase.from("attendance").upsert(
+  const profile = await requireAdminProfile();
+  const { data: owned } = await supabase
+    .from("meetings")
+    .select("id")
+    .eq("id", meetingId)
+    .eq("committee_id", profile.committee_id)
+    .maybeSingle();
+  if (!owned) return redirect("/admin/attendance?message=That meeting isn't in your committee.");
+
+  const { error } = await supabase.from("attendance").upsert(
     {
       meeting_id: meetingId,
       member_id: memberId,
@@ -170,6 +193,7 @@ export async function updateAttendanceStatus(formData: FormData) {
     },
     { onConflict: "meeting_id,member_id" },
   );
+  if (error) return redirect("/admin/attendance?message=Could not update attendance.");
 
   revalidatePath("/admin/attendance");
   return redirect("/admin/attendance?message=Attendance updated.");

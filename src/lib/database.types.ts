@@ -1736,6 +1736,10 @@ export type Database = {
         Args: never
         Returns: Database["public"]["Enums"]["committee_role"]
       }
+      hit_rate_limit: {
+        Args: { bucket: string; max_hits: number; window_seconds: number }
+        Returns: boolean
+      }
       is_committee_admin: { Args: never; Returns: boolean }
       is_sc_officer: { Args: never; Returns: boolean }
       refresh_hours_log_for_activity: {

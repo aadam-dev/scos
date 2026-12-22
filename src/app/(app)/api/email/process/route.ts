@@ -1,15 +1,10 @@
 import { NextResponse } from "next/server";
+import { cronAuthorized } from "@/lib/security/compare";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { processMeetingMinutesReminders } from "@/lib/cron/meeting-minutes-reminders";
 import { sendDigest, sendEmailEvent } from "@/lib/email";
 
-function authorized(request: Request) {
-  const secret = process.env.CRON_SECRET || process.env.SCOS_CRON_SECRET;
-  if (!secret) return false;
-  const header = request.headers.get("x-scos-cron-secret");
-  const bearer = request.headers.get("authorization");
-  return header === secret || bearer === `Bearer ${secret}`;
-}
+const authorized = cronAuthorized;
 
 export async function GET(request: Request) {
   return POST(request);

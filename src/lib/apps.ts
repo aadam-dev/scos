@@ -197,13 +197,14 @@ export const APPS: AppDef[] = [
   {
     key: "awareness",
     label: "Awareness",
-    description: "Awareness Month: the committee's report, deadline and review.",
+    description: "Awareness Month: everyone's evidence, the committee's report, sign-off and review.",
     icon: HeartHandshake,
     hue: "var(--chart-5)",
-    visible: (v) => v.admin || v.officer,
+    visible: (v) => v.active || v.officer,
     destinations: [
-      { href: "/admin/awareness", label: "Our report", visible: admin, badge: "awareness", keywords: ["awareness month"] },
-      { href: "/officer/awareness", label: "Review reports", group: "manage", visible: (v) => v.officer, keywords: ["accept", "return"] },
+      { href: "/awareness", label: "My evidence", visible: member, exact: true, keywords: ["awareness month", "outreach", "photos", "screenshots", "promo"] },
+      { href: "/awareness/report", label: "Our report", visible: member, badge: "awareness", keywords: ["awareness month", "table of contents", "sign off"] },
+      { href: "/officer/awareness", label: "All committees", group: "manage", visible: (v) => v.officer, keywords: ["accept", "return", "nudge", "tracker"] },
     ],
   },
   {

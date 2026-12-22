@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import { academyQuiz, QUIZ_PASS_PERCENT } from "@/content/academy/quiz";
 import { Resend } from "resend";
+import { allowPublicSubmission } from "@/lib/security/rate-limit";
+import { checkUpload } from "@/lib/security/uploads";
 
 async function notifyCommitteeAdmins(committeeId: string, subject: string, body: string) {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) return;
@@ -55,6 +57,9 @@ export async function submitInternshipApplication(formData: FormData) {
   }
   if (parsed.data.website) {
     return redirect("/internships?message=Thanks. We received your interest.");
+  }
+  if (!(await allowPublicSubmission("internship", parsed.data.email))) {
+    return redirect("/internships?message=We've had several forms from you already. Try again in an hour.");
   }
 
   const supabase = createAdminClient();
@@ -124,6 +129,9 @@ export async function submitOutreachSignup(formData: FormData) {
   }
   if (parsed.data.website) {
     return redirect("/outreach?message=Thanks. We received your signup.");
+  }
+  if (!(await allowPublicSubmission("outreach", parsed.data.email))) {
+    return redirect("/outreach?message=We've had several signups from you already. Try again in an hour.");
   }
 
   const supabase = createAdminClient();
@@ -195,7 +203,7 @@ export async function submitAcademyQuiz(formData: FormData) {
 }
 
 export async function updateIntakeStatus(formData: FormData) {
-  await requireAdminProfile();
+  const admin = await requireAdminProfile();
   const kind = String(formData.get("kind") || "");
   const id = String(formData.get("id") || "");
   const status = String(formData.get("status") || "");
@@ -205,8 +213,14 @@ export async function updateIntakeStatus(formData: FormData) {
 
   const supabase = await createClient();
   const table = kind === "internship" ? "internship_applications" : "outreach_signups";
-  const { error } = await supabase.from(table).update({ status }).eq("id", id);
+  const { data, error } = await supabase
+    .from(table)
+    .update({ status })
+    .eq("id", id)
+    .eq("committee_id", admin.committee_id)
+    .select("id");
   if (error) return redirect("/admin/intake?message=Could not update status.");
+  if (!data?.length) return redirect("/admin/intake?message=That request isn't in your committee.");
   return redirect("/admin/intake?message=Status updated.");
 }
 
@@ -324,10 +338,16 @@ export async function upsertWebinar(formData: FormData) {
 }
 
 export async function deleteWebinar(formData: FormData) {
-  await requireAdminProfile();
+  const profile = await requireAdminProfile();
   const id = String(formData.get("id") || "");
   const supabase = await createClient();
-  await supabase.from("sc_webinars").delete().eq("id", id);
+  const { data } = await supabase
+    .from("sc_webinars")
+    .delete()
+    .eq("id", id)
+    .eq("committee_id", profile.committee_id)
+    .select("id");
+  if (!data?.length) return redirect("/admin/webinars?message=That webinar isn't in your committee.");
   return redirect("/admin/webinars?message=Webinar removed.");
 }
 
@@ -352,30 +372,25 @@ export async function uploadCommitteeAsset(formData: FormData) {
   if (!parsed.success || !(file instanceof File) || file.size === 0) {
     return redirect("/admin/archive?message=Title and file are required.");
   }
-  if (file.size > 20 * 1024 * 1024) {
-    return redirect("/admin/archive?message=File must be 20MB or smaller.");
-  }
-
-  const allowed = [
-    "application/pdf",
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "application/zip",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  ];
-  if (file.type && !allowed.includes(file.type)) {
-    return redirect("/admin/archive?message=Unsupported file type.");
+  // Archive files: documents, images and zip bundles, with the extension taken from the
+  // checked type rather than the file name (gap G-05).
+  const isZip = file.type === "application/zip" || file.type === "application/x-zip-compressed";
+  const checked = isZip
+    ? file.size <= 25 * 1024 * 1024
+      ? ({ ok: true, ext: "zip", mime: "application/zip" } as const)
+      : ({ ok: false, message: "That file is over 25 MB." } as const)
+    : checkUpload(file, "document");
+  if (!checked.ok) {
+    return redirect(`/admin/archive?message=${encodeURIComponent(checked.message)}`);
   }
 
   const supabase = await createClient();
-  const ext = file.name.split(".").pop() || "bin";
+  const ext = checked.ext;
   const path = `${profile.committee_id}/${crypto.randomUUID()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
   const { error: uploadError } = await supabase.storage
     .from("committee-assets")
-    .upload(path, buffer, { contentType: file.type || "application/octet-stream" });
+    .upload(path, buffer, { contentType: checked.mime });
 
   if (uploadError) {
     return redirect("/admin/archive?message=Upload failed.");
@@ -391,7 +406,7 @@ export async function uploadCommitteeAsset(formData: FormData) {
       ? parsed.data.tags.split(",").map((t) => t.trim()).filter(Boolean)
       : [],
     storage_path: path,
-    mime_type: file.type || null,
+    mime_type: checked.mime,
     file_size: file.size,
     uploaded_by: profile.id,
   });
@@ -401,9 +416,15 @@ export async function uploadCommitteeAsset(formData: FormData) {
 }
 
 export async function archiveCommitteeAsset(formData: FormData) {
-  await requireAdminProfile();
+  const profile = await requireAdminProfile();
   const id = String(formData.get("id") || "");
   const supabase = await createClient();
-  await supabase.from("committee_assets").update({ archived: true }).eq("id", id);
+  const { data } = await supabase
+    .from("committee_assets")
+    .update({ archived: true })
+    .eq("id", id)
+    .eq("committee_id", profile.committee_id)
+    .select("id");
+  if (!data?.length) return redirect("/admin/archive?message=That file isn't in your committee.");
   return redirect("/admin/archive?message=Asset archived.");
 }

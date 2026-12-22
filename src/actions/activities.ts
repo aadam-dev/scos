@@ -4,6 +4,7 @@ import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { checkUpload } from "@/lib/security/uploads";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/profile";
 
@@ -67,9 +68,11 @@ export async function createActivity(formData: FormData) {
   });
 
   const file = formData.get("file");
-  const hasEvidence = file instanceof File && file.size > 0;
+  let hasEvidence = file instanceof File && file.size > 0;
+  let evidenceProblem: string | null = null;
   if (hasEvidence) {
-    await storeActivityMedia(activity.id, file);
+    evidenceProblem = await storeActivityMedia(activity.id, file as File);
+    hasEvidence = !evidenceProblem;
   }
 
   await notify(supabase, {
@@ -83,10 +86,20 @@ export async function createActivity(formData: FormData) {
 
   revalidatePath("/activities");
   revalidatePath("/admin/activities");
-  return redirect("/activities?message=Activity logged. Export it when ready for IOU review.");
+  return redirect(
+    `/activities?message=${encodeURIComponent(
+      evidenceProblem
+        ? `Activity logged, but the evidence wasn't attached: ${evidenceProblem}`
+        : "Activity logged. Export it when ready for IOU review.",
+    )}`,
+  );
 }
 
-async function storeActivityMedia(activityId: string, file: File) {
+/** Returns null on success, or a message the member can act on. */
+async function storeActivityMedia(activityId: string, file: File): Promise<string | null> {
+  const checked = checkUpload(file, "evidence");
+  if (!checked.ok) return checked.message;
+
   const supabase = await createClient();
   const profile = await requireProfile();
 
@@ -96,23 +109,23 @@ async function storeActivityMedia(activityId: string, file: File) {
     .eq("id", activityId)
     .single();
 
-  if (!activity || activity.committee_id !== profile.committee_id) return;
+  if (!activity || activity.committee_id !== profile.committee_id) return "That log isn't in your committee.";
 
-  const fileExt = file.name.split(".").pop() || "bin";
-  const storagePath = `${activityId}/${crypto.randomUUID()}.${fileExt}`;
+  const storagePath = `${activityId}/${crypto.randomUUID()}.${checked.ext}`;
   const { error: uploadError } = await supabase.storage
     .from("activity-media")
-    .upload(storagePath, file, { upsert: false });
+    .upload(storagePath, file, { upsert: false, contentType: checked.mime });
 
-  if (uploadError) return;
+  if (uploadError) return "The evidence didn't upload. Try again on a better connection.";
 
-  await supabase.from("activity_media").insert({
+  const { error } = await supabase.from("activity_media").insert({
     activity_id: activityId,
     storage_path: storagePath,
     public_url: null,
-    mime_type: file.type || "application/octet-stream",
+    mime_type: checked.mime,
     uploaded_by: profile.id,
   });
+  return error ? "The evidence uploaded but couldn't be attached. Try again." : null;
 }
 
 export async function uploadActivityMedia(formData: FormData) {
@@ -123,9 +136,9 @@ export async function uploadActivityMedia(formData: FormData) {
     return redirect("/activities?message=Missing upload data.");
   }
 
-  await storeActivityMedia(activityId, file);
+  const problem = await storeActivityMedia(activityId, file);
   revalidatePath("/activities");
-  return redirect(`/activities?message=Evidence uploaded.`);
+  return redirect(`/activities?message=${encodeURIComponent(problem ?? "Evidence uploaded.")}`);
 }
 
 export async function markActivitySubmittedToIou(formData: FormData) {

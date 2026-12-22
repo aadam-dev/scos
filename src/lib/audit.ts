@@ -18,6 +18,7 @@ export type AuditAction =
   | "export.logbook"
   | "export.minutes"
   | "export.report_pack"
+  | "export.awareness_report"
   | "export.audit"
   | "certificate.issue"
   | "certificate.verify"

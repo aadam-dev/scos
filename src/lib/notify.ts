@@ -38,6 +38,13 @@ export type NotifyEvent =
   | { kind: "awareness.cycle_opened"; cycleId: string; title: string; due: string }
   | { kind: "awareness.due"; committeeId: string; title: string; daysLeft: number }
   | { kind: "awareness.submitted"; committeeId: string; committeeName: string; reportId: string }
+  | { kind: "awareness.entry_tagged"; committeeId: string; memberId: string; byName: string; title: string; entryId: string }
+  | { kind: "awareness.comment_mention"; committeeId: string; memberId: string; byName: string; excerpt: string; href: string }
+  | { kind: "awareness.chair_review_requested"; committeeId: string; byName: string; cycleTitle: string }
+  | { kind: "awareness.chair_returned"; committeeId: string; memberId: string; note: string }
+  | { kind: "awareness.nudge"; committeeId: string; cycleTitle: string; due: string; message: string | null }
+  | { kind: "awareness.deadline_extended"; committeeId: string; cycleTitle: string; due: string }
+  | { kind: "awareness.officer_digest"; title: string; body: string }
   | {
       kind: "awareness.reviewed";
       committeeId: string;
@@ -198,7 +205,7 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         type: event.kind,
         title: `${event.title} is open`,
         body: `Reports are due ${event.due}.`,
-        href: "/admin/awareness",
+        href: "/awareness",
       };
     case "awareness.due":
       return {
@@ -213,7 +220,7 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
               ? `${event.title} report is due today`
               : `${event.title} report due in ${event.daysLeft} day${event.daysLeft === 1 ? "" : "s"}`,
         body: "Submit your committee's report to the IOU SC Officers.",
-        href: "/admin/awareness",
+        href: "/awareness/report",
         committeeId: event.committeeId,
         priority: event.daysLeft <= 1 ? "high" : "normal",
       };
@@ -225,7 +232,7 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         type: event.kind,
         title: `${event.committeeName} submitted their Awareness report`,
         body: "Ready for your review.",
-        href: `/officer/awareness?report=${event.reportId}`,
+        href: `/officer/awareness/${event.reportId}`,
         committeeId: event.committeeId,
       };
     case "awareness.reviewed":
@@ -236,9 +243,91 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         type: event.kind,
         title: event.outcome === "accepted" ? "Awareness report accepted" : "Awareness report returned",
         body: event.outcome === "accepted" ? "The IOU SC Officers accepted your report." : event.note?.trim() || "See the officer's note.",
-        href: "/admin/awareness",
+        href: "/awareness/report",
         committeeId: event.committeeId,
         priority: event.outcome === "returned" ? "high" : "normal",
+      };
+    case "awareness.entry_tagged":
+      return {
+        ...base,
+        audience: "member",
+        category: "awareness",
+        type: event.kind,
+        title: `${event.byName} tagged you in Awareness evidence`,
+        body: `"${event.title}". Confirm it, or ask to be removed.`,
+        href: `/awareness#entry-${event.entryId.slice(0, 8)}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "awareness.comment_mention":
+      return {
+        ...base,
+        audience: "member",
+        category: "awareness",
+        type: event.kind,
+        title: `${event.byName} mentioned you in the Awareness report`,
+        body: event.excerpt,
+        href: event.href,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "awareness.chair_review_requested":
+      return {
+        ...base,
+        audience: "admins",
+        category: "awareness",
+        type: event.kind,
+        title: "Awareness report ready for the chair",
+        body: `${event.byName} sent the ${event.cycleTitle} report for sign-off.`,
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+        priority: "high",
+      };
+    case "awareness.chair_returned":
+      return {
+        ...base,
+        audience: "member",
+        category: "awareness",
+        type: event.kind,
+        title: "The chair asked for changes to the Awareness report",
+        body: event.note,
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "awareness.nudge":
+      return {
+        ...base,
+        audience: "admins",
+        category: "awareness",
+        type: event.kind,
+        title: `Reminder: ${event.cycleTitle} report due ${event.due}`,
+        body: event.message?.trim() || "The IOU SC Officers are waiting for your committee's report.",
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+        priority: "high",
+      };
+    case "awareness.deadline_extended":
+      return {
+        ...base,
+        audience: "admins",
+        category: "awareness",
+        type: event.kind,
+        title: "Awareness deadline extended",
+        body: `Your ${event.cycleTitle} report is now due ${event.due}.`,
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+      };
+    case "awareness.officer_digest":
+      return {
+        ...base,
+        audience: "officers",
+        category: "awareness",
+        type: event.kind,
+        title: event.title,
+        body: event.body,
+        href: "/officer/awareness",
       };
     case "finance.posted":
       return {

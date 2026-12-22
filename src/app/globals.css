@@ -842,3 +842,29 @@
   .live-toast { animation: live-toast-fade 150ms linear both; }
 }
 @keyframes live-toast-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Awareness report text: readable long-form inside the workspace and the editor. */
+@layer components {
+  .awareness-prose {
+    color: var(--color-ink-2);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    max-width: 72ch;
+  }
+  .awareness-prose > * + * { margin-top: 0.65em; }
+  .awareness-prose h3 { color: var(--color-ink); font-size: 1.0625rem; font-weight: 500; margin-top: 1.1em; }
+  .awareness-prose h4 { color: var(--color-ink); font-size: 0.9375rem; font-weight: 600; margin-top: 0.9em; }
+  .awareness-prose ul { list-style: disc; padding-left: 1.25rem; }
+  .awareness-prose ol { list-style: decimal; padding-left: 1.25rem; }
+  .awareness-prose li + li { margin-top: 0.25em; }
+  .awareness-prose a { color: var(--color-brand); text-decoration: underline; text-underline-offset: 2px; }
+  .awareness-prose blockquote { border-left: 2px solid var(--color-line-strong); padding-left: 0.85rem; color: var(--color-ink-3); }
+  .awareness-prose strong { color: var(--color-ink); font-weight: 600; }
+  .awareness-prose p.is-editor-empty:first-child::before {
+    content: attr(data-placeholder);
+    color: var(--color-ink-3);
+    float: left;
+    height: 0;
+    pointer-events: none;
+  }
+}

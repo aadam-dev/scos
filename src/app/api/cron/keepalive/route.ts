@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { cronAuthorized } from "@/lib/security/compare";
 
 /**
  * Daily ping so the Supabase free project does not pause after a week of inactivity.
@@ -8,11 +9,11 @@ import { NextResponse } from "next/server";
 function authorized(request: Request) {
   const secret = process.env.CRON_SECRET || process.env.SCOS_CRON_SECRET;
   if (!secret) {
+    // Keepalive only runs a harmless read, so it falls back to Vercel's cron header
+    // when no secret is configured rather than letting the database pause.
     return request.headers.get("x-vercel-cron") === "1";
   }
-  const header = request.headers.get("x-scos-cron-secret");
-  const bearer = request.headers.get("authorization");
-  return header === secret || bearer === `Bearer ${secret}`;
+  return cronAuthorized(request);
 }
 
 export async function GET(request: Request) {
