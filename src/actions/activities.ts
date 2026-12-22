@@ -4,6 +4,7 @@ import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { addActivityToAwareness } from "@/lib/awareness/from-activity";
 import { checkUpload } from "@/lib/security/uploads";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/profile";
@@ -48,7 +49,9 @@ export async function createActivity(formData: FormData) {
       location: parsed.data.location,
       participation_type: parsed.data.participationType,
       created_by: profile.id,
-      status: "approved",
+      // Members may only insert pending logs (RLS). Hours count from claimed
+      // minutes and the lifecycle, as in the offline route.
+      status: "pending",
       lifecycle_status: "logged",
       expected_minutes: parsed.data.durationMinutes,
     })
@@ -56,16 +59,24 @@ export async function createActivity(formData: FormData) {
     .single();
 
   if (error || !activity) {
+    console.error("createActivity insert failed", error?.code, error?.message);
     return redirect("/activities/new?message=Could not submit activity.");
   }
 
-  await supabase.from("activity_participants").insert({
+  const { error: participantError } = await supabase.from("activity_participants").insert({
     activity_id: activity.id,
     member_id: profile.id,
     submitted_minutes: parsed.data.durationMinutes,
     claimed_minutes: parsed.data.durationMinutes,
-    approved_minutes: parsed.data.durationMinutes,
+    approved_minutes: 0,
   });
+  if (participantError) {
+    // Without this row the log carries no hours. Best effort: only chairs and
+    // secretaries may delete, so a member may still see the empty log.
+    console.error("createActivity participant insert failed", participantError.code, participantError.message);
+    await supabase.from("activities").delete().eq("id", activity.id);
+    return redirect("/activities/new?message=Could not record your hours. Try again.");
+  }
 
   const file = formData.get("file");
   let hasEvidence = file instanceof File && file.size > 0;
@@ -73,6 +84,21 @@ export async function createActivity(formData: FormData) {
   if (hasEvidence) {
     evidenceProblem = await storeActivityMedia(activity.id, file as File);
     hasEvidence = !evidenceProblem;
+  }
+
+  // "Count for Awareness Month": the same record becomes a draft piece of evidence.
+  let awarenessNote: string | null = null;
+  let addedToAwareness = false;
+  if (formData.get("countForAwareness") === "on") {
+    const kind = formData.get("awarenessKind") === "individual_outreach" ? "individual_outreach" : "team_activity";
+    awarenessNote = await addActivityToAwareness({
+      supabase,
+      profile,
+      activity: { id: activity.id, ...parsed.data },
+      kind,
+      photo: file instanceof File && file.size > 0 ? file : null,
+    });
+    addedToAwareness = !awarenessNote || awarenessNote.startsWith("Added to Awareness");
   }
 
   await notify(supabase, {
@@ -86,13 +112,12 @@ export async function createActivity(formData: FormData) {
 
   revalidatePath("/activities");
   revalidatePath("/admin/activities");
-  return redirect(
-    `/activities?message=${encodeURIComponent(
-      evidenceProblem
-        ? `Activity logged, but the evidence wasn't attached: ${evidenceProblem}`
-        : "Activity logged. Export it when ready for IOU review.",
-    )}`,
-  );
+  if (addedToAwareness) revalidatePath("/awareness", "layout");
+  const messages = [
+    evidenceProblem ? `Activity logged, but the evidence wasn't attached: ${evidenceProblem}` : "Activity logged. Export it when ready for IOU review.",
+    awarenessNote ?? (addedToAwareness ? "It's also in your Awareness evidence as a draft: check the caption, then mark it ready." : null),
+  ].filter(Boolean);
+  return redirect(`/activities?message=${encodeURIComponent(messages.join(" "))}`);
 }
 
 /** Returns null on success, or a message the member can act on. */
