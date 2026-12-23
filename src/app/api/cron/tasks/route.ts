@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { notify } from "@/lib/notify";
+import { dueLabel, dueReminder, localDate } from "@/lib/planning/due";
+import { cronAuthorized } from "@/lib/security/compare";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/** Committees don't store a time zone yet; reminders follow this day. */
+const TIME_ZONE = process.env.SCOS_DEFAULT_TIMEZONE || "Africa/Accra";
+const OPEN = ["planned", "scheduled", "active"];
+
+type Task = {
+  id: string;
+  committee_id: string;
+  title: string;
+  target_date: string;
+  owner_id: string | null;
+  due_reminded_on: string | null;
+  planning_item_members: { member_id: string }[] | null;
+};
+
+/**
+ * Daily task reminders (07:30 UTC). Each person gets one message listing their
+ * tasks due in two days, due today, or overdue (first day, then weekly). Chairs
+ * and secretaries get one summary of the committee's overdue tasks. Only active
+ * members are reminded; tasks without a date or not yet planned are skipped.
+ */
+export async function GET(request: Request) {
+  if (!process.env.CRON_SECRET && !process.env.SCOS_CRON_SECRET) {
+    return NextResponse.json({ message: "Set CRON_SECRET to run reminders." }, { status: 503 });
+  }
+  if (!cronAuthorized(request)) return NextResponse.json({ message: "Forbidden" }, { status: 403 });
+
+  const supabase = createAdminClient();
+  const today = localDate(new Date(), TIME_ZONE);
+  const horizon = new Date(Date.parse(`${today}T00:00:00Z`) + 2 * 86_400_000).toISOString().slice(0, 10);
+
+  const { data, error } = await supabase
+    .from("planning_items")
+    .select("id, committee_id, title, target_date, owner_id, due_reminded_on, planning_item_members(member_id)")
+    .in("status", OPEN)
+    .not("target_date", "is", null)
+    .lte("target_date", horizon);
+  if (error) return NextResponse.json({ message: "Tasks unavailable." }, { status: 500 });
+  const tasks = (data ?? []) as Task[];
+
+  // Who is still an active member: suspended and former members get nothing.
+  const people = [...new Set(tasks.flatMap((t) => [t.owner_id, ...(t.planning_item_members ?? []).map((m) => m.member_id)]).filter(Boolean))] as string[];
+  const { data: active } = people.length
+    ? await supabase.from("profiles").select("id").in("id", people).eq("membership_status", "active")
+    : { data: [] as { id: string }[] };
+  const isActive = new Set((active ?? []).map((p) => p.id));
+
+  const byPerson = new Map<string, { committeeId: string; tasks: { title: string; due: string }[]; overdue: number }>();
+  const overdueByCommittee = new Map<string, string[]>();
+  let claimed = 0;
+
+  for (const t of tasks) {
+    const late = t.target_date < today;
+    if (late) overdueByCommittee.set(t.committee_id, [...(overdueByCommittee.get(t.committee_id) ?? []), t.title]);
+    const stage = dueReminder(t.target_date, today, t.due_reminded_on);
+    if (!stage) continue;
+    // Claim it for today first, so a retried run can't remind twice.
+    const { data: won } = await supabase
+      .from("planning_items")
+      .update({ due_reminded_on: today })
+      .eq("id", t.id)
+      .or(`due_reminded_on.is.null,due_reminded_on.neq.${today}`)
+      .select("id");
+    if (!won?.length) continue;
+    claimed += 1;
+    const assignees = new Set([t.owner_id, ...(t.planning_item_members ?? []).map((m) => m.member_id)].filter((id): id is string => Boolean(id) && isActive.has(id as string)));
+    for (const id of assignees) {
+      const entry = byPerson.get(id) ?? { committeeId: t.committee_id, tasks: [], overdue: 0 };
+      entry.tasks.push({ title: t.title, due: dueLabel(t.target_date, today) });
+      if (stage === "overdue") entry.overdue += 1;
+      byPerson.set(id, entry);
+    }
+  }
+
+  let sent = 0;
+  for (const [memberId, entry] of byPerson) {
+    entry.tasks.sort((a, b) => Number(b.due.includes("overdue")) - Number(a.due.includes("overdue")));
+    const result = await notify(supabase, { kind: "task.due", committeeId: entry.committeeId, memberId, tasks: entry.tasks, overdue: entry.overdue });
+    if (result.ok) sent += 1;
+  }
+
+  // The committee summary goes out on Mondays only, so it doesn't repeat daily.
+  let digests = 0;
+  const isMonday = new Date(`${today}T12:00:00Z`).getUTCDay() === 1;
+  if (isMonday) {
+    for (const [committeeId, titles] of overdueByCommittee) {
+      const result = await notify(supabase, { kind: "task.overdue_digest", committeeId, count: titles.length, examples: titles.slice(0, 3) });
+      if (result.ok) digests += 1;
+    }
+  }
+
+  return NextResponse.json({ ok: true, today, tasks: tasks.length, claimed, sent, digests });
+}

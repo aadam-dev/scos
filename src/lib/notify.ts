@@ -45,6 +45,8 @@ export type NotifyEvent =
   | { kind: "minutes.submitted"; committeeId: string; memberId: string; meetingId: string; title: string; byName: string }
   | { kind: "minutes.returned"; committeeId: string; memberId: string; meetingId: string; title: string; note: string; byName: string }
   | { kind: "minutes.overdue"; committeeId: string; meetingId: string; title: string }
+  | { kind: "task.due"; committeeId: string; memberId: string; tasks: { title: string; due: string }[]; overdue: number }
+  | { kind: "task.overdue_digest"; committeeId: string; count: number; examples: string[] }
   | { kind: "event.published"; committeeId: string | null; eventId: string; title: string; when: string }
   | { kind: "event.cancelled"; committeeId: string | null; eventId: string; title: string }
   | { kind: "membership.requested"; committeeId: string; applicantName: string }
@@ -152,6 +154,41 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         committeeId: event.committeeId,
         memberId: event.memberId,
         priority: "high",
+      };
+    case "task.due": {
+      const n = event.tasks.length;
+      const first = event.tasks[0];
+      return {
+        ...base,
+        audience: "member",
+        category: "tasks",
+        type: event.kind,
+        priority: event.overdue > 0 ? "high" : "normal",
+        title:
+          n === 1
+            ? `${first.title}: ${first.due}`
+            : event.overdue > 0
+              ? `${n} tasks need you, ${event.overdue} overdue`
+              : `${n} tasks due soon`,
+        body: event.tasks
+          .slice(0, 5)
+          .map((t) => `${t.title} (${t.due})`)
+          .join("; ") + (n > 5 ? `; and ${n - 5} more.` : "."),
+        href: "/planning",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    }
+    case "task.overdue_digest":
+      return {
+        ...base,
+        audience: "admins",
+        category: "tasks",
+        type: event.kind,
+        title: event.count === 1 ? "1 committee task is overdue" : `${event.count} committee tasks are overdue`,
+        body: event.examples.join("; ") + (event.count > event.examples.length ? `; and ${event.count - event.examples.length} more.` : "."),
+        href: "/admin/planning",
+        committeeId: event.committeeId,
       };
     case "meeting.reminder":
       return {
