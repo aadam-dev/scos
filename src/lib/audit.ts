@@ -19,6 +19,8 @@ export type AuditAction =
   | "export.minutes"
   | "export.report_pack"
   | "export.awareness_report"
+  | "meeting.rescheduled"
+  | "export.meeting_ics"
   | "export.audit"
   | "certificate.issue"
   | "certificate.verify"

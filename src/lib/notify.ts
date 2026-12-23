@@ -29,6 +29,18 @@ export type NotifyEvent =
     }
   | { kind: "meeting.scheduled"; committeeId: string; meetingId: string; title: string; when: string }
   | { kind: "meeting.checkin_open"; committeeId: string; meetingId: string; title: string }
+  | { kind: "meeting.invited"; committeeId: string; memberId: string; meetingId: string; title: string; when: string; byName: string }
+  | {
+      kind: "meeting.changed";
+      committeeId: string;
+      memberId: string;
+      meetingId: string;
+      title: string;
+      change: "rescheduled" | "cancelled";
+      detail: string;
+    }
+  | { kind: "meeting.reminder"; committeeId: string; memberId: string; meetingId: string; title: string; when: string; where: string }
+  | { kind: "meeting.rsvp_declined"; committeeId: string; meetingId: string; title: string; memberName: string; note: string | null }
   | { kind: "minutes.published"; committeeId: string; meetingId: string; title?: string }
   | { kind: "minutes.overdue"; committeeId: string; meetingId: string; title: string }
   | { kind: "event.published"; committeeId: string | null; eventId: string; title: string; when: string }
@@ -111,6 +123,54 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         type: event.kind,
         title: `Meeting scheduled: ${event.title}`,
         body: event.when,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+      };
+    case "meeting.invited":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `You're invited: ${event.title}`,
+        body: `${event.when}. ${event.byName} asked you to attend. Let them know if you can come.`,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "meeting.changed":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: event.change === "cancelled" ? `Cancelled: ${event.title}` : `Moved: ${event.title}`,
+        body: event.detail,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "meeting.reminder":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `Coming up: ${event.title}`,
+        body: `${event.when}. ${event.where}`,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "meeting.rsvp_declined":
+      return {
+        ...base,
+        audience: "admins",
+        category: "meetings",
+        type: event.kind,
+        title: `${event.memberName} can't attend ${event.title}`,
+        body: event.note?.trim() || "No reason given.",
         href: `/meetings/${event.meetingId}`,
         committeeId: event.committeeId,
       };

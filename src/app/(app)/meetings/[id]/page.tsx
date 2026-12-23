@@ -1,101 +1,280 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CalendarPlus, ExternalLink } from "lucide-react";
+import {
+  cancelMeeting,
+  inviteToMeeting,
+  openScheduledCheckIn,
+  publishDraftMeeting,
+  rescheduleMeeting,
+} from "@/actions/meeting-schedule";
+import { MeetingWhere, RsvpButtons } from "@/components/meetings/meeting-bits";
+import { ActionForm } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getCurrentProfile } from "@/lib/profile";
-import { getMeetingDetail } from "@/lib/data";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { ButtonLink, PageHeader, Section, StatusChip, WButton } from "@/components/workspace";
 import type { AgendaItem, StructuredMinutes } from "@/lib/meeting-minutes";
+import { MEETING_CATEGORIES } from "@/lib/meetings/categories";
+import { isFinal, RSVP_LABEL, STATUS_LABEL, type Rsvp } from "@/lib/meetings/lifecycle";
+import { MEETING_COLUMNS, toMeeting, type ParticipantRow } from "@/lib/meetings/load";
+import { formatMeetingTime, utcToLocalInput } from "@/lib/meetings/time";
+import { requireProfile } from "@/lib/profile";
+import { createClient } from "@/lib/supabase/server";
 
-type MeetingDetailPageProps = {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ message?: string }>;
-};
-
-export default async function MeetingDetailPage({ params, searchParams }: MeetingDetailPageProps) {
+export default async function MeetingDetailPage({ params, searchParams }: PageProps<"/meetings/[id]">) {
   const { id } = await params;
-  const [meeting, profile, query] = await Promise.all([
-    getMeetingDetail(id),
-    getCurrentProfile(),
-    searchParams,
-  ]);
+  const query = (await searchParams) as { message?: string };
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
-  if (!meeting) notFound();
-
-  const isAdmin = profile?.role === "chair" || profile?.role === "secretary";
-  const minutes = meeting.minutes as {
+  const { data: row } = await supabase.from("meetings").select(`${MEETING_COLUMNS}, meeting_minutes(*)`).eq("id", id).maybeSingle();
+  if (!row) notFound();
+  const meeting = toMeeting(row as Record<string, unknown>);
+  const rawMinutes = (row as { meeting_minutes?: unknown }).meeting_minutes;
+  const minutes = (Array.isArray(rawMinutes) ? rawMinutes[0] : rawMinutes) as {
     summary?: string;
     published_at?: string | null;
     structured_minutes?: StructuredMinutes;
-    attendees_present?: string[];
   } | null;
   const published = Boolean(minutes?.published_at);
   const structured = minutes?.structured_minutes;
-  const agenda = (meeting.agenda_items ?? []) as AgendaItem[];
+  const agenda = meeting.agenda_items as AgendaItem[];
+
+  const [{ data: canManage }, { data: parts }, { data: dir }, { data: attendance }] = await Promise.all([
+    supabase.rpc("can_manage_meeting", { p_meeting: meeting.id }),
+    supabase.from("meeting_participants").select("meeting_id, profile_id, role, rsvp, rsvp_note, responded_at").eq("meeting_id", meeting.id),
+    supabase.rpc("committee_directory"),
+    supabase.from("attendance").select("member_id, status").eq("meeting_id", meeting.id),
+  ]);
+  const participants = (parts ?? []) as ParticipantRow[];
+  const people = new Map(((dir ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
+  const nameOf = (pid: string | null) => (pid ? (people.get(pid) ?? "A former member") : null);
+  const mine = participants.find((p) => p.profile_id === profile.id);
+  const isAdmin = profile.role === "chair" || profile.role === "secretary";
+  const manage = Boolean(canManage);
+  const st = STATUS_LABEL[meeting.status];
+  const final = isFinal(meeting.status);
+  const tally = (r: Rsvp) => participants.filter((p) => p.rsvp === r);
+  const notInvited = [...people.entries()].filter(([pid]) => !participants.some((p) => p.profile_id === pid));
+  const present = (attendance ?? []).filter((a) => a.status === "present").length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-        <div>
-          <Link href="/meetings" className="text-sm text-blue-800 hover:underline">
-            Back to meetings
-          </Link>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">{meeting.title}</h1>
-          <p className="text-sm text-slate-600">
-            {new Date(meeting.scheduled_at).toLocaleString()} / {meeting.location}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {isAdmin ? (
-            <Link
-              href={`/admin/meetings/${meeting.id}/minutes`}
-              className="inline-flex h-10 items-center rounded-md border border-slate-300 px-4 text-sm font-medium text-slate-800 hover:bg-slate-50"
-            >
-              {published ? "Edit minutes" : "Write minutes"}
-            </Link>
-          ) : null}
-          {published ? (
-            <a
-              href={`/api/exports/meeting-minutes/${meeting.id}`}
-              className="inline-flex h-10 items-center rounded-md bg-blue-900 px-4 text-sm font-medium text-white hover:bg-blue-800"
-            >
-              Download PDF
-            </a>
-          ) : null}
-        </div>
-      </div>
+    <>
+      <PageHeader
+        title={meeting.title}
+        meta={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <StatusChip label={st.label} tone={st.tone} />
+            <span>{MEETING_CATEGORIES[meeting.category].label}</span>
+          </span>
+        }
+        description={
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>{formatMeetingTime(meeting.scheduled_at, meeting.ends_at, meeting.timezone)}{meeting.timezone !== "Africa/Accra" ? ` (${meeting.timezone})` : ""}</span>
+            <MeetingWhere m={meeting} />
+          </span>
+        }
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {meeting.join_url && !final ? (
+              <a href={meeting.join_url} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-control bg-brand px-3 text-[0.875rem] font-medium text-white hover:bg-brand-strong">
+                <ExternalLink className="size-4" aria-hidden /> Join online
+              </a>
+            ) : null}
+            {meeting.status === "open" ? <ButtonLink href="/meetings/live">Check in</ButtonLink> : null}
+            {!final ? (
+              <a href={`/api/meetings/${meeting.id}/ics`} className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-[0.875rem] text-ink hover:bg-surface-2">
+                <CalendarPlus className="size-4" aria-hidden /> Add to calendar
+              </a>
+            ) : null}
+            {isAdmin && meeting.status !== "draft" && meeting.status !== "cancelled" ? (
+              <ButtonLink href={`/admin/meetings/${meeting.id}/minutes`} variant="secondary">
+                {published ? "Edit minutes" : "Write minutes"}
+              </ButtonLink>
+            ) : null}
+            {published ? (
+              <a href={`/api/exports/meeting-minutes/${meeting.id}`} className="inline-flex h-9 items-center rounded-control border border-line px-3 text-[0.875rem] text-ink hover:bg-surface-2">
+                Minutes PDF
+              </a>
+            ) : null}
+          </div>
+        }
+      />
 
-      {query.message ? <Alert variant="success">{query.message}</Alert> : null}
+      {query.message ? <Alert variant="success" className="mt-4">{query.message}</Alert> : null}
+      {meeting.status === "cancelled" ? (
+        <Alert variant="warning" className="mt-4">Cancelled{meeting.cancelled_reason ? `: ${meeting.cancelled_reason}` : "."}</Alert>
+      ) : null}
+      {meeting.status === "draft" ? <Alert variant="warning" className="mt-4">This is a draft. Only organisers can see it, and no one has been invited yet.</Alert> : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Status</CardTitle>
-          <CardDescription>
-            {meeting.closed_at ? "Meeting closed" : meeting.opened_at ? "Session active or ended" : "Scheduled"}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <Badge variant={published ? "active" : "inactive"}>
-            {published ? "Minutes published" : "Minutes pending"}
-          </Badge>
-        </CardContent>
-      </Card>
-
-      {agenda.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Agenda</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm text-slate-700">
-            {agenda.map((item) => (
-              <p key={item.order}>
-                {item.order}. {item.topic}
-              </p>
-            ))}
-          </CardContent>
-        </Card>
+      {mine && !final && meeting.status !== "draft" ? (
+        <Section title="Can you come?" description="Your answer helps the organisers plan. You still check in on the day.">
+          <div className="flex flex-wrap items-center gap-3 rounded-card bg-surface p-4 shadow-card">
+            <span className="text-[0.875rem] text-ink-2">You: {RSVP_LABEL[mine.rsvp]}</span>
+            <RsvpButtons meetingId={meeting.id} current={mine.rsvp} />
+          </div>
+        </Section>
       ) : null}
 
+      {meeting.description ? (
+        <Section title="Notes">
+          <p className="whitespace-pre-wrap rounded-card bg-surface p-4 text-[0.9375rem] text-ink-2 shadow-card">{meeting.description}</p>
+        </Section>
+      ) : null}
+
+      <Section title="Agenda">
+        {agenda.length ? (
+          <ol className="grid gap-1.5 rounded-card bg-surface p-4 text-[0.9375rem] shadow-card">
+            {agenda.map((item) => (
+              <li key={item.order} className="flex gap-2">
+                <span className="w-6 text-ink-3">{item.order}.</span>
+                <span className="text-ink">{item.topic}</span>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p className="text-[0.875rem] text-ink-3">No agenda yet.</p>
+        )}
+      </Section>
+
+      <Section
+        title="Who's coming"
+        description={
+          meeting.status === "completed"
+            ? `${present} checked in. Answers below were given before the meeting.`
+            : `${tally("accepted").length} coming · ${tally("tentative").length} maybe · ${tally("declined").length} can't · ${tally("pending").length} not answered`
+        }
+      >
+        <div className="grid gap-3 rounded-card bg-surface p-4 shadow-card sm:grid-cols-2">
+          {meeting.chair_id || meeting.secretary_id ? (
+            <p className="text-[0.875rem] text-ink-2 sm:col-span-2">
+              {meeting.chair_id ? <>Chairing: <span className="text-ink">{nameOf(meeting.chair_id)}</span></> : null}
+              {meeting.chair_id && meeting.secretary_id ? " · " : null}
+              {meeting.secretary_id ? <>Minutes: <span className="text-ink">{nameOf(meeting.secretary_id)}</span></> : null}
+            </p>
+          ) : null}
+          {(["accepted", "tentative", "declined", "pending"] as Rsvp[]).map((r) =>
+            tally(r).length ? (
+              <div key={r}>
+                <p className="mb-1 text-[0.8125rem] font-medium text-ink-2">{RSVP_LABEL[r]}</p>
+                <ul className="grid gap-0.5 text-[0.875rem] text-ink">
+                  {tally(r).map((p) => (
+                    <li key={p.profile_id}>
+                      {nameOf(p.profile_id)}
+                      {p.role === "presenter" ? <span className="text-ink-3"> · presenting</span> : null}
+                      {manage && p.rsvp_note ? <span className="block text-[0.8125rem] text-ink-3">“{p.rsvp_note}”</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null,
+          )}
+          {!participants.length ? <p className="text-[0.875rem] text-ink-3">No one has been invited.</p> : null}
+        </div>
+      </Section>
+
+      {manage && !final ? (
+        <Section title="Organise" description="Only the chair, secretary and this meeting's chair or minute-taker see this.">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {meeting.status === "draft" ? (
+              <div className="rounded-card bg-surface p-4 shadow-card">
+                <p className="mb-2 text-[0.875rem] font-medium text-ink">Publish</p>
+                <ActionForm action={publishDraftMeeting}>
+                  <input type="hidden" name="meetingId" value={meeting.id} />
+                  <WButton type="submit" size="sm">Publish and send invitations</WButton>
+                </ActionForm>
+              </div>
+            ) : null}
+            {meeting.status === "scheduled" ? (
+              <div className="rounded-card bg-surface p-4 shadow-card">
+                <p className="mb-2 text-[0.875rem] font-medium text-ink">Open check-in</p>
+                <ActionForm action={openScheduledCheckIn} className="grid gap-2 sm:grid-cols-3">
+                  <input type="hidden" name="meetingId" value={meeting.id} />
+                  <div>
+                    <Label htmlFor="ci-mode">How</Label>
+                    <Select id="ci-mode" name="attendanceMode" defaultValue="button">
+                      <option value="button">Tap to check in</option>
+                      <option value="code">With a code</option>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label htmlFor="ci-min">Open for (min)</Label>
+                    <Input id="ci-min" name="sessionMinutes" type="number" min={5} max={240} defaultValue={30} />
+                  </div>
+                  <div>
+                    <Label htmlFor="ci-code">Code (if used)</Label>
+                    <Input id="ci-code" name="sessionCode" autoComplete="off" />
+                  </div>
+                  <div className="sm:col-span-3">
+                    <WButton type="submit" size="sm">Open check-in now</WButton>
+                  </div>
+                </ActionForm>
+              </div>
+            ) : null}
+            {meeting.status === "draft" || meeting.status === "scheduled" ? (
+              <div className="rounded-card bg-surface p-4 shadow-card">
+                <p className="mb-2 text-[0.875rem] font-medium text-ink">Move it</p>
+                <ActionForm action={rescheduleMeeting} className="grid gap-2 sm:grid-cols-2">
+                  <input type="hidden" name="meetingId" value={meeting.id} />
+                  <div>
+                    <Label htmlFor="rs-start">Starts</Label>
+                    <Input id="rs-start" name="startsAt" type="datetime-local" required defaultValue={utcToLocalInput(meeting.scheduled_at, meeting.timezone)} />
+                  </div>
+                  <div>
+                    <Label htmlFor="rs-end">Ends</Label>
+                    <Input id="rs-end" name="endsAt" type="datetime-local" defaultValue={meeting.ends_at ? utcToLocalInput(meeting.ends_at, meeting.timezone) : ""} />
+                  </div>
+                  <Textarea name="note" rows={2} maxLength={300} placeholder="Why it moved (optional)" aria-label="Why it moved" className="sm:col-span-2" />
+                  <div className="sm:col-span-2">
+                    <WButton type="submit" size="sm" variant="secondary">Move and tell everyone</WButton>
+                  </div>
+                </ActionForm>
+              </div>
+            ) : null}
+            {notInvited.length ? (
+              <div className="rounded-card bg-surface p-4 shadow-card">
+                <p className="mb-2 text-[0.875rem] font-medium text-ink">Invite more people</p>
+                <ActionForm action={inviteToMeeting} className="grid gap-2">
+                  <input type="hidden" name="meetingId" value={meeting.id} />
+                  <ul className="max-h-48 overflow-y-auto rounded-control border border-line py-1">
+                    {notInvited.map(([pid, name]) => (
+                      <li key={pid} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
+                        <label className="flex items-center gap-2">
+                          <input type="checkbox" name="invitees" value={pid} className="size-4 accent-[var(--brand)]" /> {name}
+                        </label>
+                        <label className="flex items-center gap-1 text-[0.75rem] text-ink-3">
+                          <input type="checkbox" name="presenters" value={pid} className="size-3.5" /> presenting
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  <div>
+                    <WButton type="submit" size="sm" variant="secondary">Invite</WButton>
+                  </div>
+                </ActionForm>
+              </div>
+            ) : null}
+            {meeting.status !== "live" ? (
+              <div className="rounded-card bg-surface p-4 shadow-card">
+                <p className="mb-2 text-[0.875rem] font-medium text-ink">Cancel the meeting</p>
+                <ActionForm action={cancelMeeting} className="grid gap-2">
+                  <input type="hidden" name="meetingId" value={meeting.id} />
+                  <Textarea name="reason" rows={2} required minLength={3} maxLength={300} placeholder="Why, so members know" aria-label="Reason for cancelling" />
+                  <div>
+                    <WButton type="submit" size="sm" variant="danger">Cancel and tell everyone</WButton>
+                  </div>
+                </ActionForm>
+              </div>
+            ) : null}
+          </div>
+        </Section>
+      ) : null}
+
+      <Section title="Minutes">
       {published && structured ? (
         <div className="space-y-3">
           {structured.agenda_items.map((item) => (
@@ -157,6 +336,7 @@ export default async function MeetingDetailPage({ params, searchParams }: Meetin
           </CardContent>
         </Card>
       )}
-    </div>
+      </Section>
+    </>
   );
 }

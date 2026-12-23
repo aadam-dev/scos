@@ -31,9 +31,18 @@ export default async function AdminMeetingsPage({ searchParams }: AdminMeetingsP
       </div>
       {params.message ? <Alert variant="success">{params.message}</Alert> : null}
 
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-4">
+        <p className="text-sm text-slate-700">
+          Planning ahead? Schedule the meeting so members are invited, can answer, and see it in the calendar.
+        </p>
+        <Link href="/meetings/new" className="inline-flex h-9 items-center rounded-md bg-blue-900 px-4 text-sm font-medium text-white hover:bg-blue-800">
+          Schedule ahead
+        </Link>
+      </div>
+
       <Card>
         <CardHeader>
-          <CardTitle>Open Meeting Session</CardTitle>
+          <CardTitle>Start a meeting now</CardTitle>
           <CardDescription>
             Select planning items and/or type extra agenda lines. The Secretary uses the same topics when writing minutes.
           </CardDescription>
