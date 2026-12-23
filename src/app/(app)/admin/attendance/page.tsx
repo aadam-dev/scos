@@ -2,6 +2,7 @@ import { updateAttendanceStatus } from "@/actions/meetings";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { getCommitteeMembers, getMeetings } from "@/lib/data";
@@ -59,6 +60,11 @@ export default async function AdminAttendancePage({ searchParams }: AdminAttenda
                 <option value="absent">Absent</option>
                 <option value="excused">Excused</option>
               </Select>
+            </div>
+            <div className="md:col-span-3">
+              <Label htmlFor="reason">Reason (needed when changing a recorded attendance)</Label>
+              <Input id="reason" name="reason" maxLength={300} placeholder="e.g. Checked in late, phone had no data" />
+              <p className="mt-1 text-xs text-slate-500">Each meeting also has its own register, linked from the meeting&apos;s page.</p>
             </div>
             <div className="md:col-span-3">
               <FormSubmitButton pendingLabel="Updating...">Update Attendance</FormSubmitButton>

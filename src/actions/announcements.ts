@@ -1,5 +1,6 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -30,15 +31,27 @@ export async function createAnnouncement(formData: FormData): Promise<ActionResu
 
   try {
     const supabase = await createClient();
-    const { error } = await supabase.from("announcements").insert({
-      scope: parsed.data.scope,
-      committee_id: parsed.data.scope === "global" ? null : profile.committee_id,
-      title: parsed.data.title,
-      body: parsed.data.body,
-      created_by: profile.id,
-      published_at: new Date().toISOString(),
-    });
+    const { data: announcement, error } = await supabase
+      .from("announcements")
+      .insert({
+        scope: parsed.data.scope,
+        committee_id: parsed.data.scope === "global" ? null : profile.committee_id,
+        title: parsed.data.title,
+        body: parsed.data.body,
+        created_by: profile.id,
+        published_at: new Date().toISOString(),
+      })
+      .select("id")
+      .single();
     if (error) return dbFailure(error, "Could not post the announcement.");
+    if (announcement) {
+      await notify(supabase, {
+        kind: "announcement.published",
+        committeeId: parsed.data.scope === "global" ? null : profile.committee_id,
+        title: parsed.data.title,
+        announcementId: announcement.id,
+      });
+    }
   } catch {
     return { ok: false, message: "Could not post the announcement right now." };
   }

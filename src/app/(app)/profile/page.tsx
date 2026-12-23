@@ -1,0 +1,69 @@
+import { Download, FileSpreadsheet } from "lucide-react";
+import { PreferencesForm } from "@/components/notifications/preferences-form";
+import { PageHeader, Section, Sections, buttonClass } from "@/components/workspace";
+import { getNotificationPreferences } from "@/lib/data";
+import { getShellData, initialsOf, titleFor } from "@/lib/shell";
+
+function Fact({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="grid gap-0.5">
+      <dt className="text-xs text-ink-3">{label}</dt>
+      <dd className="text-ink">{value || <span className="text-ink-3">Not set</span>}</dd>
+    </div>
+  );
+}
+
+export default async function ProfilePage() {
+  const [{ profile, committeeName }, prefs] = await Promise.all([getShellData(), getNotificationPreferences()]);
+  if (!profile) return null;
+
+  const joined = profile.joined_date
+    ? new Date(profile.joined_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+    : null;
+
+  return (
+    <div className="grid gap-2">
+      <PageHeader title="Profile" description="Your details, how SCOS reaches you, and a copy of your own record." />
+
+      <Sections>
+        <Section id="you" title="You">
+          <div className="flex flex-wrap items-start gap-5 rounded-card bg-surface p-5 shadow-card">
+            <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-soft text-lg font-medium text-brand" aria-hidden>
+              {initialsOf(profile.full_name || profile.email)}
+            </span>
+            <dl className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-x-6 gap-y-4">
+              <Fact label="Name" value={profile.full_name} />
+              <Fact label="Email" value={profile.email} />
+              <Fact label="Role" value={titleFor(profile, committeeName)} />
+              <Fact label="Committee" value={committeeName} />
+              <Fact label="Joined" value={joined} />
+              <Fact label="Target hours" value={profile.target_hours ? <span className="num">{profile.target_hours} h</span> : null} />
+            </dl>
+          </div>
+        </Section>
+
+        <Section
+          id="notifications"
+          title="Notifications"
+          description="Choose what reaches you in SCOS and by email. Daily summaries go out at 08:00 Ghana time."
+        >
+          <div className="rounded-card bg-surface py-3 shadow-card">
+            <PreferencesForm prefs={prefs} />
+          </div>
+        </Section>
+
+        <Section id="data" title="Your record" description="Your own logs, as SCOS holds them. Final approval of hours rests with the IOU review.">
+          <div className="flex flex-wrap items-center gap-3 rounded-card bg-surface p-5 shadow-card">
+            <FileSpreadsheet className="size-5 text-ink-3" aria-hidden />
+            <p className="min-w-0 flex-1 text-sm text-ink-2">
+              Download your individual logbook in the IOU format, with every activity, claimed hours and the evidence index.
+            </p>
+            <a href="/api/exports/individual-logbook" className={buttonClass("secondary", "md")}>
+              <Download aria-hidden /> Download my logbook
+            </a>
+          </div>
+        </Section>
+      </Sections>
+    </div>
+  );
+}

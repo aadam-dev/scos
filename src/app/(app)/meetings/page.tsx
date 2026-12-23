@@ -1,119 +1,163 @@
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getMeetings } from "@/lib/data";
-import { CalendarDays, MapPin, ChevronRight, Radio, Clock, Calendar, CheckCircle } from "lucide-react";
+import { CalendarDays, Radio } from "lucide-react";
+import { MeetingLine, RsvpButtons } from "@/components/meetings/meeting-bits";
+import { ButtonLink, CountPill, EmptyState, PageHeader, Section } from "@/components/workspace";
+import { loadMeetings, myInvitations } from "@/lib/meetings/load";
+import { dayKey } from "@/lib/meetings/time";
+import { requireProfile } from "@/lib/profile";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata = { title: "Meetings - SCOS" };
 
 export default async function MeetingsPage() {
-  const meetings = await getMeetings();
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  const isAdmin = profile.role === "chair" || profile.role === "secretary";
+  // eslint-disable-next-line react-hooks/purity -- server component, one request
+  const now = Date.now();
+  const since = new Date(now - 60 * 86_400_000).toISOString();
+  const meetings = await loadMeetings(supabase, { from: since, limit: 300 });
+  const invites = await myInvitations(supabase, profile.id, meetings.map((m) => m.id));
 
-  const getStatusBadge = (meeting: {
-    closed_at?: string | null;
-    opened_at?: string | null;
-    scheduled_at: string;
-  }) => {
-    if (meeting.closed_at) {
-      return (
-        <Badge variant="outline" className="bg-ink-50 text-ink-700 border-ink-200">
-          <CheckCircle className="mr-1 h-3 w-3" />
-          Closed
-        </Badge>
-      );
-    }
-    if (meeting.opened_at) {
-      return (
-        <Badge variant="outline" className="bg-green-50 text-green-800 border-green-200">
-          <Radio className="mr-1 h-3 w-3 animate-pulse" />
-          Open for attendance
-        </Badge>
-      );
-    }
-    return (
-      <Badge variant="outline" className="bg-blue-50 text-blue-800 border-blue-200">
-        <Calendar className="mr-1 h-3 w-3" />
-        Scheduled
-      </Badge>
-    );
-  };
+  const live = meetings.filter((m) => m.status === "open" || m.status === "live");
+  const ahead = meetings.filter((m) => ["scheduled", "draft"].includes(m.status) && new Date(m.ends_at ?? m.scheduled_at).getTime() >= now - 3 * 3600_000);
+  const today = dayKey(new Date(now).toISOString());
+  const todays = ahead.filter((m) => dayKey(m.scheduled_at, m.timezone) === today);
+  const later = ahead.filter((m) => !todays.includes(m));
+  const waiting = ahead.filter((m) => m.status === "scheduled" && invites.get(m.id)?.rsvp === "pending");
+  const past = meetings.filter((m) => m.status === "completed" || m.status === "cancelled").reverse().slice(0, 12);
+
+  // Minutes: what I need to write (or fix), and what's waiting for my sign-off.
+  const held = meetings.filter((m) => m.status === "completed");
+  const minutesRows = held.length
+    ? ((await supabase.from("meeting_minutes").select("meeting_id, status, prepared_by").in("meeting_id", held.map((m) => m.id))).data ?? [])
+    : [];
+  const minutesOf = new Map(minutesRows.map((r) => [r.meeting_id, r]));
+  const organises = (m: (typeof held)[number]) => isAdmin || m.chair_id === profile.id || m.secretary_id === profile.id;
+  const needMinutes = held.filter((m) => organises(m) && ["draft", "returned", undefined].includes(minutesOf.get(m.id)?.status));
+  const submitted = held.filter((m) => minutesOf.get(m.id)?.status === "submitted" && minutesOf.get(m.id)?.prepared_by !== profile.id);
+  const toSignOff = (
+    await Promise.all(
+      submitted.map(async (m) => {
+        const { data } = await supabase.rpc("can_sign_off_minutes", { p_meeting: m.id, p_preparer: minutesOf.get(m.id)!.prepared_by });
+        return data ? m : null;
+      }),
+    )
+  ).filter((m): m is (typeof held)[number] => m !== null);
 
   return (
-    <div className="space-y-6 animate-in">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="heading-3 text-ink-900">Meetings</h1>
-          <p className="body-small text-ink-600 mt-1">
-            View active, upcoming, and past committee sessions
-          </p>
-        </div>
-        <Link href="/meetings/live">
-          <Button className="bg-brand-700 text-white hover:bg-brand-800">
-            <Radio className="mr-2 h-4 w-4" />
-            Join Active Session
-          </Button>
-        </Link>
-      </div>
+    <>
+      <PageHeader
+        title="Meetings"
+        description="What's coming up, what needs your answer, and the record of meetings held."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/meetings/calendar" variant="secondary">
+              <CalendarDays aria-hidden /> Calendar
+            </ButtonLink>
+            <ButtonLink href="/meetings/resolutions" variant="secondary">
+              Decisions
+            </ButtonLink>
+            <ButtonLink href="/meetings/archive" variant="secondary">
+              Archive
+            </ButtonLink>
+            {isAdmin ? <ButtonLink href="/meetings/new">Schedule a meeting</ButtonLink> : null}
+          </div>
+        }
+      />
 
-      {/* Meetings List */}
-      {meetings.length === 0 ? (
-        <Card className="border-ink-200">
-          <CardContent className="py-12 text-center">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-100 mb-4">
-              <CalendarDays className="h-8 w-8 text-brand-600" />
-            </div>
-            <h3 className="text-lg font-semibold text-ink-900 mb-2">No meetings yet</h3>
-            <p className="text-sm text-ink-600 max-w-sm mx-auto">
-              Meeting sessions will appear here after they are scheduled by your committee chair or secretary.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {meetings.map((meeting) => (
-            <Card
-              key={meeting.id}
-              className="border-ink-200 hover:border-brand-300 transition-colors"
-            >
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    <CardTitle className="text-lg mb-1">{meeting.title}</CardTitle>
-                    <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {new Date(meeting.scheduled_at).toLocaleString()}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5" />
-                        {meeting.location}
-                      </span>
-                    </CardDescription>
-                  </div>
-                  {getStatusBadge(meeting)}
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-ink-600">
-                    {meeting.closed_at
-                      ? "Meeting completed"
-                      : meeting.opened_at
-                      ? "Meeting is currently open for attendance"
-                      : "Meeting scheduled - awaiting opening"}
-                  </p>
-                  <Link href={`/meetings/${meeting.id}`}>
-                    <Button variant="ghost" size="sm" className="text-brand-700 hover:text-brand-800 hover:bg-brand-50">
-                      View details
-                      <ChevronRight className="ml-1 h-4 w-4" />
-                    </Button>
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
+      {live.length ? (
+        <Section title="Happening now">
+          <ul className="rounded-card bg-surface p-4 shadow-card">
+            {live.map((m) => (
+              <MeetingLine key={m.id} m={m}>
+                <ButtonLink href="/meetings/live" size="sm">
+                  <Radio aria-hidden /> Check in
+                </ButtonLink>
+              </MeetingLine>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      {waiting.length ? (
+        <Section title={<span className="inline-flex items-center gap-2">Waiting for your answer <CountPill n={waiting.length} tone="warn" /></span>} description="Let the organisers know whether you can come. This isn't attendance: you still check in on the day.">
+          <ul className="rounded-card bg-surface p-4 shadow-card">
+            {waiting.map((m) => (
+              <MeetingLine key={m.id} m={m}>
+                <RsvpButtons meetingId={m.id} current="pending" />
+              </MeetingLine>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      {toSignOff.length ? (
+        <Section title={<span className="inline-flex items-center gap-2">Minutes to sign off <CountPill n={toSignOff.length} tone="warn" /></span>}>
+          <ul className="rounded-card bg-surface p-4 shadow-card">
+            {toSignOff.map((m) => (
+              <MeetingLine key={m.id} m={m}>
+                <ButtonLink href={`/admin/meetings/${m.id}/minutes`} size="sm">
+                  Review and sign off
+                </ButtonLink>
+              </MeetingLine>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      {needMinutes.length ? (
+        <Section title={<span className="inline-flex items-center gap-2">Minutes to write <CountPill n={needMinutes.length} tone="warn" /></span>}>
+          <ul className="rounded-card bg-surface p-4 shadow-card">
+            {needMinutes.map((m) => (
+              <MeetingLine key={m.id} m={m}>
+                <ButtonLink href={`/admin/meetings/${m.id}/minutes`} size="sm" variant="secondary">
+                  {minutesOf.get(m.id)?.status === "returned" ? "Fix and resend" : minutesOf.get(m.id) ? "Continue" : "Write minutes"}
+                </ButtonLink>
+              </MeetingLine>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      <Section title="Today">
+        {todays.length ? (
+          <ul className="rounded-card bg-surface p-4 shadow-card">
+            {todays.map((m) => (
+              <MeetingLine key={m.id} m={m} rsvp={invites.get(m.id)?.rsvp} />
+            ))}
+          </ul>
+        ) : (
+          <p className="text-[0.875rem] text-ink-3">Nothing today.</p>
+        )}
+      </Section>
+
+      <Section title="Coming up">
+        {later.length ? (
+          <ul className="rounded-card bg-surface p-4 shadow-card">
+            {later.slice(0, 20).map((m) => (
+              <MeetingLine key={m.id} m={m} rsvp={invites.get(m.id)?.rsvp} />
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            icon={<CalendarDays />}
+            title="No meetings scheduled"
+            action={isAdmin ? <ButtonLink href="/meetings/new">Schedule a meeting</ButtonLink> : undefined}
+          >
+            {isAdmin ? "Schedule the next one so members can plan for it." : "Your chair or secretary will schedule the next one. You'll be notified."}
+          </EmptyState>
+        )}
+      </Section>
+
+      {past.length ? (
+        <Section title="Recent meetings" description="Minutes, attendance and decisions stay here after the meeting.">
+          <ul className="rounded-card bg-surface p-4 shadow-card">
+            {past.map((m) => (
+              <MeetingLine key={m.id} m={m} />
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+    </>
   );
 }

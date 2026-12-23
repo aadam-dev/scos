@@ -1,8 +1,11 @@
 "use server";
 
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { addActivityToAwareness } from "@/lib/awareness/from-activity";
+import { checkUpload } from "@/lib/security/uploads";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/profile";
 
@@ -46,7 +49,9 @@ export async function createActivity(formData: FormData) {
       location: parsed.data.location,
       participation_type: parsed.data.participationType,
       created_by: profile.id,
-      status: "approved",
+      // Members may only insert pending logs (RLS). Hours count from claimed
+      // minutes and the lifecycle, as in the offline route.
+      status: "pending",
       lifecycle_status: "logged",
       expected_minutes: parsed.data.durationMinutes,
     })
@@ -54,28 +59,72 @@ export async function createActivity(formData: FormData) {
     .single();
 
   if (error || !activity) {
+    console.error("createActivity insert failed", error?.code, error?.message);
     return redirect("/activities/new?message=Could not submit activity.");
   }
 
-  await supabase.from("activity_participants").insert({
+  const { error: participantError } = await supabase.from("activity_participants").insert({
     activity_id: activity.id,
     member_id: profile.id,
     submitted_minutes: parsed.data.durationMinutes,
     claimed_minutes: parsed.data.durationMinutes,
-    approved_minutes: parsed.data.durationMinutes,
+    approved_minutes: 0,
   });
+  if (participantError) {
+    // Without this row the log carries no hours. Best effort: only chairs and
+    // secretaries may delete, so a member may still see the empty log.
+    console.error("createActivity participant insert failed", participantError.code, participantError.message);
+    await supabase.from("activities").delete().eq("id", activity.id);
+    return redirect("/activities/new?message=Could not record your hours. Try again.");
+  }
 
   const file = formData.get("file");
-  if (file instanceof File && file.size > 0) {
-    await storeActivityMedia(activity.id, file);
+  let hasEvidence = file instanceof File && file.size > 0;
+  let evidenceProblem: string | null = null;
+  if (hasEvidence) {
+    evidenceProblem = await storeActivityMedia(activity.id, file as File);
+    hasEvidence = !evidenceProblem;
   }
+
+  // "Count for Awareness Month": the same record becomes a draft piece of evidence.
+  let awarenessNote: string | null = null;
+  let addedToAwareness = false;
+  if (formData.get("countForAwareness") === "on") {
+    const kind = formData.get("awarenessKind") === "individual_outreach" ? "individual_outreach" : "team_activity";
+    awarenessNote = await addActivityToAwareness({
+      supabase,
+      profile,
+      activity: { id: activity.id, ...parsed.data },
+      kind,
+      photo: file instanceof File && file.size > 0 ? file : null,
+    });
+    addedToAwareness = !awarenessNote || awarenessNote.startsWith("Added to Awareness");
+  }
+
+  await notify(supabase, {
+    kind: "log.recorded",
+    committeeId: profile.committee_id,
+    memberName: profile.full_name,
+    title: parsed.data.title,
+    activityId: activity.id,
+    hasEvidence,
+  });
 
   revalidatePath("/activities");
   revalidatePath("/admin/activities");
-  return redirect("/activities?message=Activity logged. Export it when ready for IOU review.");
+  if (addedToAwareness) revalidatePath("/awareness", "layout");
+  const messages = [
+    evidenceProblem ? `Activity logged, but the evidence wasn't attached: ${evidenceProblem}` : "Activity logged. Export it when ready for IOU review.",
+    awarenessNote ?? (addedToAwareness ? "It's also in your Awareness evidence as a draft: check the caption, then mark it ready." : null),
+  ].filter(Boolean);
+  return redirect(`/activities?message=${encodeURIComponent(messages.join(" "))}`);
 }
 
-async function storeActivityMedia(activityId: string, file: File) {
+/** Returns null on success, or a message the member can act on. */
+async function storeActivityMedia(activityId: string, file: File): Promise<string | null> {
+  const checked = checkUpload(file, "evidence");
+  if (!checked.ok) return checked.message;
+
   const supabase = await createClient();
   const profile = await requireProfile();
 
@@ -85,23 +134,23 @@ async function storeActivityMedia(activityId: string, file: File) {
     .eq("id", activityId)
     .single();
 
-  if (!activity || activity.committee_id !== profile.committee_id) return;
+  if (!activity || activity.committee_id !== profile.committee_id) return "That log isn't in your committee.";
 
-  const fileExt = file.name.split(".").pop() || "bin";
-  const storagePath = `${activityId}/${crypto.randomUUID()}.${fileExt}`;
+  const storagePath = `${activityId}/${crypto.randomUUID()}.${checked.ext}`;
   const { error: uploadError } = await supabase.storage
     .from("activity-media")
-    .upload(storagePath, file, { upsert: false });
+    .upload(storagePath, file, { upsert: false, contentType: checked.mime });
 
-  if (uploadError) return;
+  if (uploadError) return "The evidence didn't upload. Try again on a better connection.";
 
-  await supabase.from("activity_media").insert({
+  const { error } = await supabase.from("activity_media").insert({
     activity_id: activityId,
     storage_path: storagePath,
     public_url: null,
-    mime_type: file.type || "application/octet-stream",
+    mime_type: checked.mime,
     uploaded_by: profile.id,
   });
+  return error ? "The evidence uploaded but couldn't be attached. Try again." : null;
 }
 
 export async function uploadActivityMedia(formData: FormData) {
@@ -112,9 +161,9 @@ export async function uploadActivityMedia(formData: FormData) {
     return redirect("/activities?message=Missing upload data.");
   }
 
-  await storeActivityMedia(activityId, file);
+  const problem = await storeActivityMedia(activityId, file);
   revalidatePath("/activities");
-  return redirect(`/activities?message=Evidence uploaded.`);
+  return redirect(`/activities?message=${encodeURIComponent(problem ?? "Evidence uploaded.")}`);
 }
 
 export async function markActivitySubmittedToIou(formData: FormData) {
@@ -129,7 +178,7 @@ export async function markActivitySubmittedToIou(formData: FormData) {
 
   const { data: activity } = await supabase
     .from("activities")
-    .select("committee_id")
+    .select("committee_id, title, activity_participants(member_id)")
     .eq("id", activityId)
     .single();
 
@@ -144,6 +193,17 @@ export async function markActivitySubmittedToIou(formData: FormData) {
       submitted_to_iou_at: new Date().toISOString(),
     })
     .eq("id", activityId);
+
+  for (const participant of activity.activity_participants ?? []) {
+    await notify(supabase, {
+      kind: "log.stage",
+      committeeId: activity.committee_id,
+      memberId: participant.member_id,
+      title: activity.title,
+      activityId,
+      stage: "submitted_to_iou",
+    });
+  }
 
   revalidatePath("/");
   revalidatePath("/admin/activities");

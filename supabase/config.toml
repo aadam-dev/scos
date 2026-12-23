@@ -1,21 +1,44 @@
-project_id = "your-project-ref"
+# Local development stack (`npx supabase start`). Ports are offset from the CLI
+# defaults so SCOS can run beside other local Supabase projects.
+project_id = "scos"
 
 [api]
 enabled = true
-port = 54321
+port = 55321
 schemas = ["public", "storage"]
 extra_search_path = ["public"]
 max_rows = 1000
 
 [db]
-port = 54322
+port = 55322
+shadow_port = 55320
 major_version = 15
+
+[studio]
+enabled = true
+port = 55323
+
+[local_smtp]
+enabled = true
+port = 55324
+
+[analytics]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[realtime]
+enabled = true
 
 [auth]
 enabled = true
 site_url = "http://localhost:3000"
 additional_redirect_urls = ["http://localhost:3000/auth/callback"]
 
+[db.pooler]
+enabled = false
+
 [storage]
 enabled = true
-file_size_limit = "10MiB"
+file_size_limit = "25MiB"

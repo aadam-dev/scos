@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
 import {
   buildMinutesActionItems,
   buildMinutesDecisions,
@@ -13,216 +12,267 @@ import {
   type AgendaItem,
   type StructuredMinutes,
 } from "@/lib/meeting-minutes";
+import { parseResolutions, signOffCandidates } from "@/lib/meetings/resolutions";
+import { notify } from "@/lib/notify";
 import { extractPlanningActionCandidates } from "@/lib/planning-sync";
-import { requireAdminProfile } from "@/lib/profile";
+import { requireProfile } from "@/lib/profile";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Minutes move draft -> submitted -> published, or back to "returned" with a note.
+ * The database (guard_minutes_workflow) decides who may do each step: the person
+ * who wrote the minutes can never sign them off. These actions only gather the
+ * form, ask the database, and tell the right people.
+ */
 
 const meetingIdSchema = z.string().uuid();
+type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-async function loadMeetingAgenda(supabase: Awaited<ReturnType<typeof createClient>>, meetingId: string) {
+const editorPath = (id: string) => `/admin/meetings/${id}/minutes`;
+const back = (id: string, message: string) => redirect(`${editorPath(id)}?message=${encodeURIComponent(message)}`);
+
+function friendly(message: string | undefined, fallback: string) {
+  if (!message) return fallback;
+  // Messages raised by our own guards are written for people; others are not.
+  if (/minutes|sign|organisers|reason|chair|changing/i.test(message) && !/violates|relation|column/i.test(message)) return message;
+  return fallback;
+}
+
+async function loadMeeting(supabase: Supabase, meetingId: string) {
   const { data } = await supabase
     .from("meetings")
-    .select("agenda_items")
+    .select("id, title, committee_id, chair_id, secretary_id, agenda_items")
     .eq("id", meetingId)
-    .single();
+    .maybeSingle();
+  return data;
+}
 
-  const agenda = (data?.agenda_items ?? []) as AgendaItem[];
+function agendaOf(meeting: { agenda_items: unknown }): AgendaItem[] {
+  const agenda = (meeting.agenda_items ?? []) as AgendaItem[];
   return agenda.length ? agenda : [{ order: 1, topic: "General business" }];
 }
 
-async function upsertMinutes(
-  meetingId: string,
-  structured: StructuredMinutes,
-  attendeesPresent: string[],
-  published: boolean,
-  createdBy: string,
-) {
-  const supabase = await createClient();
-  const summary = buildMinutesSummary(structured);
+async function saveContent(supabase: Supabase, meetingId: string, formData: FormData, agenda: AgendaItem[], actorId: string) {
+  const structured = parseStructuredMinutesFromForm(formData, agenda);
+  const row = {
+    meeting_id: meetingId,
+    summary: buildMinutesSummary(structured),
+    decisions: buildMinutesDecisions(structured),
+    action_items: buildMinutesActionItems(structured),
+    structured_minutes: structured,
+    attendees_present: parseAttendeeIds(formData),
+  };
+  const { data: existing } = await supabase.from("meeting_minutes").select("id").eq("meeting_id", meetingId).maybeSingle();
+  const { error } = existing
+    ? await supabase.from("meeting_minutes").update(row).eq("meeting_id", meetingId)
+    : await supabase.from("meeting_minutes").insert({ ...row, created_by: actorId });
+  return { structured, error };
+}
 
-  await supabase.from("meeting_minutes").upsert(
-    {
-      meeting_id: meetingId,
-      summary,
-      decisions: buildMinutesDecisions(structured),
-      action_items: buildMinutesActionItems(structured),
-      structured_minutes: structured,
-      attendees_present: attendeesPresent,
-      published_at: published ? new Date().toISOString() : null,
-      created_by: createdBy,
-    },
-    { onConflict: "meeting_id" },
-  );
+async function guardManager(supabase: Supabase, meetingId: string) {
+  const { data } = await supabase.rpc("can_manage_meeting", { p_meeting: meetingId });
+  return Boolean(data);
 }
 
 export async function saveMeetingMinutesDraft(formData: FormData) {
-  const meetingId = String(formData.get("meetingId") || "");
-  const parsedId = meetingIdSchema.safeParse(meetingId);
-  if (!parsedId.success) {
-    return redirect("/admin/meetings?message=Invalid meeting.");
-  }
-
+  const parsed = meetingIdSchema.safeParse(String(formData.get("meetingId") || ""));
+  if (!parsed.success) return redirect("/meetings?message=Invalid meeting.");
+  const id = parsed.data;
+  const profile = await requireProfile();
   const supabase = await createClient();
-  const profile = await requireAdminProfile();
-  const agenda = await loadMeetingAgenda(supabase, parsedId.data);
-  const structured = parseStructuredMinutesFromForm(formData, agenda);
-  const attendeesPresent = parseAttendeeIds(formData);
+  const meeting = await loadMeeting(supabase, id);
+  if (!meeting || !(await guardManager(supabase, id))) return redirect(`/meetings/${id}?message=Only the meeting's organisers can write its minutes.`);
 
-  await upsertMinutes(parsedId.data, structured, attendeesPresent, false, profile.id);
-
-  revalidatePath(`/admin/meetings/${parsedId.data}/minutes`);
-  revalidatePath(`/meetings/${parsedId.data}`);
-  return redirect(`/admin/meetings/${parsedId.data}/minutes?message=Draft saved.`);
+  const { error } = await saveContent(supabase, id, formData, agendaOf(meeting), profile.id);
+  if (error) return back(id, friendly(error.message, "The draft didn't save. Try again."));
+  revalidatePath(editorPath(id));
+  return back(id, "Draft saved.");
 }
 
-export async function publishStructuredMeetingMinutes(formData: FormData) {
-  const meetingId = String(formData.get("meetingId") || "");
-  const parsedId = meetingIdSchema.safeParse(meetingId);
-  if (!parsedId.success) {
-    return redirect("/admin/meetings?message=Invalid meeting.");
-  }
-
+export async function submitMinutesForSignOff(formData: FormData) {
+  const parsed = meetingIdSchema.safeParse(String(formData.get("meetingId") || ""));
+  if (!parsed.success) return redirect("/meetings?message=Invalid meeting.");
+  const id = parsed.data;
+  const profile = await requireProfile();
   const supabase = await createClient();
-  const profile = await requireAdminProfile();
-  const agenda = await loadMeetingAgenda(supabase, parsedId.data);
-  const structured = parseStructuredMinutesFromForm(formData, agenda);
+  const meeting = await loadMeeting(supabase, id);
+  if (!meeting || !(await guardManager(supabase, id))) return redirect(`/meetings/${id}?message=Only the meeting's organisers can write its minutes.`);
 
-  const hasContent = structured.agenda_items.some(
-    (item) => item.discussion?.trim() || item.decisions?.trim(),
-  );
-  if (!hasContent && !structured.closing_notes?.trim()) {
-    return redirect(
-      `/admin/meetings/${parsedId.data}/minutes?message=Add discussion or decisions before publishing.`,
-    );
+  const { structured, error } = await saveContent(supabase, id, formData, agendaOf(meeting), profile.id);
+  if (error) return back(id, friendly(error.message, "The minutes didn't save. Try again."));
+  const hasContent = structured.agenda_items.some((item) => item.discussion?.trim() || item.decisions?.trim());
+  if (!hasContent && !structured.closing_notes?.trim()) return back(id, "Draft saved. Add discussion or decisions before sending for sign-off.");
+
+  const { error: moveError } = await supabase.from("meeting_minutes").update({ status: "submitted" }).eq("meeting_id", id);
+  if (moveError) return back(id, friendly(moveError.message, "The minutes couldn't be sent for sign-off."));
+
+  const { data: dir } = await supabase.rpc("committee_directory");
+  const people = (dir ?? []) as { id: string; role: string | null; position: string | null }[];
+  const reviewers = signOffCandidates({ preparerId: profile.id, meetingChairId: meeting.chair_id, people });
+  for (const memberId of reviewers) {
+    await notify(supabase, { kind: "minutes.submitted", committeeId: meeting.committee_id, memberId, meetingId: id, title: meeting.title, byName: profile.full_name });
   }
 
-  const attendeesPresent = parseAttendeeIds(formData);
-  await upsertMinutes(parsedId.data, structured, attendeesPresent, true, profile.id);
-
-  const { data: members } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("committee_id", profile.committee_id);
-
-  if (members?.length) {
-    await supabase.from("notifications").insert(
-      members.map((member) => ({
-        committee_id: profile.committee_id,
-        recipient_id: member.id,
-        type: "meeting_minutes",
-        title: "Meeting minutes published",
-        body: "Structured minutes are now available for members.",
-        href: `/meetings/${parsedId.data}`,
-      })),
-    );
-  }
-
+  revalidatePath(editorPath(id));
+  revalidatePath(`/meetings/${id}`);
   revalidatePath("/meetings");
-  revalidatePath("/admin/meetings");
-  revalidatePath(`/meetings/${parsedId.data}`);
-  return redirect(`/meetings/${parsedId.data}?message=Minutes published.`);
+  return back(
+    id,
+    reviewers.length
+      ? "Sent for sign-off. The chair has been told."
+      : "Sent for sign-off. No one else in the committee can sign off yet: name a vice chair, or ask an IOU officer.",
+  );
 }
 
-export async function syncMinuteActionsToPlanning(formData: FormData) {
-  const meetingId = String(formData.get("meetingId") || "");
-  const parsedId = meetingIdSchema.safeParse(meetingId);
-  if (!parsedId.success) {
-    return redirect("/admin/meetings?message=Invalid meeting.");
-  }
+const returnSchema = z.object({ meetingId: z.string().uuid(), note: z.string().trim().min(3, "Say what needs changing.").max(1000) });
 
+export async function returnMinutes(formData: FormData) {
+  const parsed = returnSchema.safeParse({ meetingId: formData.get("meetingId"), note: formData.get("note") });
+  const id = String(formData.get("meetingId") || "");
+  if (!parsed.success) return meetingIdSchema.safeParse(id).success ? back(id, parsed.error.issues[0]?.message ?? "Check the note.") : redirect("/meetings");
+  const profile = await requireProfile();
   const supabase = await createClient();
-  const profile = await requireAdminProfile();
+  const meeting = await loadMeeting(supabase, id);
+  const { data: before } = await supabase.from("meeting_minutes").select("prepared_by").eq("meeting_id", id).maybeSingle();
+  if (!meeting || !before) return redirect("/meetings?message=Minutes not found.");
 
-  const { data: meeting } = await supabase
-    .from("meetings")
-    .select("id, title, meeting_minutes(structured_minutes, published_at, actions_synced_at)")
-    .eq("id", parsedId.data)
-    .single();
+  const { error } = await supabase.from("meeting_minutes").update({ status: "returned", return_note: parsed.data.note }).eq("meeting_id", id);
+  if (error) return back(id, friendly(error.message, "The minutes couldn't be sent back."));
 
-  const minutes = Array.isArray(meeting?.meeting_minutes)
-    ? meeting.meeting_minutes[0]
-    : meeting?.meeting_minutes;
+  if (before.prepared_by) {
+    await notify(supabase, {
+      kind: "minutes.returned",
+      committeeId: meeting.committee_id,
+      memberId: before.prepared_by,
+      meetingId: id,
+      title: meeting.title,
+      note: parsed.data.note,
+      byName: profile.full_name,
+    });
+  }
+  revalidatePath(editorPath(id));
+  revalidatePath(`/meetings/${id}`);
+  return back(id, "Sent back with your note.");
+}
 
-  if (!meeting || !minutes?.published_at) {
-    return redirect(
-      `/admin/meetings/${parsedId.data}/minutes?message=Publish minutes before syncing action items.`,
+export async function signOffMinutes(formData: FormData) {
+  const parsed = meetingIdSchema.safeParse(String(formData.get("meetingId") || ""));
+  if (!parsed.success) return redirect("/meetings?message=Invalid meeting.");
+  const id = parsed.data;
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  const meeting = await loadMeeting(supabase, id);
+  if (!meeting) return redirect("/meetings?message=Meeting not found.");
+
+  // The database refuses this unless the caller may sign off (and didn't write them).
+  const { data: signed, error } = await supabase
+    .from("meeting_minutes")
+    .update({ status: "published" })
+    .eq("meeting_id", id)
+    .select("structured_minutes, version")
+    .maybeSingle();
+  if (error || !signed) return back(id, friendly(error?.message, "The minutes couldn't be signed off."));
+
+  // Sign-off is allowed and recorded; now file what follows from it.
+  const recorded = await recordDecisions({
+    meetingId: id,
+    committeeId: meeting.committee_id,
+    title: meeting.title,
+    structured: signed.structured_minutes as StructuredMinutes,
+    version: signed.version,
+    ownerId: meeting.secretary_id ?? profile.id,
+    actorId: profile.id,
+  });
+
+  await notify(supabase, { kind: "minutes.published", committeeId: meeting.committee_id, meetingId: id, title: meeting.title });
+  revalidatePath("/meetings");
+  revalidatePath("/meetings/resolutions");
+  revalidatePath("/planning");
+  revalidatePath(`/meetings/${id}`);
+  return redirect(
+    `/meetings/${id}?message=${encodeURIComponent(
+      `Minutes signed off and published. ${recorded.resolutions} decision${recorded.resolutions === 1 ? "" : "s"} recorded, ${recorded.tasks} task${recorded.tasks === 1 ? "" : "s"} added to Planning.`,
+    )}`,
+  );
+}
+
+/**
+ * Resolutions and follow-up tasks for signed-off minutes. Runs with the service
+ * role only after the database accepted the sign-off, so a vice chair or officer
+ * signing off doesn't need write access to Planning. Safe to run twice.
+ */
+async function recordDecisions(input: {
+  meetingId: string;
+  committeeId: string;
+  title: string;
+  structured: StructuredMinutes;
+  version: number;
+  ownerId: string;
+  actorId: string;
+}) {
+  const admin = createAdminClient();
+  const drafts = parseResolutions(input.structured);
+  if (drafts.length) {
+    await admin.from("meeting_resolutions").upsert(
+      drafts.map((d) => ({ ...d, meeting_id: input.meetingId, committee_id: input.committeeId, minutes_version: input.version })),
+      { onConflict: "meeting_id,agenda_order,seq", ignoreDuplicates: true },
     );
   }
+  const { data: resolutions } = await admin
+    .from("meeting_resolutions")
+    .select("id, agenda_order, seq")
+    .eq("meeting_id", input.meetingId);
+  const firstByOrder = new Map<number, string>();
+  for (const r of (resolutions ?? []).sort((a, b) => a.seq - b.seq)) if (!firstByOrder.has(r.agenda_order)) firstByOrder.set(r.agenda_order, r.id);
 
-  const structured = (minutes.structured_minutes ?? { agenda_items: [] }) as StructuredMinutes;
-  const candidates = extractPlanningActionCandidates(structured, meeting.title);
-
-  if (!candidates.length) {
-    return redirect(
-      `/admin/meetings/${parsedId.data}/minutes?message=No action items found in minutes.`,
-    );
-  }
-
-  const { data: existing } = await supabase
-    .from("planning_items")
-    .select("source_agenda_order")
-    .eq("source_meeting_id", parsedId.data);
-
-  const existingOrders = new Set((existing ?? []).map((row) => row.source_agenda_order));
-  const toCreate = candidates.filter((item) => !existingOrders.has(item.sourceAgendaOrder));
-
+  const candidates = extractPlanningActionCandidates(input.structured, input.title);
+  const { data: existing } = await admin.from("planning_items").select("source_agenda_order").eq("source_meeting_id", input.meetingId);
+  const have = new Set((existing ?? []).map((row) => row.source_agenda_order));
+  const toCreate = candidates.filter((c) => !have.has(c.sourceAgendaOrder));
   if (toCreate.length) {
-    await supabase.from("planning_items").insert(
-      toCreate.map((item) => ({
-        committee_id: profile.committee_id,
-        title: item.title,
-        category: item.category,
-        description: item.description,
+    await admin.from("planning_items").insert(
+      toCreate.map((c) => ({
+        committee_id: input.committeeId,
+        title: c.title,
+        category: c.category,
+        description: c.description,
         status: "planned",
-        owner_id: profile.id,
-        created_by: profile.id,
-        source_meeting_id: parsedId.data,
-        source_agenda_order: item.sourceAgendaOrder,
+        owner_id: input.ownerId,
+        created_by: input.actorId,
+        source_meeting_id: input.meetingId,
+        source_agenda_order: c.sourceAgendaOrder,
+        resolution_id: firstByOrder.get(c.sourceAgendaOrder) ?? null,
         synced_from_minutes_at: new Date().toISOString(),
       })),
     );
   }
-
-  await supabase
-    .from("meeting_minutes")
-    .update({ actions_synced_at: new Date().toISOString() })
-    .eq("meeting_id", parsedId.data);
-
-  revalidatePath("/admin/planning");
-  revalidatePath("/planning");
-  revalidatePath(`/admin/meetings/${parsedId.data}/minutes`);
-
-  const createdCount = toCreate.length;
-  const skippedCount = candidates.length - createdCount;
-
-  return redirect(
-    `/admin/meetings/${parsedId.data}/minutes?message=${createdCount} action item(s) added to planning.${skippedCount ? ` ${skippedCount} already synced.` : ""}`,
-  );
+  await admin.from("meeting_minutes").update({ actions_synced_at: new Date().toISOString() }).eq("meeting_id", input.meetingId);
+  return { resolutions: drafts.length, tasks: toCreate.length };
 }
 
-/** @deprecated Use structured minutes flow instead. */
-export async function publishMeetingMinutes(formData: FormData) {
-  const meetingId = String(formData.get("meetingId") || "");
-  const summary = String(formData.get("summary") || "");
-  if (!meetingId || summary.length < 10) {
-    return redirect("/admin/meetings?message=Check meeting minutes.");
-  }
-
+/** Re-run the Planning sync for published minutes (for minutes published before sign-off existed). */
+export async function syncMinuteActionsToPlanning(formData: FormData) {
+  const parsed = meetingIdSchema.safeParse(String(formData.get("meetingId") || ""));
+  if (!parsed.success) return redirect("/meetings?message=Invalid meeting.");
+  const id = parsed.data;
+  const profile = await requireProfile();
   const supabase = await createClient();
-  const profile = await requireAdminProfile();
+  const meeting = await loadMeeting(supabase, id);
+  if (!meeting || !(await guardManager(supabase, id))) return redirect(`/meetings/${id}?message=Only the meeting's organisers can do that.`);
+  const { data: minutes } = await supabase.from("meeting_minutes").select("status, structured_minutes, version").eq("meeting_id", id).maybeSingle();
+  if (minutes?.status !== "published") return back(id, "Minutes must be signed off before their actions go to Planning.");
 
-  await supabase.from("meeting_minutes").upsert(
-    {
-      meeting_id: meetingId,
-      summary,
-      decisions: String(formData.get("decisions") || "") || null,
-      action_items: String(formData.get("actionItems") || "") || null,
-      published_at: new Date().toISOString(),
-      created_by: profile.id,
-    },
-    { onConflict: "meeting_id" },
-  );
-
-  revalidatePath("/meetings");
-  revalidatePath("/admin/meetings");
-  return redirect("/admin/meetings?message=Minutes published.");
+  const recorded = await recordDecisions({
+    meetingId: id,
+    committeeId: meeting.committee_id,
+    title: meeting.title,
+    structured: minutes.structured_minutes as StructuredMinutes,
+    version: minutes.version,
+    ownerId: meeting.secretary_id ?? profile.id,
+    actorId: profile.id,
+  });
+  revalidatePath("/planning");
+  revalidatePath(editorPath(id));
+  return back(id, recorded.tasks ? `${recorded.tasks} action item(s) added to Planning.` : "Everything is already in Planning.");
 }

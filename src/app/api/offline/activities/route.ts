@@ -50,12 +50,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: error?.message ?? "Insert failed" }, { status: 500 });
   }
 
-  await supabase.from("activity_participants").insert({
+  const { error: participantError } = await supabase.from("activity_participants").insert({
     activity_id: activity.id,
     member_id: profile.id,
     submitted_minutes: parsed.data.durationMinutes,
     claimed_minutes: parsed.data.durationMinutes,
+    approved_minutes: 0,
   });
+  if (participantError) {
+    await supabase.from("activities").delete().eq("id", activity.id);
+    return NextResponse.json({ error: "Could not record hours" }, { status: 500 });
+  }
 
   return NextResponse.json({ ok: true, id: activity.id });
 }

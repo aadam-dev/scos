@@ -222,17 +222,57 @@ export async function getProfileOrientationStatus() {
   };
 }
 
-export async function getNotifications() {
+export type InboxItem = {
+  id: string;
+  type: string;
+  title: string;
+  body: string | null;
+  href: string | null;
+  read_at: string | null;
+  created_at: string;
+  category: string;
+  priority: string;
+};
+
+/** The person's notifications, newest first. `select("*")` keeps it working before the category columns exist. */
+export async function getNotifications({ unreadOnly = false, category }: { unreadOnly?: boolean; category?: string } = {}) {
   const supabase = await createClient();
   const profile = await requireProfile();
-  const { data } = await supabase
+  let query = supabase
     .from("notifications")
-    .select("id, type, title, body, href, read_at, created_at")
+    .select("*")
     .eq("recipient_id", profile.id)
     .order("created_at", { ascending: false })
-    .limit(30);
+    .limit(100);
+  if (unreadOnly) query = query.is("read_at", null);
+  if (category) query = query.eq("category", category);
+  const { data } = await query;
 
-  return data ?? [];
+  return (data ?? []).map((row) => {
+    const r = row as Record<string, unknown>;
+    return {
+      id: String(r.id),
+      type: String(r.type ?? ""),
+      title: String(r.title ?? ""),
+      body: (r.body as string | null) ?? null,
+      href: (r.href as string | null) ?? null,
+      read_at: (r.read_at as string | null) ?? null,
+      created_at: String(r.created_at),
+      category: String(r.category ?? "general"),
+      priority: String(r.priority ?? "normal"),
+    } satisfies InboxItem;
+  });
+}
+
+/** Saved notification choices, keyed by category. Missing categories use the defaults. */
+export async function getNotificationPreferences() {
+  const supabase = await createClient();
+  const profile = await requireProfile();
+  const { data } = await supabase.from("notification_preferences").select("category, in_app, email").eq("user_id", profile.id);
+  return Object.fromEntries((data ?? []).map((row) => [row.category, { inApp: row.in_app, email: row.email }])) as Record<
+    string,
+    { inApp: boolean; email: "instant" | "daily" | "off" }
+  >;
 }
 
 export async function getActiveCommittees() {
@@ -290,7 +330,7 @@ export async function getPendingMembershipRequests() {
   await requireAdminProfile();
   const { data } = await supabase
     .from("membership_requests")
-    .select("id, message, user_id, profiles(full_name, email)")
+    .select("id, message, user_id, profiles!membership_requests_user_id_fkey(full_name, email)")
     .eq("status", "pending")
     .order("created_at", { ascending: true });
 

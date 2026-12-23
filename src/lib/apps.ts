@@ -1,0 +1,340 @@
+import {
+  BookOpenCheck,
+  CalendarDays,
+  CalendarRange,
+  ClipboardList,
+  FolderOpen,
+  HeartHandshake,
+  Home,
+  Megaphone,
+  ShieldCheck,
+  Target,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+import type { CommitteePosition, CommitteeRole, PlatformRole } from "@/lib/types";
+
+/**
+ * Every destination in the workspace, grouped into the apps a person sees.
+ *
+ * **The only place this is declared.** The rail, each app's page panel, the
+ * mobile tab bar and drawer, breadcrumbs, ⌘K and the launcher on Home all read
+ * from here, so they cannot drift apart (Mirepa's `lib/apps.ts` rule).
+ *
+ * Organising rule (Odoo's): an app's settings and management pages live inside
+ * that app, so "Administration" is not a junk drawer. A chair finds approvals
+ * in Logbook and meeting management in Meetings.
+ *
+ * Changing an href here does not move a page. URLs are durable (they are in
+ * emails and notifications), and `apps.test.ts` asserts every href resolves to
+ * a real `page.tsx`.
+ *
+ * Client-safe: imports icons and types only.
+ */
+
+export type AppKey =
+  | "home"
+  | "logbook"
+  | "meetings"
+  | "planning"
+  | "events"
+  | "announcements"
+  | "awareness"
+  | "finance"
+  | "documents"
+  | "committee"
+  | "academy"
+  | "officer";
+
+/** Counts the shell shows as badges. Filled by the layout. */
+export type BadgeKey = "toReview" | "unread" | "awareness" | "requests";
+
+/** What the registry needs to know about the person, derived once from the profile. */
+export interface Viewer {
+  /** Accepted, active committee member. */
+  active: boolean;
+  /** Chair or secretary: runs the committee. */
+  admin: boolean;
+  chair: boolean;
+  treasurer: boolean;
+  /** IOU SC Officer (platform role). */
+  officer: boolean;
+}
+
+export function viewerFrom(
+  profile:
+    | {
+        role?: CommitteeRole | string | null;
+        position?: CommitteePosition | string | null;
+        platform_role?: PlatformRole | string | null;
+        membership_status?: string | null;
+      }
+    | null
+    | undefined,
+  active: boolean,
+): Viewer {
+  const role = profile?.role ?? null;
+  return {
+    active,
+    admin: active && (role === "chair" || role === "secretary"),
+    chair: active && role === "chair",
+    treasurer: active && profile?.position === "treasurer",
+    officer: profile?.platform_role === "officer",
+  };
+}
+
+export interface Destination {
+  href: string;
+  label: string;
+  /** "manage" rows sit under a "Manage" heading in the app's panel. */
+  group?: "use" | "manage";
+  /** Highlight only on this exact path, not its children. */
+  exact?: boolean;
+  badge?: BadgeKey;
+  /** Words ⌘K also matches. */
+  keywords?: string[];
+  visible?: (v: Viewer) => boolean;
+}
+
+export interface AppDef {
+  key: AppKey;
+  label: string;
+  /** One line, for the launcher and the guide. */
+  description: string;
+  icon: LucideIcon;
+  /** A chart token, so each app's tile has its own quiet colour. */
+  hue: string;
+  visible: (v: Viewer) => boolean;
+  destinations: Destination[];
+  /** Paths that belong to this app without being listed (record pages). */
+  owns?: string[];
+}
+
+const member = (v: Viewer) => v.active;
+const admin = (v: Viewer) => v.admin;
+
+export const APPS: AppDef[] = [
+  {
+    key: "home",
+    label: "Home",
+    description: "What needs you today, your semester and your committee at a glance.",
+    icon: Home,
+    hue: "var(--chart-1)",
+    visible: (v) => v.active || v.officer,
+    destinations: [
+      { href: "/dashboard", label: "Home", exact: true, keywords: ["dashboard", "overview"] },
+      { href: "/notifications", label: "Notifications", badge: "unread", keywords: ["inbox", "alerts"] },
+      { href: "/profile", label: "Profile", keywords: ["account", "settings", "preferences", "email", "my data"] },
+    ],
+  },
+  {
+    key: "logbook",
+    label: "Logbook",
+    description: "Log community-service hours with evidence, and export your record.",
+    icon: ClipboardList,
+    hue: "var(--chart-3)",
+    visible: member,
+    destinations: [
+      { href: "/activities", label: "My logs", exact: true, keywords: ["hours", "activities"] },
+      { href: "/activities/new", label: "Log an activity", keywords: ["add hours", "new log"] },
+      { href: "/reports", label: "My reports", keywords: ["certificate", "export", "pdf"] },
+      { href: "/admin/activities", label: "Review logs", group: "manage", badge: "toReview", visible: admin, keywords: ["approve", "approvals"] },
+      { href: "/admin/reports", label: "Committee reports", group: "manage", visible: admin, keywords: ["logbook export", "excel"] },
+    ],
+  },
+  {
+    key: "meetings",
+    label: "Meetings",
+    description: "Meetings, check-in, attendance and minutes of record.",
+    icon: CalendarDays,
+    hue: "var(--chart-2)",
+    visible: member,
+    owns: ["/meetings/"],
+    destinations: [
+      { href: "/meetings", label: "Meetings", exact: true, keywords: ["agenda"] },
+      { href: "/meetings/calendar", label: "Calendar", keywords: ["month", "week", "schedule"] },
+      { href: "/meetings/resolutions", label: "Decisions", keywords: ["resolutions", "decision register"] },
+      { href: "/meetings/archive", label: "Archive", keywords: ["past meetings", "minutes archive"] },
+      { href: "/meetings/live", label: "Check in", keywords: ["attendance code", "live"] },
+      { href: "/meetings/new", label: "Schedule a meeting", group: "manage", visible: admin, keywords: ["invite", "rsvp", "repeat"] },
+      { href: "/admin/meetings", label: "Manage meetings", group: "manage", visible: admin, keywords: ["schedule", "minutes"] },
+      { href: "/admin/attendance", label: "Attendance", group: "manage", visible: admin, keywords: ["register"] },
+      { href: "/meetings/mode", label: "Meeting mode", group: "manage", visible: admin, keywords: ["run meeting"] },
+    ],
+  },
+  {
+    key: "planning",
+    label: "Planning",
+    description: "The committee's board: what is planned, who owns it, what is next.",
+    icon: Target,
+    hue: "var(--chart-6)",
+    visible: member,
+    destinations: [
+      { href: "/planning", label: "Board", exact: true, keywords: ["tasks", "kanban"] },
+      { href: "/admin/planning", label: "Manage planning", group: "manage", visible: admin },
+    ],
+  },
+  {
+    key: "events",
+    label: "Events",
+    description: "Events, webinars and outreach: RSVP, publish and follow up.",
+    icon: CalendarRange,
+    hue: "var(--chart-4)",
+    visible: (v) => v.active || v.officer,
+    destinations: [
+      { href: "/my-events", label: "My events", visible: member, keywords: ["rsvp", "calendar"] },
+      { href: "/admin/events", label: "Manage events", group: "manage", visible: (v) => v.admin || v.officer, keywords: ["publish event"] },
+      { href: "/admin/webinars", label: "Webinars", group: "manage", visible: admin },
+      { href: "/admin/outreach", label: "Outreach", group: "manage", visible: admin },
+    ],
+  },
+  {
+    key: "announcements",
+    label: "Announcements",
+    description: "Committee and programme-wide notices.",
+    icon: Megaphone,
+    hue: "var(--chart-5)",
+    visible: (v) => v.active || v.officer,
+    destinations: [{ href: "/announcements", label: "Announcements", keywords: ["news", "notice"] }],
+  },
+  {
+    key: "awareness",
+    label: "Awareness",
+    description: "Awareness Month: everyone's evidence, the committee's report, sign-off and review.",
+    icon: HeartHandshake,
+    hue: "var(--chart-5)",
+    visible: (v) => v.active || v.officer,
+    destinations: [
+      { href: "/awareness", label: "My evidence", visible: member, exact: true, keywords: ["awareness month", "outreach", "photos", "screenshots", "promo"] },
+      { href: "/awareness/report", label: "Our report", visible: member, badge: "awareness", keywords: ["awareness month", "table of contents", "sign off"] },
+      { href: "/officer/awareness", label: "All committees", group: "manage", visible: (v) => v.officer, keywords: ["accept", "return", "nudge", "tracker"] },
+    ],
+  },
+  {
+    key: "finance",
+    label: "Finance",
+    description: "Committee income and expenses, with receipts and a running balance.",
+    icon: Wallet,
+    hue: "var(--chart-4)",
+    visible: (v) => v.admin || v.treasurer || v.officer,
+    destinations: [{ href: "/finance", label: "Ledger", keywords: ["money", "treasurer", "balance", "receipts"] }],
+  },
+  {
+    key: "committee",
+    label: "Committee",
+    description: "Members, join requests, roles, handover and the archive.",
+    icon: Users,
+    hue: "var(--chart-2)",
+    visible: member,
+    destinations: [
+      { href: "/archive", label: "Archive", visible: (v) => v.active && !v.admin, keywords: ["photos", "files"] },
+      { href: "/admin", label: "Overview", exact: true, group: "manage", visible: admin },
+      { href: "/admin/members", label: "Members", group: "manage", visible: admin, keywords: ["roster", "invite"] },
+      { href: "/admin/intake", label: "Join requests", group: "manage", badge: "requests", visible: admin, keywords: ["membership", "applications"] },
+      { href: "/admin/committee", label: "Committee profile", group: "manage", visible: admin, keywords: ["settings"] },
+      { href: "/admin/archive", label: "Archive", group: "manage", visible: admin, keywords: ["photos", "files"] },
+      { href: "/admin/handover", label: "Handover", group: "manage", visible: admin, keywords: ["end of term", "semester"] },
+    ],
+  },
+  {
+    key: "academy",
+    label: "Academy",
+    description: "Orientation and role training for new and current members.",
+    icon: BookOpenCheck,
+    hue: "var(--chart-3)",
+    visible: (v) => v.active,
+    destinations: [
+      { href: "/orientation", label: "Orientation", keywords: ["start"] },
+      { href: "/academy", label: "Role academy", keywords: ["quiz", "training"] },
+    ],
+  },
+  {
+    key: "officer",
+    label: "Officer",
+    description: "Across every committee: health, Awareness Month and trends.",
+    icon: ShieldCheck,
+    hue: "var(--brass)",
+    visible: (v) => v.officer,
+    destinations: [
+      { href: "/officer", label: "Officer desk", exact: true, keywords: ["programme"] },
+      { href: "/officer/committees", label: "Committees", keywords: ["compare"] },
+      { href: "/officer/trends", label: "Trends", keywords: ["charts", "semester"] },
+    ],
+  },
+];
+
+export interface ShellDestination extends Omit<Destination, "visible"> {
+  count?: number;
+}
+
+export interface ShellApp {
+  key: AppKey;
+  label: string;
+  description: string;
+  hue: string;
+  href: string;
+  destinations: ShellDestination[];
+  owns: string[];
+  count?: number;
+}
+
+/** The apps this person can open, with only the destinations they can open. */
+export function appsFor(viewer: Viewer, badges: Partial<Record<BadgeKey, number>> = {}): ShellApp[] {
+  return APPS.filter((a) => a.visible(viewer))
+    .map((a) => {
+      const destinations = a.destinations
+        .filter((d) => (d.visible ? d.visible(viewer) : true))
+        .map((d): ShellDestination => ({
+          href: d.href,
+          label: d.label,
+          group: d.group,
+          exact: d.exact,
+          badge: d.badge,
+          keywords: d.keywords,
+          count: d.badge ? badges[d.badge] || undefined : undefined,
+        }));
+      const count = destinations.reduce((n, d) => n + (d.count ?? 0), 0) || undefined;
+      return {
+        key: a.key,
+        label: a.label,
+        description: a.description,
+        hue: a.hue,
+        href: destinations[0]?.href ?? "/dashboard",
+        destinations,
+        owns: a.owns ?? [],
+        count,
+      };
+    })
+    .filter((a) => a.destinations.length > 0);
+}
+
+/** Icon lookup by key, for client components that receive serialised apps. */
+export const APP_ICONS: Record<AppKey, LucideIcon> = Object.fromEntries(APPS.map((a) => [a.key, a.icon])) as Record<AppKey, LucideIcon>;
+APP_ICONS.documents = FolderOpen;
+
+const matches = (pathname: string, href: string, exact?: boolean) =>
+  exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+
+/**
+ * Which app and destination a path belongs to. Longest matching href wins, so
+ * /admin/planning belongs to Planning and not to Committee's /admin.
+ */
+export function locate(apps: ShellApp[], pathname: string): { app: ShellApp | null; destination: ShellDestination | null } {
+  let best: { app: ShellApp; destination: ShellDestination } | null = null;
+  for (const app of apps) {
+    for (const d of app.destinations) {
+      if (matches(pathname, d.href, d.exact) && (!best || d.href.length > best.destination.href.length)) {
+        best = { app, destination: d };
+      }
+    }
+  }
+  if (best) return best;
+  const owner = apps.find((a) => a.owns.some((prefix) => pathname.startsWith(prefix)));
+  return { app: owner ?? null, destination: null };
+}
+
+/** Every href in the registry, for the route test. */
+export function allRegistryHrefs(): string[] {
+  return APPS.flatMap((a) => a.destinations.map((d) => d.href));
+}

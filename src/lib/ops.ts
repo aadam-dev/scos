@@ -40,3 +40,12 @@ export async function safeRows<T>(run: () => PromiseLike<{ data: T[] | null; err
 export function parseDate(value: string) {
   return !Number.isNaN(Date.parse(value));
 }
+
+/**
+ * A message raised by one of our own database guards (`raise exception`, code P0001) is
+ * written for people and can be shown as is. Anything else gets the fallback.
+ */
+export function guardMessage(error: { code?: string; message?: string } | null | undefined, fallback: string): string {
+  if (error?.code === "P0001" && error.message) return error.message;
+  return fallback;
+}

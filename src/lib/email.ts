@@ -72,7 +72,77 @@ export async function sendEmailEvent(eventId: string) {
     .eq("id", eventId);
 }
 
+function siteUrl() {
+  return (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+}
+
+function absolute(href: unknown) {
+  const path = typeof href === "string" && href ? href : "/notifications";
+  return path.startsWith("http") ? path : `${siteUrl()}${path}`;
+}
+
+const SIGN_OFF = `
+
+You can choose which SCOS emails you receive in Profile → Notifications.`;
+
+/**
+ * The daily digest: every queued notification email for one person, sent as a
+ * single message. Marks each event sent or failed.
+ */
+export async function sendDigest(toEmail: string, eventIds: string[]) {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    throw new Error("Resend is not configured.");
+  }
+  const supabase = createAdminClient();
+  const { data: events } = await supabase
+    .from("email_events")
+    .select("id, payload, status")
+    .in("id", eventIds)
+    .eq("status", "queued");
+  if (!events?.length) return;
+
+  const lines = events.map((event) => {
+    const payload = (event.payload ?? {}) as Record<string, unknown>;
+    return `• ${String(payload.title ?? "SCOS update")}\n  ${String(payload.body ?? "")}\n  ${absolute(payload.href)}`;
+  });
+
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const result = await resend.emails.send({
+    from: process.env.RESEND_FROM_EMAIL,
+    to: toEmail,
+    subject: `SCOS: ${events.length} update${events.length === 1 ? "" : "s"} for you`,
+    text: `Assalamu alaikum,
+
+Here is what happened in SCOS since your last summary.
+
+${lines.join("\n\n")}${SIGN_OFF}`,
+  });
+
+  await supabase
+    .from("email_events")
+    .update({
+      status: result.error ? "failed" : "sent",
+      resend_message_id: result.data?.id ?? null,
+      error_message: result.error?.message ?? null,
+      sent_at: result.error ? null : new Date().toISOString(),
+    })
+    .in(
+      "id",
+      events.map((e) => e.id),
+    );
+}
+
 function renderPlainTextEmail(template: string, payload: Record<string, unknown>) {
+  if (template === "notification") {
+    return `Assalamu alaikum,
+
+${String(payload.title ?? "You have a new SCOS update.")}
+
+${String(payload.body ?? "")}
+
+Open in SCOS: ${absolute(payload.href)}${SIGN_OFF}`;
+  }
+
   if (template === "planned_activity_created") {
     return `Assalamu alaikum,
 

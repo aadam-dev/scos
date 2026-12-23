@@ -29,6 +29,35 @@ export default async function MembershipPage({ searchParams }: MembershipPagePro
     redirect("/");
   }
 
+  if (profile?.membership_status === "suspended" || profile?.membership_status === "former") {
+    const suspended = profile.membership_status === "suspended";
+    return (
+      <div className="mx-auto max-w-2xl space-y-6 animate-in">
+        <Card className="border-ink-200">
+          <CardHeader>
+            <CardTitle>{suspended ? "Your membership is suspended" : "You are no longer a member of this committee"}</CardTitle>
+            <CardDescription>Signed in as {profile.email}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-ink-700">
+            {profile.status_reason ? (
+              <p>
+                <span className="font-medium text-ink-900">Reason given:</span> {profile.status_reason}
+              </p>
+            ) : null}
+            <p>
+              {suspended
+                ? "While suspended you can't see committee records. Your service hours and past records are kept. Speak to your chair or the IOU Student Committee officer about reinstatement."
+                : "Your service hours and past records are kept. If this is a mistake, or you want to join again, speak to your chair or the IOU Student Committee officer."}
+            </p>
+            <form action={signOut}>
+              <Button type="submit" variant="outline">Sign out</Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-2xl space-y-6 animate-in">
       {/* Header */}

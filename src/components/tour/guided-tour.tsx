@@ -51,11 +51,12 @@ export function GuidedTour({
   const step = steps[Math.min(index, total - 1)];
 
   useEffect(() => {
-    if (controlled || !storageKey) {
-      if (!controlled) setInternalOpen(true);
-      return;
-    }
-    if (!window.localStorage.getItem(`${storageKey}:done`)) setInternalOpen(true);
+    if (controlled) return;
+    // Storage is read after mount so the server and first client render agree.
+    const frame = requestAnimationFrame(() => {
+      if (!storageKey || !window.localStorage.getItem(`${storageKey}:done`)) setInternalOpen(true);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [controlled, storageKey]);
 
   const finish = useCallback(
@@ -101,10 +102,11 @@ export function GuidedTour({
 
   useLayoutEffect(() => {
     if (!open) return;
-    measure();
+    const frame = requestAnimationFrame(measure);
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };

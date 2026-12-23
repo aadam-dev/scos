@@ -1,6 +1,8 @@
 "use server";
 
-import { createHash } from "crypto";
+import { recordAttendance } from "@/actions/attendance-register";
+
+import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -8,6 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseAgendaLines } from "@/lib/meeting-minutes";
 import { mergeAgendaFromPlanningAndText, parsePlanningItemIds } from "@/lib/planning-sync";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
+import { hashMeetingCode, meetingCodeMatches } from "@/lib/security/compare";
 
 const meetingSchema = z.object({
   title: z.string().min(3),
@@ -56,15 +59,19 @@ export async function openMeetingSession(formData: FormData) {
       ? mergeAgendaFromPlanningAndText(planningTitles, agendaText)
       : parseAgendaLines(agendaText);
 
+  if (parsed.data.attendanceMode === "code" && code.trim().length < 4) {
+    return redirect("/admin/meetings?message=Use a session code of at least 4 characters.");
+  }
+
+  const meetingId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + parsed.data.sessionMinutes * 60 * 1000).toISOString();
   const codeHash =
-    parsed.data.attendanceMode === "code" && code
-      ? createHash("sha256").update(code).digest("hex")
-      : null;
+    parsed.data.attendanceMode === "code" && code ? hashMeetingCode(meetingId, code) : null;
 
   const { data, error } = await supabase
     .from("meetings")
     .insert({
+      id: meetingId,
       committee_id: profile.committee_id,
       title: parsed.data.title,
       scheduled_at: parsed.data.scheduledAt,
@@ -81,6 +88,12 @@ export async function openMeetingSession(formData: FormData) {
     .single();
 
   if (error || !data) return redirect("/admin/meetings?message=Could not open session.");
+  await notify(supabase, {
+    kind: "meeting.checkin_open",
+    committeeId: profile.committee_id,
+    meetingId: data.id,
+    title: parsed.data.title,
+  });
   revalidatePath("/meetings");
   return redirect("/admin/meetings?message=Meeting session opened.");
 }
@@ -107,8 +120,16 @@ export async function markPresent(formData: FormData) {
   }
 
   if (meeting.attendance_mode === "code") {
-    const inputHash = createHash("sha256").update(sessionCode).digest("hex");
-    if (!meeting.session_code_hash || inputHash !== meeting.session_code_hash) {
+    // Five tries per member per meeting every ten minutes (gap G-03).
+    const { data: allowed } = await supabase.rpc("hit_rate_limit", {
+      bucket: `checkin:${meetingId}:${profile.id}`,
+      max_hits: 5,
+      window_seconds: 600,
+    });
+    if (allowed === false) {
+      return redirect("/meetings/live?message=Too many tries. Wait a few minutes and ask the chair for the code.");
+    }
+    if (!meetingCodeMatches(meetingId, sessionCode, meeting.session_code_hash)) {
       return redirect("/meetings/live?message=Invalid session code.");
     }
   }
@@ -131,11 +152,14 @@ export async function closeMeetingSession(formData: FormData) {
   if (!meetingId) return redirect("/admin/meetings?message=Missing meeting.");
 
   const supabase = await createClient();
-  await requireAdminProfile();
-  await supabase
+  const profile = await requireAdminProfile();
+  const { data: closed } = await supabase
     .from("meetings")
     .update({ closed_at: new Date().toISOString() })
-    .eq("id", meetingId);
+    .eq("id", meetingId)
+    .eq("committee_id", profile.committee_id)
+    .select("id");
+  if (!closed?.length) return redirect("/admin/meetings?message=That meeting isn't in your committee.");
 
   revalidatePath("/meetings");
   revalidatePath("/admin/meetings");
@@ -143,27 +167,8 @@ export async function closeMeetingSession(formData: FormData) {
 }
 
 export async function updateAttendanceStatus(formData: FormData) {
-  const meetingId = String(formData.get("meetingId") || "");
-  const memberId = String(formData.get("memberId") || "");
-  const status = String(formData.get("status") || "");
-
-  if (!meetingId || !memberId || !["present", "absent", "excused"].includes(status)) {
-    return redirect("/admin/attendance?message=Missing attendance data.");
-  }
-
-  const supabase = await createClient();
-  await requireAdminProfile();
-  await supabase.from("attendance").upsert(
-    {
-      meeting_id: meetingId,
-      member_id: memberId,
-      status,
-      marked_via: "button",
-      marked_at: new Date().toISOString(),
-    },
-    { onConflict: "meeting_id,member_id" },
-  );
-
+  // Same rules as the per-meeting register: organisers only, and a reason to change a record.
+  const result = await recordAttendance(formData);
   revalidatePath("/admin/attendance");
-  return redirect("/admin/attendance?message=Attendance updated.");
+  return redirect(`/admin/attendance?message=${encodeURIComponent(result.message)}`);
 }

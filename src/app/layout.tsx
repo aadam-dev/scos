@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, JetBrains_Mono, Source_Sans_3, Source_Serif_4 } from "next/font/google";
+import { Archivo, Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { getHtmlDir, getRequestLocale } from "@/lib/i18n/locale";
@@ -11,9 +11,9 @@ const archivo = Archivo({
   display: "swap",
 });
 
-// Workspace register
-const sourceSans = Source_Sans_3({
-  variable: "--font-source-sans",
+// Workspace register (Mirepa D52): Inter, with its own tabular figures.
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
   display: "swap",
 });
@@ -49,7 +49,7 @@ export default async function RootLayout({
     <html
       lang={locale}
       dir={dir}
-      className={`${archivo.variable} ${sourceSans.variable} ${sourceSerif.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${archivo.variable} ${inter.variable} ${sourceSerif.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">
         <TooltipProvider>{children}</TooltipProvider>

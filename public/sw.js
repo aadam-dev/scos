@@ -1,39 +1,84 @@
-/* SCOS offline queue — caches the app shell and retries queued hour logs. */
-const CACHE = "scos-shell-v1";
+/* SCOS offline queue: keeps the logbook form usable offline and retries queued hour logs.
+ *
+ * Pages always come from the network. A page is only kept for offline use when it is one
+ * of OFFLINE_PAGES, and the browser only shows that copy when the network fails. Pages are
+ * never answered from the cache first: committee records change (sign-offs, registers,
+ * money), and a signed-in page must not outlive the session on a shared device.
+ */
+const CACHE = "scos-shell-v2";
 const QUEUE = "scos-offline-activities";
-const SHELL = ["/", "/dashboard", "/activities", "/activities/new", "/manifest.webmanifest"];
+const OFFLINE_PAGES = ["/activities/new"];
+const OFFLINE_FALLBACK = "/activities/new";
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL).catch(() => undefined)),
-  );
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  // Drop every older cache, including v1, which held signed-in pages answered cache-first.
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data === "scos-clear") event.waitUntil(caches.delete(CACHE));
 });
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
-  if (request.url.includes("/api/") || request.url.includes("supabase")) return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+
+  // Built files are content-hashed and never change: cache-first is safe.
+  if (url.pathname.startsWith("/_next/static/")) {
+    event.respondWith(
+      caches.match(request).then(
+        (cached) =>
+          cached ||
+          fetch(request).then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE).then((cache) => cache.put(request, copy));
+            }
+            return response;
+          }),
+      ),
+    );
+    return;
+  }
+
+  if (request.mode !== "navigate") return;
+
+  // Signing in or out: forget every kept page.
+  if (url.pathname === "/login") {
+    event.waitUntil(clearPages());
+    return;
+  }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      const network = fetch(request)
-        .then((response) => {
-          if (response.ok && request.url.startsWith(self.location.origin)) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || network;
-    }),
+    fetch(request)
+      .then((response) => {
+        if (response.ok && !response.redirected && OFFLINE_PAGES.includes(url.pathname)) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(url.pathname, copy));
+        }
+        return response;
+      })
+      .catch(async () => (await caches.match(url.pathname)) || (await caches.match(OFFLINE_FALLBACK)) || Response.error()),
   );
 });
+
+async function clearPages() {
+  const cache = await caches.open(CACHE);
+  const keys = await cache.keys();
+  await Promise.all(keys.filter((req) => !new URL(req.url).pathname.startsWith("/_next/static/")).map((req) => cache.delete(req)));
+}
 
 self.addEventListener("sync", (event) => {
   if (event.tag === "scos-flush-activities") {

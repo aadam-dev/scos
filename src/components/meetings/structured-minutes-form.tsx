@@ -1,7 +1,4 @@
-import {
-  publishStructuredMeetingMinutes,
-  saveMeetingMinutesDraft,
-} from "@/actions/minutes";
+import { saveMeetingMinutesDraft, submitMinutesForSignOff } from "@/actions/minutes";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,7 +20,6 @@ type StructuredMinutesFormProps = {
   existing?: StructuredMinutes | null;
   attendeesPresent?: string[];
   members: MemberOption[];
-  published: boolean;
 };
 
 export function StructuredMinutesForm({
@@ -32,7 +28,6 @@ export function StructuredMinutesForm({
   existing,
   attendeesPresent = [],
   members,
-  published,
 }: StructuredMinutesFormProps) {
   const items = mergeAgendaWithMinutes(agenda, existing);
 
@@ -140,8 +135,8 @@ export function StructuredMinutesForm({
         <FormSubmitButton formAction={saveMeetingMinutesDraft} variant="outline" pendingLabel="Saving...">
           Save draft
         </FormSubmitButton>
-        <FormSubmitButton formAction={publishStructuredMeetingMinutes} pendingLabel="Publishing...">
-          {published ? "Update published minutes" : "Publish minutes"}
+        <FormSubmitButton formAction={submitMinutesForSignOff} pendingLabel="Sending...">
+          Send to the chair for sign-off
         </FormSubmitButton>
       </div>
     </form>

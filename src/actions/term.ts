@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminProfile } from "@/lib/profile";
-import { dbFailure } from "@/lib/ops";
+import { guardMessage } from "@/lib/ops";
+import { recordAudit } from "@/lib/audit";
 import type { ActionResult } from "@/lib/types";
 
 const rolloverSchema = z.object({
@@ -34,47 +35,42 @@ export async function runTermRollover(formData: FormData): Promise<ActionResult>
 
   const supabase = await createClient();
   const committeeId = admin.committee_id;
+  const steps: { id: string; role: "chair" | "secretary" | "member" }[] = [];
+  if (parsed.data.newChairId) steps.push({ id: parsed.data.newChairId, role: "chair" });
+  if (parsed.data.newSecretaryId) steps.push({ id: parsed.data.newSecretaryId, role: "secretary" });
+  // The outgoing officer steps down last, while they still hold the right to appoint.
+  const handingOver = Boolean(parsed.data.newChairId) && parsed.data.newChairId !== admin.id && parsed.data.newSecretaryId !== admin.id;
+  if (handingOver) steps.push({ id: admin.id, role: "member" });
 
-  if (parsed.data.newChairId) {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ role: "chair", position: "none" })
-      .eq("id", parsed.data.newChairId)
-      .eq("committee_id", committeeId);
-    if (error) return dbFailure(error, "Could not promote the new chair.");
-
-    if (admin.id !== parsed.data.newChairId) {
-      await supabase
-        .from("profiles")
-        .update({ role: "member" })
-        .eq("id", admin.id)
-        .eq("committee_id", committeeId);
+  for (const step of steps) {
+    const { error } = await supabase.rpc("set_member_role", {
+      p_profile: step.id,
+      p_role: step.role,
+      p_position: "none",
+      p_reason: `Term rollover: ${parsed.data.termLabel}`,
+    });
+    if (error) {
+      return {
+        ok: false,
+        message: guardMessage(error, step.role === "member" ? "The new officers are in place, but you couldn't step down. Ask an IOU officer." : `Could not appoint the new ${step.role}.`),
+      };
     }
   }
 
-  if (parsed.data.newSecretaryId) {
-    const { error } = await supabase
-      .from("profiles")
-      .update({ role: "secretary", position: "none" })
-      .eq("id", parsed.data.newSecretaryId)
-      .eq("committee_id", committeeId);
-    if (error) return dbFailure(error, "Could not promote the new secretary.");
-  }
-
-  const { error: auditError } = await supabase.from("audit_log").insert({
-    actor_id: admin.id,
-    committee_id: committeeId,
+  const audited = await recordAudit({
+    actorId: admin.id,
+    committeeId,
     action: "term.rollover",
-    entity_type: "committee",
-    entity_id: committeeId,
+    entityType: "committee",
+    entityId: committeeId,
     meta: {
       term_label: parsed.data.termLabel,
       new_chair_id: parsed.data.newChairId || null,
       new_secretary_id: parsed.data.newSecretaryId || null,
     },
   });
-  if (auditError) {
-    return dbFailure(auditError, "Roles updated but the audit log write failed.");
+  if (!audited) {
+    return { ok: false, message: "Roles updated but the audit log write failed. Tell the IOU SC Officer." };
   }
 
   revalidatePath("/admin/handover");
@@ -114,23 +110,16 @@ export async function transferMember(formData: FormData): Promise<ActionResult> 
     return { ok: false, message: "You can only transfer members of your own committee." };
   }
 
-  const { error } = await supabase
-    .from("profiles")
-    .update({
-      committee_id: parsed.data.targetCommitteeId,
-      role: "member",
-      position: "none",
-      membership_status: "active",
-    })
-    .eq("id", member.id);
-  if (error) return dbFailure(error, "Could not transfer the member.");
+  const { error } = await supabase.rpc("transfer_member", { p_profile: member.id, p_target_committee: parsed.data.targetCommitteeId });
+  if (error) return { ok: false, message: guardMessage(error, "Could not transfer the member.") };
 
-  await supabase.from("audit_log").insert({
-    actor_id: admin.id,
-    committee_id: parsed.data.targetCommitteeId,
+  await recordAudit({
+    actorId: admin.id,
+    committeeId: parsed.data.targetCommitteeId,
     action: "member.transfer",
-    entity_type: "profile",
-    entity_id: member.id,
+    entityType: "profile",
+    entityId: member.id,
+    subjectId: member.id,
     meta: {
       from_committee_id: member.committee_id,
       to_committee_id: parsed.data.targetCommitteeId,

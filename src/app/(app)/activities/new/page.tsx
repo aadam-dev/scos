@@ -6,6 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { openCycleFor } from "@/lib/awareness/from-activity";
+import { requireProfile } from "@/lib/profile";
+import { createClient } from "@/lib/supabase/server";
 
 type NewActivityPageProps = {
   searchParams: Promise<{ message?: string }>;
@@ -13,6 +16,8 @@ type NewActivityPageProps = {
 
 export default async function NewActivityPage({ searchParams }: NewActivityPageProps) {
   const { message } = await searchParams;
+  const profile = await requireProfile();
+  const cycle = await openCycleFor(await createClient(), profile.committee_id);
 
   return (
     <div className="space-y-4">
@@ -70,6 +75,24 @@ export default async function NewActivityPage({ searchParams }: NewActivityPageP
                 Upload a photo or PDF that helps verify participation.
               </p>
             </div>
+            {cycle ? (
+              <fieldset className="grid gap-2 rounded-md border border-line p-3 md:col-span-2">
+                <legend className="px-1 text-sm font-medium">{cycle.title}</legend>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="countForAwareness" className="size-4" />
+                  Count this for Awareness Month too
+                </label>
+                {cycle.allow_individual ? (
+                  <Select name="awarenessKind" defaultValue="team_activity" aria-label="Awareness evidence type">
+                    <option value="team_activity">As a team activity</option>
+                    <option value="individual_outreach">As my individual outreach</option>
+                  </Select>
+                ) : null}
+                <p className="text-xs text-slate-500">
+                  It goes into your Awareness evidence as a draft with the photo above, so you don&apos;t enter it twice.
+                </p>
+              </fieldset>
+            ) : null}
             <div className="md:col-span-2">
               <FormSubmitButton pendingLabel="Submitting...">Submit for Review</FormSubmitButton>
             </div>

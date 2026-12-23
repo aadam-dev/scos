@@ -1,0 +1,571 @@
+import { after } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { sendEmailEvent } from "@/lib/email";
+
+/**
+ * The notification catalogue. Every notification SCOS sends is one of these
+ * events. `buildNotification` turns an event into who receives it and what it
+ * says; `notify` hands it to the database function `notify_event`, which checks
+ * the sender may reach that audience, applies each person's preferences,
+ * writes the in-app rows, queues email and audits the send.
+ */
+
+import type { NotificationCategory } from "@/lib/notification-categories";
+
+export { CATEGORY_LABELS, MANDATORY_CATEGORIES, NOTIFICATION_CATEGORIES, type NotificationCategory } from "@/lib/notification-categories";
+
+export type Audience = "member" | "admins" | "committee" | "treasurer" | "officers" | "chairs" | "everyone";
+
+export type NotifyEvent =
+  | { kind: "log.recorded"; committeeId: string; memberName: string; title: string; activityId: string; hasEvidence: boolean }
+  | {
+      kind: "log.stage";
+      committeeId: string;
+      memberId: string;
+      title: string;
+      activityId: string;
+      stage: "exported" | "submitted_to_iou" | "iou_reviewed";
+      note?: string | null;
+    }
+  | { kind: "meeting.scheduled"; committeeId: string; meetingId: string; title: string; when: string }
+  | { kind: "meeting.checkin_open"; committeeId: string; meetingId: string; title: string }
+  | { kind: "meeting.invited"; committeeId: string; memberId: string; meetingId: string; title: string; when: string; byName: string }
+  | {
+      kind: "meeting.changed";
+      committeeId: string;
+      memberId: string;
+      meetingId: string;
+      title: string;
+      change: "rescheduled" | "cancelled";
+      detail: string;
+    }
+  | { kind: "meeting.reminder"; committeeId: string; memberId: string; meetingId: string; title: string; when: string; where: string }
+  | { kind: "meeting.rsvp_declined"; committeeId: string; meetingId: string; title: string; memberName: string; note: string | null }
+  | { kind: "minutes.published"; committeeId: string; meetingId: string; title?: string }
+  | { kind: "minutes.submitted"; committeeId: string; memberId: string; meetingId: string; title: string; byName: string }
+  | { kind: "minutes.returned"; committeeId: string; memberId: string; meetingId: string; title: string; note: string; byName: string }
+  | { kind: "minutes.overdue"; committeeId: string; meetingId: string; title: string }
+  | { kind: "task.due"; committeeId: string; memberId: string; tasks: { title: string; due: string }[]; overdue: number }
+  | { kind: "task.overdue_digest"; committeeId: string; count: number; examples: string[] }
+  | { kind: "event.published"; committeeId: string | null; eventId: string; title: string; when: string }
+  | { kind: "event.cancelled"; committeeId: string | null; eventId: string; title: string }
+  | { kind: "membership.requested"; committeeId: string; applicantName: string }
+  | { kind: "membership.decided"; committeeId: string; memberId: string; approved: boolean }
+  | { kind: "awareness.cycle_opened"; cycleId: string; title: string; due: string }
+  | { kind: "awareness.due"; committeeId: string; title: string; daysLeft: number }
+  | { kind: "awareness.submitted"; committeeId: string; committeeName: string; reportId: string }
+  | { kind: "awareness.entry_tagged"; committeeId: string; memberId: string; byName: string; title: string; entryId: string }
+  | { kind: "awareness.comment_mention"; committeeId: string; memberId: string; byName: string; excerpt: string; href: string }
+  | { kind: "awareness.chair_review_requested"; committeeId: string; byName: string; cycleTitle: string }
+  | { kind: "awareness.chair_returned"; committeeId: string; memberId: string; note: string }
+  | { kind: "awareness.nudge"; committeeId: string; cycleTitle: string; due: string; message: string | null }
+  | { kind: "awareness.deadline_extended"; committeeId: string; cycleTitle: string; due: string }
+  | { kind: "awareness.officer_digest"; title: string; body: string }
+  | {
+      kind: "awareness.reviewed";
+      committeeId: string;
+      reportId: string;
+      outcome: "accepted" | "returned";
+      note?: string | null;
+    }
+  | { kind: "finance.posted"; committeeId: string; label: string; amount: string }
+  | { kind: "finance.receipt_missing"; committeeId: string; label: string; days: number }
+  | { kind: "document.shared"; committeeId: string; memberId: string; name: string; documentId: string }
+  | { kind: "evidence.requested"; committeeId: string; memberId: string; title: string; activityId: string }
+  | { kind: "announcement.published"; committeeId: string | null; title: string; announcementId: string }
+  | { kind: "account.role_changed"; committeeId: string; memberId: string; role: string };
+
+export type BuiltNotification = {
+  audience: Audience;
+  category: NotificationCategory;
+  type: string;
+  title: string;
+  body: string;
+  href: string | null;
+  committeeId: string | null;
+  memberId: string | null;
+  priority: "normal" | "high";
+};
+
+export function buildNotification(event: NotifyEvent): BuiltNotification {
+  const base = { committeeId: null, memberId: null, priority: "normal" as const, href: null };
+  switch (event.kind) {
+    case "log.recorded":
+      return {
+        ...base,
+        audience: "admins",
+        category: "logbook",
+        type: event.kind,
+        title: `${event.memberName} logged “${event.title}”`,
+        body: event.hasEvidence ? "Evidence attached. Ready for the next IOU export." : "No evidence yet. Ask for a photo or document before export.",
+        href: `/admin/activities?focus=${event.activityId}`,
+        committeeId: event.committeeId,
+      };
+    case "log.stage": {
+      const stage = {
+        exported: "was included in the committee export",
+        submitted_to_iou: "was submitted to the IOU SC Officers",
+        iou_reviewed: "was reviewed by IOU",
+      }[event.stage];
+      return {
+        ...base,
+        audience: "member",
+        category: "record",
+        type: event.kind,
+        title: `Your log “${event.title}” ${stage}`,
+        body: event.note?.trim() || "Final approval of hours rests with the IOU review.",
+        href: `/activities?focus=${event.activityId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    }
+    case "meeting.scheduled":
+      return {
+        ...base,
+        audience: "committee",
+        category: "meetings",
+        type: event.kind,
+        title: `Meeting scheduled: ${event.title}`,
+        body: event.when,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+      };
+    case "meeting.invited":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `You're invited: ${event.title}`,
+        body: `${event.when}. ${event.byName} asked you to attend. Let them know if you can come.`,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "meeting.changed":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: event.change === "cancelled" ? `Cancelled: ${event.title}` : `Moved: ${event.title}`,
+        body: event.detail,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "task.due": {
+      const n = event.tasks.length;
+      const first = event.tasks[0];
+      return {
+        ...base,
+        audience: "member",
+        category: "tasks",
+        type: event.kind,
+        priority: event.overdue > 0 ? "high" : "normal",
+        title:
+          n === 1
+            ? `${first.title}: ${first.due}`
+            : event.overdue > 0
+              ? `${n} tasks need you, ${event.overdue} overdue`
+              : `${n} tasks due soon`,
+        body: event.tasks
+          .slice(0, 5)
+          .map((t) => `${t.title} (${t.due})`)
+          .join("; ") + (n > 5 ? `; and ${n - 5} more.` : "."),
+        href: "/planning",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    }
+    case "task.overdue_digest":
+      return {
+        ...base,
+        audience: "admins",
+        category: "tasks",
+        type: event.kind,
+        title: event.count === 1 ? "1 committee task is overdue" : `${event.count} committee tasks are overdue`,
+        body: event.examples.join("; ") + (event.count > event.examples.length ? `; and ${event.count - event.examples.length} more.` : "."),
+        href: "/admin/planning",
+        committeeId: event.committeeId,
+      };
+    case "meeting.reminder":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `Coming up: ${event.title}`,
+        body: `${event.when}. ${event.where}`,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "meeting.rsvp_declined":
+      return {
+        ...base,
+        audience: "admins",
+        category: "meetings",
+        type: event.kind,
+        title: `${event.memberName} can't attend ${event.title}`,
+        body: event.note?.trim() || "No reason given.",
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+      };
+    case "meeting.checkin_open":
+      return {
+        ...base,
+        audience: "committee",
+        category: "meetings",
+        type: event.kind,
+        title: `Check-in is open: ${event.title}`,
+        body: "Mark yourself present before the session closes.",
+        href: "/meetings/live",
+        committeeId: event.committeeId,
+        priority: "high",
+      };
+    case "minutes.published":
+      return {
+        ...base,
+        audience: "committee",
+        category: "meetings",
+        type: event.kind,
+        title: event.title ? `Minutes published: ${event.title}` : "Meeting minutes published",
+        body: "Decisions and action items are in the record.",
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+      };
+    case "minutes.submitted":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `Minutes to sign off: ${event.title}`,
+        body: `${event.byName} has written the minutes. Read them, then sign them off or send them back.`,
+        href: `/admin/meetings/${event.meetingId}/minutes`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "minutes.returned":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `Minutes sent back: ${event.title}`,
+        body: `${event.byName}: ${event.note}`,
+        href: `/admin/meetings/${event.meetingId}/minutes`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "minutes.overdue":
+      return {
+        ...base,
+        audience: "admins",
+        category: "meetings",
+        type: event.kind,
+        title: `Minutes pending: ${event.title}`,
+        body: "Publish the structured minutes so the meeting is on the record.",
+        href: `/admin/meetings/${event.meetingId}/minutes`,
+        committeeId: event.committeeId,
+        priority: "high",
+      };
+    case "event.published":
+      return {
+        ...base,
+        audience: event.committeeId ? "committee" : "everyone",
+        category: "events",
+        type: event.kind,
+        title: `New event: ${event.title}`,
+        body: event.when,
+        href: "/my-events",
+        committeeId: event.committeeId,
+      };
+    case "event.cancelled":
+      return {
+        ...base,
+        audience: event.committeeId ? "committee" : "everyone",
+        category: "events",
+        type: event.kind,
+        title: `Cancelled: ${event.title}`,
+        body: "This event will not go ahead.",
+        href: "/my-events",
+        committeeId: event.committeeId,
+        priority: "high",
+      };
+    case "membership.requested":
+      return {
+        ...base,
+        audience: "admins",
+        category: "membership",
+        type: event.kind,
+        title: `${event.applicantName} asked to join`,
+        body: "Review the request in Members.",
+        href: "/admin/members",
+        committeeId: event.committeeId,
+      };
+    case "membership.decided":
+      return {
+        ...base,
+        audience: "member",
+        category: "record",
+        type: event.approved ? "membership_approved" : "membership_rejected",
+        title: event.approved ? "SC membership approved" : "SC membership request update",
+        body: event.approved
+          ? "You can now complete orientation and access SCOS."
+          : "Your join request was not approved. Contact your SC leadership if this is unexpected.",
+        href: event.approved ? "/orientation" : "/membership",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "awareness.cycle_opened":
+      return {
+        ...base,
+        audience: "chairs",
+        category: "awareness",
+        type: event.kind,
+        title: `${event.title} is open`,
+        body: `Reports are due ${event.due}.`,
+        href: "/awareness",
+      };
+    case "awareness.due":
+      return {
+        ...base,
+        audience: "admins",
+        category: "awareness",
+        type: event.kind,
+        title:
+          event.daysLeft < 0
+            ? `${event.title} report is late`
+            : event.daysLeft === 0
+              ? `${event.title} report is due today`
+              : `${event.title} report due in ${event.daysLeft} day${event.daysLeft === 1 ? "" : "s"}`,
+        body: "Submit your committee's report to the IOU SC Officers.",
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+        priority: event.daysLeft <= 1 ? "high" : "normal",
+      };
+    case "awareness.submitted":
+      return {
+        ...base,
+        audience: "officers",
+        category: "awareness",
+        type: event.kind,
+        title: `${event.committeeName} submitted their Awareness report`,
+        body: "Ready for your review.",
+        href: `/officer/awareness/${event.reportId}`,
+        committeeId: event.committeeId,
+      };
+    case "awareness.reviewed":
+      return {
+        ...base,
+        audience: "admins",
+        category: "awareness",
+        type: event.kind,
+        title: event.outcome === "accepted" ? "Awareness report accepted" : "Awareness report returned",
+        body: event.outcome === "accepted" ? "The IOU SC Officers accepted your report." : event.note?.trim() || "See the officer's note.",
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+        priority: event.outcome === "returned" ? "high" : "normal",
+      };
+    case "awareness.entry_tagged":
+      return {
+        ...base,
+        audience: "member",
+        category: "awareness",
+        type: event.kind,
+        title: `${event.byName} tagged you in Awareness evidence`,
+        body: `"${event.title}". Confirm it, or ask to be removed.`,
+        href: `/awareness#entry-${event.entryId.slice(0, 8)}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "awareness.comment_mention":
+      return {
+        ...base,
+        audience: "member",
+        category: "awareness",
+        type: event.kind,
+        title: `${event.byName} mentioned you in the Awareness report`,
+        body: event.excerpt,
+        href: event.href,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "awareness.chair_review_requested":
+      return {
+        ...base,
+        audience: "admins",
+        category: "awareness",
+        type: event.kind,
+        title: "Awareness report ready for the chair",
+        body: `${event.byName} sent the ${event.cycleTitle} report for sign-off.`,
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+        priority: "high",
+      };
+    case "awareness.chair_returned":
+      return {
+        ...base,
+        audience: "member",
+        category: "awareness",
+        type: event.kind,
+        title: "The chair asked for changes to the Awareness report",
+        body: event.note,
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "awareness.nudge":
+      return {
+        ...base,
+        audience: "admins",
+        category: "awareness",
+        type: event.kind,
+        title: `Reminder: ${event.cycleTitle} report due ${event.due}`,
+        body: event.message?.trim() || "The IOU SC Officers are waiting for your committee's report.",
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+        priority: "high",
+      };
+    case "awareness.deadline_extended":
+      return {
+        ...base,
+        audience: "admins",
+        category: "awareness",
+        type: event.kind,
+        title: "Awareness deadline extended",
+        body: `Your ${event.cycleTitle} report is now due ${event.due}.`,
+        href: "/awareness/report",
+        committeeId: event.committeeId,
+      };
+    case "awareness.officer_digest":
+      return {
+        ...base,
+        audience: "officers",
+        category: "awareness",
+        type: event.kind,
+        title: event.title,
+        body: event.body,
+        href: "/officer/awareness",
+      };
+    case "finance.posted":
+      return {
+        ...base,
+        audience: "treasurer",
+        category: "finance",
+        type: event.kind,
+        title: `Entry posted: ${event.label}`,
+        body: event.amount,
+        href: "/finance",
+        committeeId: event.committeeId,
+      };
+    case "finance.receipt_missing":
+      return {
+        ...base,
+        audience: "treasurer",
+        category: "finance",
+        type: event.kind,
+        title: `Receipt missing: ${event.label}`,
+        body: `Posted ${event.days} days ago with no receipt attached.`,
+        href: "/finance",
+        committeeId: event.committeeId,
+      };
+    case "document.shared":
+      return {
+        ...base,
+        audience: "member",
+        category: "documents",
+        type: event.kind,
+        title: `Shared with you: ${event.name}`,
+        body: "Open it in Documents.",
+        href: `/documents?file=${event.documentId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "evidence.requested":
+      return {
+        ...base,
+        audience: "member",
+        category: "record",
+        type: event.kind,
+        title: `Evidence needed for “${event.title}”`,
+        body: "Attach a photo or document so your chair can approve the hours.",
+        href: `/activities?focus=${event.activityId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "announcement.published":
+      return {
+        ...base,
+        audience: event.committeeId ? "committee" : "everyone",
+        category: "announcements",
+        type: event.kind,
+        title: event.title,
+        body: event.committeeId ? "A new announcement for your committee." : "A new announcement from the IOU SC Officers.",
+        href: `/announcements#${event.announcementId}`,
+        committeeId: event.committeeId,
+      };
+    case "account.role_changed":
+      return {
+        ...base,
+        audience: "member",
+        category: "account",
+        type: event.kind,
+        title: "Your SCOS role changed",
+        body: `You are now ${event.role}.`,
+        href: "/profile",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+  }
+}
+
+export type NotifyResult = { ok: true; delivered: number } | { ok: false; error: string };
+
+/**
+ * Send one catalogue event. Never throws: a failed notification must not undo
+ * the action that caused it. Instant emails are sent after the response.
+ */
+export async function notify(supabase: SupabaseClient, event: NotifyEvent): Promise<NotifyResult> {
+  const n = buildNotification(event);
+  const { data, error } = await supabase.rpc("notify_event", {
+    p_audience: n.audience,
+    p_category: n.category,
+    p_type: n.type,
+    p_title: n.title,
+    p_body: n.body,
+    p_href: n.href,
+    p_committee: n.committeeId,
+    p_member: n.memberId,
+    p_priority: n.priority,
+    p_email_subject: null,
+  });
+
+  if (error) {
+    console.error(`[notify] ${event.kind} failed:`, error.message);
+    return { ok: false, error: error.message };
+  }
+
+  const result = (data ?? {}) as { delivered?: number; emails?: string[] };
+  const emails = result.emails ?? [];
+  if (emails.length && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) {
+    after(async () => {
+      for (const id of emails) {
+        try {
+          await sendEmailEvent(id);
+        } catch (e) {
+          console.error("[notify] email send failed:", e instanceof Error ? e.message : e);
+        }
+      }
+    });
+  }
+
+  return { ok: true, delivered: result.delivered ?? 0 };
+}

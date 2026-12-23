@@ -56,3 +56,6 @@ film/out/
 # playwright
 /test-results/
 /playwright-report/
+
+# local supabase CLI branch state
+supabase/.branches/
