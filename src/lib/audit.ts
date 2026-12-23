@@ -28,7 +28,13 @@ export type AuditAction =
   | "notification.send"
   | "term.rollover"
   | "term.close"
-  | "member.transfer";
+  | "member.transfer"
+  | "member.approved"
+  | "member.rejected"
+  | "member.suspended"
+  | "member.reinstated"
+  | "member.offboarded"
+  | "member.role_changed";
 
 export async function recordAudit(entry: {
   actorId: string;

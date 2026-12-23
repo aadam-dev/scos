@@ -330,7 +330,7 @@ export async function getPendingMembershipRequests() {
   await requireAdminProfile();
   const { data } = await supabase
     .from("membership_requests")
-    .select("id, message, user_id, profiles(full_name, email)")
+    .select("id, message, user_id, profiles!membership_requests_user_id_fkey(full_name, email)")
     .eq("status", "pending")
     .order("created_at", { ascending: true });
 

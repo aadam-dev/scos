@@ -6,6 +6,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminProfile } from "@/lib/profile";
+import { recordAudit } from "@/lib/audit";
+import { guardMessage } from "@/lib/ops";
+import type { ActionResult } from "@/lib/types";
 
 const rosterSchema = z.object({
   email: z.string().email(),
@@ -133,7 +136,7 @@ export async function reviewMembershipRequest(formData: FormData) {
   const requestId = String(formData.get("requestId") || "");
   const decision = String(formData.get("decision") || "");
 
-  if (!requestId || !["approved", "rejected"].includes(decision)) {
+  if (!z.string().uuid().safeParse(requestId).success || !["approved", "rejected"].includes(decision)) {
     return redirect("/admin/members?message=Invalid review action.");
   }
 
@@ -142,51 +145,111 @@ export async function reviewMembershipRequest(formData: FormData) {
 
   const { data: request } = await supabase
     .from("membership_requests")
-    .select("id, user_id, committee_id, status")
+    .select("id, user_id, committee_id")
     .eq("id", requestId)
-    .eq("committee_id", admin.committee_id)
-    .single();
+    .maybeSingle();
 
-  if (!request || request.status !== "pending") {
-    return redirect("/admin/members?message=Request not found or already reviewed.");
+  // The database checks who may decide, that the request is still open, and records it.
+  const { error } = await supabase.rpc("decide_membership_request", { p_request: requestId, p_approve: decision === "approved" });
+  if (error || !request) {
+    return redirect(`/admin/members?message=${encodeURIComponent(guardMessage(error, "The request couldn't be decided. Try again."))}`);
   }
 
-  const now = new Date().toISOString();
-
-  await supabase
-    .from("membership_requests")
-    .update({
-      status: decision,
-      reviewed_by: admin.id,
-      reviewed_at: now,
-    })
-    .eq("id", requestId);
-
-  if (decision === "approved") {
-    await supabase
-      .from("profiles")
-      .update({
-        committee_id: request.committee_id,
-        membership_status: "active",
-        joined_date: now.slice(0, 10),
-      })
-      .eq("id", request.user_id);
-
-    await notify(supabase, {
-      kind: "membership.decided",
-      committeeId: request.committee_id,
-      memberId: request.user_id,
-      approved: true,
-    });
-  } else {
-    await notify(supabase, {
-      kind: "membership.decided",
-      committeeId: request.committee_id,
-      memberId: request.user_id,
-      approved: false,
-    });
-  }
+  await notify(supabase, {
+    kind: "membership.decided",
+    committeeId: request.committee_id,
+    memberId: request.user_id,
+    approved: decision === "approved",
+  });
+  await recordAudit({
+    actorId: admin.id,
+    committeeId: request.committee_id,
+    action: decision === "approved" ? "member.approved" : "member.rejected",
+    entityType: "profile",
+    entityId: request.user_id,
+    subjectId: request.user_id,
+  });
   revalidatePath("/admin/members");
   revalidatePath("/membership");
   return redirect(`/admin/members?message=Request ${decision}.`);
+}
+
+const statusSchema = z.object({
+  memberId: z.string().uuid(),
+  status: z.enum(["active", "suspended", "former"]),
+  reason: z.string().trim().max(500).optional(),
+});
+
+/** Suspend, reinstate, or remove someone from the committee. Rules live in `set_member_status`. */
+export async function setMemberStatus(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdminProfile();
+  const parsed = statusSchema.safeParse({ memberId: formData.get("memberId"), status: formData.get("status"), reason: formData.get("reason") ?? undefined });
+  if (!parsed.success) return { ok: false, message: "Check the form." };
+  const supabase = await createClient();
+  const { data: member } = await supabase.from("profiles").select("full_name, committee_id").eq("id", parsed.data.memberId).maybeSingle();
+  const { data: done, error } = await supabase.rpc("set_member_status", {
+    p_profile: parsed.data.memberId,
+    p_status: parsed.data.status,
+    p_reason: parsed.data.reason ?? null,
+  });
+  if (error) return { ok: false, message: guardMessage(error, "The membership couldn't be changed. Try again.") };
+  await recordAudit({
+    actorId: admin.id,
+    committeeId: member?.committee_id ?? admin.committee_id,
+    action: `member.${done as "suspended" | "reinstated" | "offboarded"}`,
+    entityType: "profile",
+    entityId: parsed.data.memberId,
+    subjectId: parsed.data.memberId,
+    meta: { reason: parsed.data.reason ?? null },
+  });
+  revalidatePath("/admin/members");
+  const name = member?.full_name ?? "The member";
+  return {
+    ok: true,
+    message:
+      done === "suspended"
+        ? `${name} is suspended and can no longer see committee records.`
+        : done === "offboarded"
+          ? `${name} has been removed from the committee. Their past records stay.`
+          : `${name} is a member again.`,
+  };
+}
+
+const roleSchema = z.object({
+  memberId: z.string().uuid(),
+  role: z.enum(["chair", "secretary", "member"]),
+  position: z.enum(["none", "vice_chair", "assistant_secretary", "treasurer", "outreach", "events", "it"]),
+  reason: z.string().trim().max(500).optional(),
+});
+
+/** Give someone a committee role or position. Rules live in `set_member_role`. */
+export async function setMemberRole(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdminProfile();
+  const parsed = roleSchema.safeParse({
+    memberId: formData.get("memberId"),
+    role: formData.get("role"),
+    position: formData.get("position"),
+    reason: formData.get("reason") ?? undefined,
+  });
+  if (!parsed.success) return { ok: false, message: "Pick a role and a position." };
+  const supabase = await createClient();
+  const { data: done, error } = await supabase.rpc("set_member_role", {
+    p_profile: parsed.data.memberId,
+    p_role: parsed.data.role,
+    p_position: parsed.data.position,
+    p_reason: parsed.data.reason ?? null,
+  });
+  if (error) return { ok: false, message: guardMessage(error, "The role couldn't be changed. Try again.") };
+  if (done === "unchanged") return { ok: true, message: "Nothing changed." };
+  await recordAudit({
+    actorId: admin.id,
+    committeeId: admin.committee_id,
+    action: "member.role_changed",
+    entityType: "profile",
+    entityId: parsed.data.memberId,
+    subjectId: parsed.data.memberId,
+    meta: { role: parsed.data.role, position: parsed.data.position },
+  });
+  revalidatePath("/admin/members");
+  return { ok: true, message: "Role updated." };
 }

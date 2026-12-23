@@ -1,0 +1,219 @@
+import { setMemberRole, setMemberStatus } from "@/actions/membership";
+import { ActionForm } from "@/components/ui/action-form";
+import { StatusChip, WButton } from "@/components/workspace";
+
+export type ManagedMember = {
+  id: string;
+  full_name: string;
+  email: string;
+  role: "chair" | "secretary" | "member";
+  position: string | null;
+  membership_status: "active" | "suspended" | "former" | "pending_review";
+  status_reason: string | null;
+  status_changed_at: string | null;
+};
+
+export type MembershipEvent = {
+  id: string;
+  profile_id: string;
+  action: string;
+  from_role: string | null;
+  to_role: string | null;
+  from_position: string | null;
+  to_position: string | null;
+  reason: string | null;
+  actor_id: string | null;
+  created_at: string;
+};
+
+const ROLE_LABEL: Record<string, string> = { chair: "Chair", secretary: "Secretary", member: "Member" };
+export const POSITION_LABEL: Record<string, string> = {
+  none: "No position",
+  vice_chair: "Vice chair",
+  assistant_secretary: "Assistant secretary",
+  treasurer: "Treasurer",
+  outreach: "Outreach",
+  events: "Events",
+  it: "IT",
+};
+const EVENT_LABEL: Record<string, string> = {
+  approved: "Joined (request approved)",
+  rejected: "Request rejected",
+  suspended: "Suspended",
+  reinstated: "Reinstated",
+  offboarded: "Removed from the committee",
+  role_changed: "Role changed",
+  transferred_out: "Transferred to another committee",
+  transferred_in: "Transferred in",
+};
+
+const field = "rounded-control border border-border bg-surface px-2 py-1.5 text-[0.875rem] text-ink";
+const when = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const roleText = (role: string | null, position: string | null) =>
+  `${ROLE_LABEL[role ?? ""] ?? role ?? ""}${position && position !== "none" ? ` (${POSITION_LABEL[position] ?? position})` : ""}`;
+
+/** Roles, suspension, removal and reinstatement for one committee, with each person's history. */
+export function ManageMembers({
+  members,
+  events,
+  viewerId,
+  viewerIsOfficer,
+  nameOf,
+  now,
+}: {
+  members: ManagedMember[];
+  events: MembershipEvent[];
+  viewerId: string;
+  viewerIsOfficer: boolean;
+  nameOf: (id: string | null) => string;
+  /** Request time, so the most recent change can be pointed out. */
+  now: number;
+}) {
+  const groups: { title: string; list: ManagedMember[] }[] = [
+    { title: "Active", list: members.filter((m) => m.membership_status === "active") },
+    { title: "Suspended", list: members.filter((m) => m.membership_status === "suspended") },
+    { title: "Former members", list: members.filter((m) => m.membership_status === "former") },
+  ];
+  return (
+    <div className="grid gap-4">
+      {groups.map((g) =>
+        g.list.length ? (
+          <div key={g.title}>
+            <h3 className="mb-2 text-[0.8125rem] font-medium uppercase tracking-wide text-ink-3">
+              {g.title} ({g.list.length})
+            </h3>
+            <ul className="grid gap-2">
+              {g.list.map((m) => {
+                const self = m.id === viewerId;
+                const protectedChair = m.role === "chair" && !viewerIsOfficer;
+                const history = events.filter((e) => e.profile_id === m.id);
+                const latest = history[0];
+                const justChanged = latest && now - Date.parse(latest.created_at) < 60_000 ? latest : null;
+                return (
+                  <li key={m.id} className="rounded-card bg-surface p-3 shadow-card">
+                    <details open={Boolean(justChanged)}>
+                      <summary className="flex cursor-pointer flex-wrap items-center gap-2">
+                        <span className="text-[0.9375rem] font-medium text-ink">{m.full_name}</span>
+                        <span className="text-[0.8125rem] text-ink-3">{roleText(m.role, m.position)}</span>
+                        {m.membership_status === "suspended" ? <StatusChip label="Suspended" tone="warn" /> : null}
+                        {m.membership_status === "former" ? <StatusChip label="Former member" tone="neutral" /> : null}
+                        {self ? <span className="text-[0.75rem] text-ink-3">(you)</span> : null}
+                      </summary>
+                      <div className="mt-3 grid gap-3 text-[0.875rem]">
+                        {justChanged ? (
+                          <p role="status" className="rounded-control bg-surface-2 px-2 py-1.5 text-ink">
+                            {EVENT_LABEL[justChanged.action] ?? "Changed"} just now.
+                          </p>
+                        ) : null}
+                        <p className="text-ink-3">{m.email}</p>
+                        {m.status_reason && m.membership_status !== "active" ? (
+                          <p className="text-ink-2">
+                            Reason: {m.status_reason}
+                            {m.status_changed_at ? ` (${when(m.status_changed_at)})` : ""}
+                          </p>
+                        ) : null}
+
+                        {m.membership_status === "active" ? (
+                          <ActionForm action={setMemberRole} className="flex flex-wrap items-end gap-2">
+                            <input type="hidden" name="memberId" value={m.id} />
+                            <label className="grid gap-1">
+                              <span className="text-[0.75rem] text-ink-3">Role</span>
+                              <select name="role" defaultValue={m.role} className={field} aria-label={`Role for ${m.full_name}`}>
+                                <option value="member">Member</option>
+                                <option value="secretary">Secretary</option>
+                                <option value="chair">Chair</option>
+                              </select>
+                            </label>
+                            <label className="grid gap-1">
+                              <span className="text-[0.75rem] text-ink-3">Position</span>
+                              <select name="position" defaultValue={m.position ?? "none"} className={field} aria-label={`Position for ${m.full_name}`}>
+                                {Object.entries(POSITION_LABEL).map(([v, l]) => (
+                                  <option key={v} value={v}>
+                                    {l}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <WButton type="submit" size="sm" variant="secondary">
+                              Save role
+                            </WButton>
+                          </ActionForm>
+                        ) : null}
+
+                        {self ? (
+                          <p className="text-ink-3">You can&apos;t suspend or remove yourself. To step down, set your own role to Member.</p>
+                        ) : protectedChair ? (
+                          <p className="text-ink-3">Only an IOU officer can suspend or remove the chair.</p>
+                        ) : (
+                          <div className="flex flex-wrap gap-3">
+                            {m.membership_status === "active" ? (
+                              <ActionForm action={setMemberStatus} className="flex flex-wrap items-end gap-2">
+                                <input type="hidden" name="memberId" value={m.id} />
+                                <input type="hidden" name="status" value="suspended" />
+                                <input
+                                  name="reason"
+                                  required
+                                  minLength={3}
+                                  maxLength={500}
+                                  placeholder="Reason for suspending"
+                                  aria-label={`Reason for suspending ${m.full_name}`}
+                                  className={field}
+                                />
+                                <WButton type="submit" size="sm" variant="secondary">
+                                  Suspend
+                                </WButton>
+                              </ActionForm>
+                            ) : null}
+                            {m.membership_status === "active" || m.membership_status === "suspended" ? (
+                              <ActionForm action={setMemberStatus} className="flex flex-wrap items-end gap-2">
+                                <input type="hidden" name="memberId" value={m.id} />
+                                <input type="hidden" name="status" value="former" />
+                                <input
+                                  name="reason"
+                                  required
+                                  minLength={3}
+                                  maxLength={500}
+                                  placeholder="Reason, e.g. graduated"
+                                  aria-label={`Reason for removing ${m.full_name}`}
+                                  className={field}
+                                />
+                                <WButton type="submit" size="sm" variant="danger">
+                                  Remove from committee
+                                </WButton>
+                              </ActionForm>
+                            ) : null}
+                            {m.membership_status === "suspended" || m.membership_status === "former" ? (
+                              <ActionForm action={setMemberStatus}>
+                                <input type="hidden" name="memberId" value={m.id} />
+                                <input type="hidden" name="status" value="active" />
+                                <WButton type="submit" size="sm">
+                                  Reinstate
+                                </WButton>
+                              </ActionForm>
+                            ) : null}
+                          </div>
+                        )}
+
+                        {history.length ? (
+                          <ol className="grid gap-1 border-t border-border pt-2 text-[0.8125rem]">
+                            {history.map((e) => (
+                              <li key={e.id} className="text-ink-2">
+                                <span className="text-ink-3">{when(e.created_at)}</span> {EVENT_LABEL[e.action] ?? e.action}
+                                {e.action === "role_changed" ? `: ${roleText(e.from_role, e.from_position)} → ${roleText(e.to_role, e.to_position)}` : ""}
+                                {e.reason ? ` · “${e.reason}”` : ""} <span className="text-ink-3">by {nameOf(e.actor_id)}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        ) : null}
+                      </div>
+                    </details>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null,
+      )}
+    </div>
+  );
+}

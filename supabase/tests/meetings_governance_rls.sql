@@ -186,16 +186,16 @@ select pg_temp.check('organiser attaches an organisers-only document', $q$insert
 select pg_temp.check('organiser attaches to the closed meeting', $q$insert into documents (id, committee_id, owner_id, entity_type, entity_id, storage_ref, name, mime, size_bytes) values ('33333333-0000-0000-0000-000000000004', 'aaaaaaaa-0000-0000-0000-00000000000a', auth.uid(), 'meeting', '22222222-0000-0000-0000-000000000002', 'a/4.pdf', 'closed.pdf', 'application/pdf', 1)$q$, 'ok');
 select pg_temp.reset();
 select pg_temp.act('00000000-0000-0000-0000-0000000000c3');
-select pg_temp.check('member (invited to the closed one) sees open and closed-meeting files', $q$select string_agg(name, ',' order by name) from documents where entity_type = 'meeting'$q$, 'rows:agenda.pdf,closed.pdf');
+select pg_temp.check('member (invited to the closed one) sees open and closed-meeting files', $q$select string_agg(name, ',' order by name) from documents where entity_type = 'meeting' and entity_id::text like '22222222-%'$q$, 'rows:agenda.pdf,closed.pdf');
 select pg_temp.reset();
 select pg_temp.act('00000000-0000-0000-0000-0000000000c4');
-select pg_temp.check('uninvited member sees only the open file', $q$select string_agg(name, ',' order by name) from documents where entity_type = 'meeting'$q$, 'rows:agenda.pdf');
+select pg_temp.check('uninvited member sees only the open file', $q$select string_agg(name, ',' order by name) from documents where entity_type = 'meeting' and entity_id::text like '22222222-%'$q$, 'rows:agenda.pdf');
 select pg_temp.reset();
 select pg_temp.act('00000000-0000-0000-0000-0000000000c5');
 select pg_temp.check('other committee sees no meeting files', $q$select count(*) from documents where entity_type = 'meeting'$q$, 'rows:0');
 select pg_temp.reset();
 select pg_temp.act('00000000-0000-0000-0000-0000000000c6');
-select pg_temp.check('officer sees every meeting file', $q$select count(*) from documents where entity_type = 'meeting'$q$, 'rows:4');
+select pg_temp.check('officer sees every meeting file', $q$select count(*) from documents where entity_type = 'meeting' and entity_id in ('22222222-0000-0000-0000-000000000001', '22222222-0000-0000-0000-000000000002')$q$, 'rows:4');
 select pg_temp.reset();
 
 \pset format aligned

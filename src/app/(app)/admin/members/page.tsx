@@ -4,6 +4,9 @@ import {
   reviewMembershipRequest,
 } from "@/actions/membership";
 import { Badge } from "@/components/ui/badge";
+import { ManageMembers, type ManagedMember, type MembershipEvent } from "@/components/members/manage-members";
+import { requireAdminProfile } from "@/lib/profile";
+import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -50,6 +53,28 @@ export default async function AdminMembersPage({ searchParams }: AdminMembersPag
   ]);
 
   const lowActivityIds = new Set(lowActivity.map((member) => member.member_id));
+
+  // Everyone who has been in the committee, with their membership history.
+  const viewer = await requireAdminProfile();
+  const supabase = await createClient();
+  const [{ data: everyone }, { data: events }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, email, role, position, membership_status, status_reason, status_changed_at")
+      .eq("committee_id", viewer.committee_id)
+      .in("membership_status", ["active", "suspended", "former"])
+      .order("full_name"),
+    supabase
+      .from("membership_events")
+      .select("id, profile_id, action, from_role, to_role, from_position, to_position, reason, actor_id, created_at")
+      .eq("committee_id", viewer.committee_id)
+      .order("created_at", { ascending: false })
+      .limit(500),
+  ]);
+  const managed = (everyone ?? []) as ManagedMember[];
+  const names = new Map(managed.map((m) => [m.id, m.full_name]));
+  const requestTime = new Date().getTime();
+  const nameOf = (id: string | null) => (id ? (names.get(id) ?? "An IOU officer") : "System");
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -142,6 +167,29 @@ export default async function AdminMembersPage({ searchParams }: AdminMembersPag
           </CardContent>
         </Card>
       </div>
+
+      <Card className="border-ink-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <UserX className="h-5 w-5 text-brand-600" />
+            Manage members
+          </CardTitle>
+          <CardDescription>
+            Roles and positions, suspension, removal and reinstatement. A suspended or removed member can no longer see
+            committee records; their service hours and past records stay. Every change is kept below each name.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ManageMembers
+            members={managed}
+            events={(events ?? []) as MembershipEvent[]}
+            viewerId={viewer.id}
+            viewerIsOfficer={viewer.platform_role === "officer"}
+            nameOf={nameOf}
+            now={requestTime}
+          />
+        </CardContent>
+      </Card>
 
       {/* Two Column Layout */}
       <div className="grid gap-6 lg:grid-cols-3">
