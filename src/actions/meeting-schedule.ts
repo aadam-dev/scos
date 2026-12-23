@@ -359,3 +359,15 @@ export async function openScheduledCheckIn(formData: FormData): Promise<ActionRe
   revalidatePath("/meetings", "layout");
   return { ok: true, message: "Check-in is open." };
 }
+
+/** End the meeting: check-in closes and the meeting is held, ready for its minutes and register. */
+export async function endMeeting(formData: FormData): Promise<ActionResult> {
+  const { supabase, meeting } = await loadManaged(String(formData.get("meetingId") ?? ""));
+  if (!meeting) return { ok: false, message: "Only the meeting's organisers can end it." };
+  if (meeting.status !== "open" && meeting.status !== "live") return { ok: false, message: "Only a meeting in progress can be ended." };
+  const { error } = await supabase.from("meetings").update({ closed_at: new Date().toISOString() }).eq("id", meeting.id);
+  if (error) return { ok: false, message: "The meeting couldn't be ended. Try again." };
+  revalidatePath(`/meetings/${meeting.id}`);
+  revalidatePath("/meetings");
+  return { ok: true, message: "Meeting ended. Next: check the register and write the minutes." };
+}

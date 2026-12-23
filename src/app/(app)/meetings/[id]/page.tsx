@@ -2,15 +2,19 @@ import { notFound } from "next/navigation";
 import { CalendarPlus, ExternalLink } from "lucide-react";
 import {
   cancelMeeting,
+  endMeeting,
   inviteToMeeting,
   openScheduledCheckIn,
   publishDraftMeeting,
   rescheduleMeeting,
 } from "@/actions/meeting-schedule";
 import { MeetingWhere, RsvpButtons } from "@/components/meetings/meeting-bits";
+import { MeetingDocumentUpload } from "@/components/meetings/document-upload";
+import { MinutesView } from "@/components/meetings/minutes-view";
+import { removeMeetingDocument } from "@/actions/meeting-documents";
+import { documentUrl } from "@/lib/documents";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -18,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ButtonLink, PageHeader, Section, StatusChip, WButton } from "@/components/workspace";
 import type { AgendaItem, StructuredMinutes } from "@/lib/meeting-minutes";
 import { MEETING_CATEGORIES } from "@/lib/meetings/categories";
-import { isFinal, RSVP_LABEL, STATUS_LABEL, type Rsvp } from "@/lib/meetings/lifecycle";
+import { asMinutesStatus, isFinal, MINUTES_STATUS, RSVP_LABEL, STATUS_LABEL, type Rsvp } from "@/lib/meetings/lifecycle";
 import { MEETING_COLUMNS, toMeeting, type ParticipantRow } from "@/lib/meetings/load";
 import { formatMeetingTime, utcToLocalInput } from "@/lib/meetings/time";
 import { requireProfile } from "@/lib/profile";
@@ -37,25 +41,35 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
   const rawMinutes = (row as { meeting_minutes?: unknown }).meeting_minutes;
   const minutes = (Array.isArray(rawMinutes) ? rawMinutes[0] : rawMinutes) as {
     summary?: string;
+    status?: string;
     published_at?: string | null;
     structured_minutes?: StructuredMinutes;
   } | null;
-  const published = Boolean(minutes?.published_at);
+  const minutesStatus = asMinutesStatus(minutes?.status ?? (minutes?.published_at ? "published" : "draft"));
+  const published = minutesStatus === "published";
   const structured = minutes?.structured_minutes;
   const agenda = meeting.agenda_items as AgendaItem[];
 
-  const [{ data: canManage }, { data: parts }, { data: dir }, { data: attendance }] = await Promise.all([
+  const [{ data: canManage }, { data: canReview }, { data: parts }, { data: dir }, { data: attendance }, { data: docs }] = await Promise.all([
     supabase.rpc("can_manage_meeting", { p_meeting: meeting.id }),
+    supabase.rpc("can_review_minutes", { p_meeting: meeting.id }),
     supabase.from("meeting_participants").select("meeting_id, profile_id, role, rsvp, rsvp_note, responded_at").eq("meeting_id", meeting.id),
     supabase.rpc("committee_directory"),
     supabase.from("attendance").select("member_id, status").eq("meeting_id", meeting.id),
+    supabase
+      .from("documents")
+      .select("id, name, mime, size_bytes, access, downloadable, created_at")
+      .eq("entity_type", "meeting")
+      .eq("entity_id", meeting.id)
+      .is("deleted_at", null)
+      .order("created_at"),
   ]);
   const participants = (parts ?? []) as ParticipantRow[];
   const people = new Map(((dir ?? []) as { id: string; full_name: string }[]).map((p) => [p.id, p.full_name]));
   const nameOf = (pid: string | null) => (pid ? (people.get(pid) ?? "A former member") : null);
   const mine = participants.find((p) => p.profile_id === profile.id);
-  const isAdmin = profile.role === "chair" || profile.role === "secretary";
   const manage = Boolean(canManage);
+  const review = Boolean(canReview);
   const st = STATUS_LABEL[meeting.status];
   const final = isFinal(meeting.status);
   const tally = (r: Rsvp) => participants.filter((p) => p.rsvp === r);
@@ -91,9 +105,9 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
                 <CalendarPlus className="size-4" aria-hidden /> Add to calendar
               </a>
             ) : null}
-            {isAdmin && meeting.status !== "draft" && meeting.status !== "cancelled" ? (
-              <ButtonLink href={`/admin/meetings/${meeting.id}/minutes`} variant="secondary">
-                {published ? "Edit minutes" : "Write minutes"}
+            {(manage || review) && (meeting.status === "open" || meeting.status === "live" || meeting.status === "completed") ? (
+              <ButtonLink href={`/meetings/${meeting.id}/attendance`} variant="secondary">
+                Attendance register
               </ButtonLink>
             ) : null}
             {published ? (
@@ -140,6 +154,51 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
           <p className="text-[0.875rem] text-ink-3">No agenda yet.</p>
         )}
       </Section>
+
+      {docs?.length || (manage && meeting.status !== "cancelled") ? (
+        <Section title="Documents" description={manage ? "Agendas, reports, slides and previous minutes for this meeting." : undefined}>
+          <div className="grid gap-3 rounded-card bg-surface p-4 shadow-card">
+            {docs?.length ? (
+              <ul className="grid gap-2">
+                {docs.map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 text-[0.875rem]">
+                    <span className="min-w-0">
+                      <a href={documentUrl(d.id)} target="_blank" rel="noopener noreferrer" className="text-ink hover:underline">
+                        {d.name}
+                      </a>
+                      <span className="text-ink-3">
+                        {" "}
+                        · {d.size_bytes > 1_048_576 ? `${(d.size_bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(d.size_bytes / 1024))} KB`}
+                        {manage && d.access !== "committee" ? (d.access === "participants" ? " · invited only" : " · organisers and officers") : ""}
+                        {manage && !d.downloadable ? " · view only" : ""}
+                      </span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      {d.downloadable ? (
+                        <a href={documentUrl(d.id, { download: true })} className="text-[0.8125rem] text-brand-strong hover:underline">
+                          Download
+                        </a>
+                      ) : null}
+                      {manage ? (
+                        <ActionForm action={removeMeetingDocument}>
+                          <input type="hidden" name="meetingId" value={meeting.id} />
+                          <input type="hidden" name="documentId" value={d.id} />
+                          <WButton type="submit" size="sm" variant="quiet" aria-label={`Remove ${d.name}`}>
+                            Remove
+                          </WButton>
+                        </ActionForm>
+                      ) : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[0.875rem] text-ink-3">No documents yet.</p>
+            )}
+            {manage && meeting.status !== "cancelled" ? <MeetingDocumentUpload meetingId={meeting.id} participantsOnly={meeting.visibility === "participants"} /> : null}
+          </div>
+        </Section>
+      ) : null}
 
       <Section
         title="Who's coming"
@@ -215,6 +274,16 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
                 </ActionForm>
               </div>
             ) : null}
+            {meeting.status === "open" || meeting.status === "live" ? (
+              <div className="rounded-card bg-surface p-4 shadow-card">
+                <p className="mb-2 text-[0.875rem] font-medium text-ink">End the meeting</p>
+                <p className="mb-2 text-[0.8125rem] text-ink-3">Check-in closes. You can still correct the register afterwards.</p>
+                <ActionForm action={endMeeting}>
+                  <input type="hidden" name="meetingId" value={meeting.id} />
+                  <WButton type="submit" size="sm">End the meeting</WButton>
+                </ActionForm>
+              </div>
+            ) : null}
             {meeting.status === "draft" || meeting.status === "scheduled" ? (
               <div className="rounded-card bg-surface p-4 shadow-card">
                 <p className="mb-2 text-[0.875rem] font-medium text-ink">Move it</p>
@@ -274,68 +343,26 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
         </Section>
       ) : null}
 
-      <Section title="Minutes">
-      {published && structured ? (
-        <div className="space-y-3">
-          {structured.agenda_items.map((item) => (
-            <Card key={item.order}>
-              <CardHeader>
-                <CardTitle className="text-base">
-                  {item.order}. {item.topic}
-                </CardTitle>
-                {item.speaker || item.time_noted ? (
-                  <CardDescription>
-                    {[item.speaker, item.time_noted].filter(Boolean).join(" / ")}
-                  </CardDescription>
-                ) : null}
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-slate-700">
-                {item.discussion ? (
-                  <div>
-                    <p className="font-medium text-slate-900">Discussion</p>
-                    <p className="whitespace-pre-wrap">{item.discussion}</p>
-                  </div>
-                ) : null}
-                {item.decisions ? (
-                  <div>
-                    <p className="font-medium text-slate-900">Decisions</p>
-                    <p className="whitespace-pre-wrap">{item.decisions}</p>
-                  </div>
-                ) : null}
-                {item.action_items ? (
-                  <div>
-                    <p className="font-medium text-slate-900">Action items</p>
-                    <p className="whitespace-pre-wrap">{item.action_items}</p>
-                  </div>
-                ) : null}
-              </CardContent>
-            </Card>
-          ))}
-          {structured.closing_notes ? (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Closing notes</CardTitle>
-              </CardHeader>
-              <CardContent className="whitespace-pre-wrap text-sm text-slate-700">
-                {structured.closing_notes}
-              </CardContent>
-            </Card>
-          ) : null}
-        </div>
-      ) : published && minutes?.summary ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Minutes</CardTitle>
-          </CardHeader>
-          <CardContent className="whitespace-pre-wrap text-sm text-slate-700">{minutes.summary}</CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardContent className="py-8 text-sm text-slate-600">
-            Minutes are not published yet. The Secretary will post them after the meeting.
-          </CardContent>
-        </Card>
-      )}
+      <Section
+        title="Minutes"
+        actions={
+          (manage || review) && minutesStatus !== "published" && meeting.status !== "draft" && meeting.status !== "cancelled" ? (
+            <ButtonLink href={`/admin/meetings/${meeting.id}/minutes`} variant="secondary" size="sm">
+              {minutesStatus === "submitted" && review ? "Review and sign off" : minutes ? "Open the minutes" : "Write minutes"}
+            </ButtonLink>
+          ) : null
+        }
+      >
+        {published ? (
+          <MinutesView structured={structured} summary={minutes?.summary} />
+        ) : minutes && (manage || review) ? (
+          <p className="flex flex-wrap items-center gap-2 text-[0.875rem] text-ink-2">
+            <StatusChip label={MINUTES_STATUS[minutesStatus].label} tone={MINUTES_STATUS[minutesStatus].tone} />
+            Members see the minutes once they are signed off.
+          </p>
+        ) : (
+          <p className="text-[0.875rem] text-ink-3">Minutes are not published yet. They appear here once the chair signs them off.</p>
+        )}
       </Section>
     </>
   );

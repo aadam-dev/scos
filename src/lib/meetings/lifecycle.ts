@@ -19,7 +19,8 @@ export function isFinal(status: MeetingStatus): boolean {
   return status === "completed" || status === "cancelled";
 }
 
-export const STATUS_LABEL: Record<MeetingStatus, { label: string; tone: "pos" | "neg" | "warn" | "brand" | "neutral" }> = {
+export type Tone = "pos" | "neg" | "warn" | "brand" | "neutral";
+export const STATUS_LABEL: Record<MeetingStatus, { label: string; tone: Tone }> = {
   draft: { label: "Draft", tone: "warn" },
   scheduled: { label: "Scheduled", tone: "brand" },
   open: { label: "Check-in open", tone: "pos" },
@@ -39,3 +40,13 @@ export type Rsvp = keyof typeof RSVP_LABEL;
 export function asStatus(value: unknown): MeetingStatus {
   return MEETING_STATUSES.includes(value as MeetingStatus) ? (value as MeetingStatus) : "scheduled";
 }
+
+export type MinutesStatus = "draft" | "submitted" | "returned" | "published";
+export const MINUTES_STATUS: Record<MinutesStatus, { label: string; tone: Tone }> = {
+  draft: { label: "Being written", tone: "warn" },
+  submitted: { label: "Waiting for sign-off", tone: "brand" },
+  returned: { label: "Sent back for changes", tone: "neg" },
+  published: { label: "Signed off", tone: "pos" },
+};
+export const asMinutesStatus = (v: unknown): MinutesStatus =>
+  v === "submitted" || v === "returned" || v === "published" ? v : "draft";

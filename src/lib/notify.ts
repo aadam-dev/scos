@@ -42,6 +42,8 @@ export type NotifyEvent =
   | { kind: "meeting.reminder"; committeeId: string; memberId: string; meetingId: string; title: string; when: string; where: string }
   | { kind: "meeting.rsvp_declined"; committeeId: string; meetingId: string; title: string; memberName: string; note: string | null }
   | { kind: "minutes.published"; committeeId: string; meetingId: string; title?: string }
+  | { kind: "minutes.submitted"; committeeId: string; memberId: string; meetingId: string; title: string; byName: string }
+  | { kind: "minutes.returned"; committeeId: string; memberId: string; meetingId: string; title: string; note: string; byName: string }
   | { kind: "minutes.overdue"; committeeId: string; meetingId: string; title: string }
   | { kind: "event.published"; committeeId: string | null; eventId: string; title: string; when: string }
   | { kind: "event.cancelled"; committeeId: string | null; eventId: string; title: string }
@@ -196,6 +198,32 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         body: "Decisions and action items are in the record.",
         href: `/meetings/${event.meetingId}`,
         committeeId: event.committeeId,
+      };
+    case "minutes.submitted":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `Minutes to sign off: ${event.title}`,
+        body: `${event.byName} has written the minutes. Read them, then sign them off or send them back.`,
+        href: `/admin/meetings/${event.meetingId}/minutes`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "minutes.returned":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `Minutes sent back: ${event.title}`,
+        body: `${event.byName}: ${event.note}`,
+        href: `/admin/meetings/${event.meetingId}/minutes`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
       };
     case "minutes.overdue":
       return {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import { signOut } from "@/actions/auth";
+import { forgetOfflinePages } from "@/components/pwa/register-sw";
 import { APP_ICONS, locate, type ShellApp, type ShellDestination } from "@/lib/apps";
 import type { Locale } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
@@ -98,7 +99,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", children, footer
             </nav>
             <div className="flex shrink-0 flex-col items-center gap-1.5 pt-2">
               <BellLink unread={unread} />
-              <form action={signOut}>
+              <form action={signOut} onSubmit={() => void forgetOfflinePages()}>
                 <button className="inline-flex size-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface hover:text-ink" aria-label="Sign out" title="Sign out">
                   <LogOut className="size-4" aria-hidden />
                 </button>
@@ -394,7 +395,7 @@ function AppDrawer({
               Signed in as <span className="font-medium text-ink-2">{viewer.name}</span>, {viewer.title}
             </p>
           ) : null}
-          <form action={signOut}>
+          <form action={signOut} onSubmit={() => void forgetOfflinePages()}>
             <button className="inline-flex h-9 items-center gap-2 rounded-control px-2 text-sm text-ink-2 hover:bg-surface hover:text-ink">
               <LogOut className="size-4" aria-hidden /> Sign out
             </button>

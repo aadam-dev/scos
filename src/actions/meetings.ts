@@ -1,5 +1,7 @@
 "use server";
 
+import { recordAttendance } from "@/actions/attendance-register";
+
 import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -165,36 +167,8 @@ export async function closeMeetingSession(formData: FormData) {
 }
 
 export async function updateAttendanceStatus(formData: FormData) {
-  const meetingId = String(formData.get("meetingId") || "");
-  const memberId = String(formData.get("memberId") || "");
-  const status = String(formData.get("status") || "");
-
-  if (!meetingId || !memberId || !["present", "absent", "excused"].includes(status)) {
-    return redirect("/admin/attendance?message=Missing attendance data.");
-  }
-
-  const supabase = await createClient();
-  const profile = await requireAdminProfile();
-  const { data: owned } = await supabase
-    .from("meetings")
-    .select("id")
-    .eq("id", meetingId)
-    .eq("committee_id", profile.committee_id)
-    .maybeSingle();
-  if (!owned) return redirect("/admin/attendance?message=That meeting isn't in your committee.");
-
-  const { error } = await supabase.from("attendance").upsert(
-    {
-      meeting_id: meetingId,
-      member_id: memberId,
-      status,
-      marked_via: "button",
-      marked_at: new Date().toISOString(),
-    },
-    { onConflict: "meeting_id,member_id" },
-  );
-  if (error) return redirect("/admin/attendance?message=Could not update attendance.");
-
+  // Same rules as the per-meeting register: organisers only, and a reason to change a record.
+  const result = await recordAttendance(formData);
   revalidatePath("/admin/attendance");
-  return redirect("/admin/attendance?message=Attendance updated.");
+  return redirect(`/admin/attendance?message=${encodeURIComponent(result.message)}`);
 }

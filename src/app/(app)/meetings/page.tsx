@@ -26,15 +26,23 @@ export default async function MeetingsPage() {
   const waiting = ahead.filter((m) => m.status === "scheduled" && invites.get(m.id)?.rsvp === "pending");
   const past = meetings.filter((m) => m.status === "completed" || m.status === "cancelled").reverse().slice(0, 12);
 
-  let needMinutes: typeof past = [];
-  if (isAdmin) {
-    const held = past.filter((m) => m.status === "completed");
-    if (held.length) {
-      const { data } = await supabase.from("meeting_minutes").select("meeting_id, published_at").in("meeting_id", held.map((m) => m.id));
-      const published = new Set((data ?? []).filter((r) => r.published_at).map((r) => r.meeting_id));
-      needMinutes = held.filter((m) => !published.has(m.id));
-    }
-  }
+  // Minutes: what I need to write (or fix), and what's waiting for my sign-off.
+  const held = meetings.filter((m) => m.status === "completed");
+  const minutesRows = held.length
+    ? ((await supabase.from("meeting_minutes").select("meeting_id, status, prepared_by").in("meeting_id", held.map((m) => m.id))).data ?? [])
+    : [];
+  const minutesOf = new Map(minutesRows.map((r) => [r.meeting_id, r]));
+  const organises = (m: (typeof held)[number]) => isAdmin || m.chair_id === profile.id || m.secretary_id === profile.id;
+  const needMinutes = held.filter((m) => organises(m) && ["draft", "returned", undefined].includes(minutesOf.get(m.id)?.status));
+  const submitted = held.filter((m) => minutesOf.get(m.id)?.status === "submitted" && minutesOf.get(m.id)?.prepared_by !== profile.id);
+  const toSignOff = (
+    await Promise.all(
+      submitted.map(async (m) => {
+        const { data } = await supabase.rpc("can_sign_off_minutes", { p_meeting: m.id, p_preparer: minutesOf.get(m.id)!.prepared_by });
+        return data ? m : null;
+      }),
+    )
+  ).filter((m): m is (typeof held)[number] => m !== null);
 
   return (
     <>
@@ -45,6 +53,12 @@ export default async function MeetingsPage() {
           <div className="flex flex-wrap gap-2">
             <ButtonLink href="/meetings/calendar" variant="secondary">
               <CalendarDays aria-hidden /> Calendar
+            </ButtonLink>
+            <ButtonLink href="/meetings/resolutions" variant="secondary">
+              Decisions
+            </ButtonLink>
+            <ButtonLink href="/meetings/archive" variant="secondary">
+              Archive
             </ButtonLink>
             {isAdmin ? <ButtonLink href="/meetings/new">Schedule a meeting</ButtonLink> : null}
           </div>
@@ -77,13 +91,27 @@ export default async function MeetingsPage() {
         </Section>
       ) : null}
 
-      {isAdmin && needMinutes.length ? (
+      {toSignOff.length ? (
+        <Section title={<span className="inline-flex items-center gap-2">Minutes to sign off <CountPill n={toSignOff.length} tone="warn" /></span>}>
+          <ul className="rounded-card bg-surface p-4 shadow-card">
+            {toSignOff.map((m) => (
+              <MeetingLine key={m.id} m={m}>
+                <ButtonLink href={`/admin/meetings/${m.id}/minutes`} size="sm">
+                  Review and sign off
+                </ButtonLink>
+              </MeetingLine>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      {needMinutes.length ? (
         <Section title={<span className="inline-flex items-center gap-2">Minutes to write <CountPill n={needMinutes.length} tone="warn" /></span>}>
           <ul className="rounded-card bg-surface p-4 shadow-card">
             {needMinutes.map((m) => (
               <MeetingLine key={m.id} m={m}>
                 <ButtonLink href={`/admin/meetings/${m.id}/minutes`} size="sm" variant="secondary">
-                  Write minutes
+                  {minutesOf.get(m.id)?.status === "returned" ? "Fix and resend" : minutesOf.get(m.id) ? "Continue" : "Write minutes"}
                 </ButtonLink>
               </MeetingLine>
             ))}

@@ -154,6 +154,8 @@ export const APPS: AppDef[] = [
     destinations: [
       { href: "/meetings", label: "Meetings", exact: true, keywords: ["agenda"] },
       { href: "/meetings/calendar", label: "Calendar", keywords: ["month", "week", "schedule"] },
+      { href: "/meetings/resolutions", label: "Decisions", keywords: ["resolutions", "decision register"] },
+      { href: "/meetings/archive", label: "Archive", keywords: ["past meetings", "minutes archive"] },
       { href: "/meetings/live", label: "Check in", keywords: ["attendance code", "live"] },
       { href: "/meetings/new", label: "Schedule a meeting", group: "manage", visible: admin, keywords: ["invite", "rsvp", "repeat"] },
       { href: "/admin/meetings", label: "Manage meetings", group: "manage", visible: admin, keywords: ["schedule", "minutes"] },

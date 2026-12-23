@@ -20,11 +20,13 @@ const enabled = (process.env.E2E_LOCAL === "1" || process.env.E2E_AWARENESS === 
 test.describe.configure({ mode: "serial" });
 test.skip(!enabled, "Needs E2E_LOCAL=1, a local PLAYWRIGHT_BASE_URL and a local Supabase");
 
-const PERSONA = { member: "Amina Mensah", chair: "Kwame Boateng" } as const;
+const PERSONA = { member: "Amina Mensah", chair: "Kwame Boateng", secretary: "Fatima Diallo" } as const;
 const title = `E2E planning meeting ${Date.now()}`;
 let admin: SupabaseClient;
 let ids: string[] = [];
 let aminaId = "";
+let kwameId = "";
+let fatimaId = "";
 
 async function signIn(browser: Browser, who: keyof typeof PERSONA): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
@@ -41,8 +43,11 @@ function localInput(daysAhead: number, hh: number) {
 
 test.beforeAll(async () => {
   admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
-  const { data } = await admin.from("profiles").select("id").eq("full_name", PERSONA.member).single();
-  aminaId = data!.id;
+  const { data } = await admin.from("profiles").select("id, full_name").in("full_name", Object.values(PERSONA));
+  const id = (n: string) => data!.find((p) => p.full_name === n)!.id;
+  aminaId = id(PERSONA.member);
+  kwameId = id(PERSONA.chair);
+  fatimaId = id(PERSONA.secretary);
 });
 
 test("chair schedules a weekly series and the committee is invited", async ({ browser }) => {
@@ -55,12 +60,16 @@ test("chair schedules a weekly series and the committee is invited", async ({ br
   await page.getByText("Online, with a link", { exact: true }).click();
   await page.getByLabel("Meeting link").fill("https://meet.google.com/abc-defg-hij");
   await page.getByLabel("Agenda (one item per line)").fill("Opening\nBudget\nAOB");
+  await page.getByLabel("Chairing").selectOption({ label: PERSONA.chair });
+  // Fatima takes the minutes for this meeting without holding a committee role.
+  await page.getByLabel("Taking minutes").selectOption({ label: PERSONA.secretary });
   await page.getByText("Weekly", { exact: true }).click();
   await page.getByLabel("How many meetings").fill("3");
   await page.getByRole("button", { name: "Schedule and invite" }).click();
   await expect(page.getByText("3 meetings scheduled and invitations sent.")).toBeVisible({ timeout: 20_000 });
 
-  const { data } = await admin.from("meetings").select("id, status, provider, category, series_id, scheduled_at").eq("title", title).order("scheduled_at");
+  const { data } = await admin.from("meetings").select("id, status, provider, category, series_id, scheduled_at, chair_id, secretary_id").eq("title", title).order("scheduled_at");
+  expect(data!.every((m) => m.chair_id === kwameId && m.secretary_id === fatimaId)).toBe(true);
   expect(data).toHaveLength(3);
   expect(new Set(data!.map((m) => m.series_id)).size).toBe(1);
   expect(data!.every((m) => m.status === "scheduled" && m.provider === "link" && m.category === "executive")).toBe(true);
@@ -143,4 +152,136 @@ test("member checks in although they said they couldn't come", async ({ browser 
   await page.goto("/meetings/calendar");
   await expect(page.getByText(title).first()).toBeVisible();
   await page.context().close();
+});
+
+// ---------------- M4: register, minutes sign-off, decisions, documents ----------------
+
+test("chair ends the meeting and corrects the register with a reason", async ({ browser }) => {
+  const page = await signIn(browser, "chair");
+  await page.goto(`/meetings/${ids[0]}`);
+  await page.getByRole("button", { name: "End the meeting" }).click();
+  await expect.poll(async () => (await admin.from("meetings").select("status").eq("id", ids[0]).single()).data?.status, { timeout: 15_000 }).toBe("completed");
+
+  await page.goto(`/meetings/${ids[0]}/attendance`);
+  await expect(page.getByText("1 present")).toBeVisible();
+  await page.getByRole("button", { name: "Mark everyone not recorded as absent" }).click();
+  await expect(page.getByText(/marked absent/)).toBeVisible({ timeout: 15_000 });
+
+  const row = page.locator("li").filter({ has: page.getByLabel(`Attendance for ${PERSONA.member}`) });
+  // A correction can't be sent without a reason (the database refuses one too: meetings_governance_rls.sql).
+  await expect(row.getByLabel(`Reason for changing ${PERSONA.member}`)).toHaveAttribute("required", "");
+  await row.getByLabel(`Attendance for ${PERSONA.member}`).selectOption("excused");
+  await row.getByLabel(`Reason for changing ${PERSONA.member}`).fill("Left after ten minutes for an exam");
+  await row.getByRole("button", { name: "Correct" }).click();
+  await expect(page.getByText("Corrected. The reason is kept with the record.")).toBeVisible({ timeout: 15_000 });
+  const { data: rec } = await admin.from("attendance").select("status, source, correction_reason, recorded_by").eq("meeting_id", ids[0]).eq("member_id", aminaId).single();
+  expect(rec).toMatchObject({ status: "excused", source: "manual", correction_reason: "Left after ten minutes for an exam", recorded_by: kwameId });
+
+  const csv = await page.request.get(`/api/meetings/${ids[0]}/attendance`);
+  expect(csv.status()).toBe(200);
+  expect(await csv.text()).toContain("Left after ten minutes for an exam");
+  await page.context().close();
+});
+
+test("minute-taker writes the minutes and sends them for sign-off", async ({ browser }) => {
+  const page = await signIn(browser, "secretary");
+  await page.goto(`/admin/meetings/${ids[0]}/minutes`);
+  await page.waitForLoadState("networkidle"); // type only once the form is interactive
+  await page.locator("#discussion-1").fill("The treasurer presented the visit budget.");
+  await page.locator("#decisions-1").fill("- Approve GHS 400 for the school visit\n- Treasurer to report monthly");
+  await page.locator("#actionItems-1").fill("Fatima to book the bus by Friday");
+  await page.getByRole("button", { name: "Send to the chair for sign-off" }).click();
+  await expect(page.getByText("Sent for sign-off. The chair has been told.")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("You wrote these minutes, so someone else signs them off.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign off and publish" })).toHaveCount(0);
+  const { count } = await admin.from("notifications").select("id", { count: "exact", head: true }).eq("type", "minutes.submitted").eq("recipient_id", kwameId).like("href", `%${ids[0]}%`);
+  expect(count).toBe(1);
+  await page.context().close();
+
+  // Members don't see minutes until they are signed off.
+  const member = await signIn(browser, "member");
+  await member.goto(`/meetings/${ids[0]}`);
+  await expect(member.getByText("Minutes are not published yet.")).toBeVisible();
+  await expect(member.getByText("Approve GHS 400")).toHaveCount(0);
+  await member.context().close();
+});
+
+test("chair sends the minutes back, then signs off the corrected version", async ({ browser }) => {
+  const chair = await signIn(browser, "chair");
+  await chair.goto("/meetings");
+  await expect(chair.getByText("Minutes to sign off")).toBeVisible();
+  await chair.goto(`/admin/meetings/${ids[0]}/minutes`);
+  await chair.getByLabel("Or send them back").fill("Say who seconded the budget");
+  await chair.getByRole("button", { name: "Send back with this note" }).click();
+  await expect(chair.getByText("Sent back with your note.")).toBeVisible({ timeout: 15_000 });
+
+  const sec = await signIn(browser, "secretary");
+  await sec.goto(`/admin/meetings/${ids[0]}/minutes`);
+  await sec.waitForLoadState("networkidle");
+  await expect(sec.getByRole("alert").filter({ hasText: "Sent back by Kwame Boateng: Say who seconded the budget" })).toBeVisible();
+  await sec.locator("#discussion-1").fill("The treasurer presented the visit budget. Seconded by Amina.");
+  await sec.getByRole("button", { name: "Send to the chair for sign-off" }).click();
+  await expect(sec.getByText("Sent for sign-off. The chair has been told.")).toBeVisible({ timeout: 15_000 });
+  await sec.context().close();
+
+  // Same browser, second visit: must show the resubmitted version, not a stored copy (D-11).
+  await chair.goto(`/admin/meetings/${ids[0]}/minutes`);
+  await expect(chair.getByText(/version 2/).first()).toBeVisible();
+  await chair.getByRole("button", { name: "Sign off and publish" }).click();
+  await expect(chair.getByText("Minutes signed off and published. 2 decisions recorded, 1 task added to Planning.")).toBeVisible({ timeout: 20_000 });
+
+  const { data: m } = await admin.from("meeting_minutes").select("status, version, approved_by, prepared_by").eq("meeting_id", ids[0]).single();
+  expect(m).toMatchObject({ status: "published", version: 2, approved_by: kwameId, prepared_by: fatimaId });
+  const { data: body } = await admin.from("meeting_minutes").select("structured_minutes").eq("meeting_id", ids[0]).single();
+  expect(JSON.stringify(body!.structured_minutes)).toContain("Seconded by Amina.");
+  const { data: res } = await admin.from("meeting_resolutions").select("id, agenda_order, seq, text").eq("meeting_id", ids[0]).order("seq");
+  expect(res!.map((r) => `${r.agenda_order}.${r.seq} ${r.text}`)).toEqual(["2.1 Approve GHS 400 for the school visit", "2.2 Treasurer to report monthly"]);
+  const { data: task } = await admin.from("planning_items").select("resolution_id, description, owner_id").eq("source_meeting_id", ids[0]).single();
+  expect(task).toMatchObject({ resolution_id: res![0].id, owner_id: fatimaId });
+  expect(task!.description).toContain("Fatima to book the bus by Friday");
+  const { data: history } = await admin.from("meeting_minutes_revisions").select("action").eq("meeting_id", ids[0]).order("created_at");
+  expect(history!.map((h) => h.action)).toEqual(["started", "submitted", "returned", "submitted", "published"]);
+  await chair.context().close();
+});
+
+test("member reads the signed-off minutes, the decisions and the archive, but not the register", async ({ browser }) => {
+  const page = await signIn(browser, "member");
+  await page.goto(`/meetings/${ids[0]}`);
+  await expect(page.getByText("Approve GHS 400 for the school visit")).toBeVisible();
+  await expect(page.getByText("Seconded by Amina.", { exact: false })).toBeVisible();
+  await page.goto("/meetings/resolutions");
+  const group = page.locator("section").filter({ has: page.locator(`a[href="/meetings/${ids[0]}"]`) });
+  await expect(group.getByText("Approve GHS 400 for the school visit")).toBeVisible();
+  await expect(group.getByRole("link", { name: "Budget: follow-up" })).toBeVisible();
+  await expect(group.getByText("Planned")).toBeVisible();
+  const { data: held } = await admin.from("meetings").select("scheduled_at").eq("id", ids[0]).single();
+  await page.goto(`/meetings/archive?year=${held!.scheduled_at.slice(0, 4)}`);
+  const entry = page.locator("li").filter({ has: page.locator(`a[href="/meetings/${ids[0]}"]`) });
+  await expect(entry.getByText("Minutes: signed off")).toBeVisible();
+  await expect(entry.getByText(/2 decisions/)).toBeVisible();
+  const register = await page.request.get(`/api/meetings/${ids[0]}/attendance`);
+  expect(register.status()).toBe(404);
+  await page.context().close();
+});
+
+test("organiser attaches a document that members can open", async ({ browser }) => {
+  const page = await signIn(browser, "chair");
+  await page.goto(`/meetings/${ids[1]}`);
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+  await page.getByLabel("Add documents").setInputFiles({ name: "budget-2027.pdf", mimeType: "application/pdf", buffer: pdf });
+  await page.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByRole("link", { name: "budget-2027.pdf" })).toBeVisible({ timeout: 20_000 });
+  const { data: doc } = await admin.from("documents").select("id, size_bytes, sha256, access").eq("entity_type", "meeting").eq("entity_id", ids[1]).single();
+  expect(doc).toMatchObject({ size_bytes: pdf.byteLength, access: "committee" });
+  expect(doc!.sha256).toHaveLength(64);
+  await page.context().close();
+
+  const member = await signIn(browser, "member");
+  await member.goto(`/meetings/${ids[1]}`);
+  await expect(member.getByRole("link", { name: "budget-2027.pdf" })).toBeVisible();
+  await expect(member.getByRole("button", { name: "Upload" })).toHaveCount(0);
+  const file = await member.request.get(`/api/documents/${doc!.id}`);
+  expect(file.status()).toBe(200);
+  expect((await file.body()).byteLength).toBe(pdf.byteLength);
+  await member.context().close();
 });
