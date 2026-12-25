@@ -221,6 +221,7 @@ export function PointsMap({
           layout: {
             "text-field": ["get", "point_count_abbreviated"],
             "text-size": 12,
+            "text-font": ["Noto Sans Regular"],
             "text-allow-overlap": true,
           },
           paint: { "text-color": ink },
@@ -229,7 +230,12 @@ export function PointsMap({
         void usedTiles;
       };
 
+      // On a slow line the map may never finish; show the plain list instead of a grey box.
+      const slow = window.setTimeout(() => {
+        if (!cancelled) failRef.current();
+      }, 8000);
       map.on("load", () => {
+        window.clearTimeout(slow);
         overlay();
         fitAll(map, pointsRef.current, false);
         map.resize();
@@ -304,7 +310,8 @@ export function PointsMap({
 
   return (
     <div className={`relative h-full w-full ${className ?? ""}`}>
-      <div ref={box} role="region" aria-label={label} className="absolute inset-0" />
+      {/* Inline: the map library's stylesheet sets position: relative, which would collapse this to nothing. */}
+      <div ref={box} role="region" aria-label={label} style={{ position: "absolute", inset: 0 }} />
       {!ready ? <div className="skeleton absolute inset-0 animate-pulse bg-muted" aria-hidden /> : null}
       {hover ? (
         <div

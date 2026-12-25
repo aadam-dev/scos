@@ -71,7 +71,7 @@ export const getShellData = cache(async function getShellData(): Promise<{
       : Promise.resolve(null),
     count(supabase.from("notifications").select("id", { count: "exact", head: true }).eq("recipient_id", profile.id).is("read_at", null)),
     viewer.admin && committeeId
-      ? count(supabase.from("activities").select("id", { count: "exact", head: true }).eq("committee_id", committeeId).eq("status", "pending"))
+      ? count(supabase.from("activities").select("id", { count: "exact", head: true }).eq("committee_id", committeeId).in("lifecycle_status", ["logged", "exported"]))
       : Promise.resolve(0),
     viewer.admin && committeeId
       ? count(supabase.from("membership_requests").select("id", { count: "exact", head: true }).eq("committee_id", committeeId).eq("status", "pending"))

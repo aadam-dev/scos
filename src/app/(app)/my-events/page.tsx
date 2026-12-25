@@ -1,98 +1,82 @@
-import Link from "next/link";
-import { CalendarDays, MapPin } from "lucide-react";
+import { CalendarPlus, CalendarRange, MapPin, Video } from "lucide-react";
 import { rsvpEvent } from "@/actions/events";
 import { ActionForm } from "@/components/ui/action-form";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { PageEnter } from "@/components/layout/page-enter";
-import { StatusChip } from "@/components/ui/status-chip";
+import { FormSubmitButton } from "@/components/ui/form-submit-button";
+import { ButtonLink, EmptyState, PageHeader, Section, StatusChip } from "@/components/workspace";
+import { dayTime, monthName } from "@/lib/dates";
 import { requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Events - SCOS" };
+export const metadata = { title: "My events | SCOS" };
 
 /** Events that started up to three hours ago still count as current. */
-function currentWindowStart() {
-  return new Date(Date.now() - 3 * 3_600_000).toISOString();
-}
+const currentWindowStart = () => new Date(Date.now() - 3 * 3_600_000).toISOString();
+const KIND: Record<string, string> = { webinar: "Webinar", workshop: "Workshop", training: "Training", meeting: "Open meeting", outreach: "Outreach", fundraiser: "Fundraiser", social: "Social", other: "Event" };
 
-/** Member events live at /my-events; public calendar owns /events. */
+/** Member events live at /my-events; the public calendar owns /events. */
 export default async function MemberEventsPage() {
   const profile = await requireProfile();
   const supabase = await createClient();
-
-  const { data: events } = await supabase
-    .from("events")
-    .select("id, title, summary, starts_at, timezone, location, join_url, event_type, published")
-    .eq("published", true)
-    .gte("starts_at", currentWindowStart())
-    .or(`committee_id.eq.${profile.committee_id},committee_id.is.null`)
-    .order("starts_at", { ascending: true });
-
-  const { data: rsvps } = await supabase
-    .from("event_rsvps")
-    .select("event_id, status")
-    .eq("profile_id", profile.id);
-  const myResponse = new Map((rsvps ?? []).map((r) => [r.event_id, r.status]));
+  const [{ data: events }, { data: rsvps }] = await Promise.all([
+    supabase
+      .from("events")
+      .select("id, title, summary, starts_at, timezone, location, join_url, event_type, status")
+      .eq("published", true)
+      .neq("status", "cancelled")
+      .gte("starts_at", currentWindowStart())
+      .or(`committee_id.eq.${profile.committee_id},committee_id.is.null`)
+      .order("starts_at", { ascending: true }),
+    supabase.from("event_rsvps").select("event_id, status").eq("profile_id", profile.id),
+  ]);
+  const mine = new Map((rsvps ?? []).map((r) => [r.event_id, r.status]));
+  const list = events ?? [];
 
   return (
-    <PageEnter>
-      <h1 className="text-3xl font-semibold tracking-tight">Upcoming events</h1>
-      <p className="mt-2 text-muted-foreground">RSVP so your chair can plan, and add events to your calendar.</p>
-
-      {(events ?? []).length === 0 ? (
-        <div className="mt-8">
-          <EmptyState
-            title="No upcoming events"
-            description="When your committee publishes an event it will show up here with an RSVP button."
-          />
-        </div>
-      ) : (
-        <div className="mt-8 space-y-4">
-          {(events ?? []).map((event) => {
-            const response = myResponse.get(event.id);
-            return (
-              <article key={event.id} className="space-y-3 rounded-[16px] border border-border bg-card p-5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusChip label={event.event_type} tone="brand" />
-                  {response ? <StatusChip label={response} tone={response === "going" ? "pos" : "neutral"} /> : null}
-                </div>
-                <h2 className="text-lg font-semibold">{event.title}</h2>
-                <p className="text-sm text-muted-foreground">{event.summary}</p>
-                <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarDays className="h-4 w-4 text-[color:var(--brand)]" />
-                    {new Date(event.starts_at).toLocaleString("en-GB", {
-                      timeZone: event.timezone || "Africa/Accra",
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
+    <>
+      <PageHeader title="My events" description="What is coming up. Say you're coming so the organisers can plan, and put it in your calendar." />
+      <Section id="events" title="Coming up" bodyClassName={list.length ? "p-2 sm:p-2" : undefined}>
+        {list.length ? (
+          <ul role="list" className="grid divide-y divide-line">
+            {list.map((e) => {
+              const going = mine.get(e.id) === "going";
+              return (
+                <li key={e.id} className="grid gap-4 p-3 sm:grid-cols-[4rem_minmax(0,1fr)_auto] sm:items-center sm:p-4">
+                  <span className="hidden h-16 place-content-center rounded-[14px] bg-surface-2 text-center leading-none sm:grid">
+                    <span className="num text-[1.375rem] tracking-[-0.02em]">{new Date(e.starts_at).getUTCDate()}</span>
+                    <span className="mt-1 text-xs text-ink-3">{monthName(e.starts_at)}</span>
                   </span>
-                  {event.location ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="h-4 w-4 text-[color:var(--brand)]" />
-                      {event.location}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <ActionForm action={rsvpEvent}>
-                    <input type="hidden" name="eventId" value={event.id} />
-                    <input type="hidden" name="status" value="going" />
-                    <Button type="submit" size="sm" variant={response === "going" ? "secondary" : "default"}>
-                      {response === "going" ? "Going" : "RSVP: I'm going"}
-                    </Button>
-                  </ActionForm>
-                  <Link href={`/api/events/${event.id}/ics`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
-                    .ics
-                  </Link>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </PageEnter>
+                  <div className="grid gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-medium">{e.title}</h3>
+                      <StatusChip label={KIND[e.event_type] ?? "Event"} tone="neutral" />
+                    </div>
+                    <p className="max-w-[65ch] text-[0.875rem] text-ink-2">{e.summary}</p>
+                    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3 [&_svg]:size-3.5">
+                      <span>{dayTime(e.starts_at)}</span>
+                      {e.location ? <span className="inline-flex items-center gap-1"><MapPin aria-hidden /> {e.location}</span> : null}
+                      {e.join_url && going ? <a href={e.join_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-brand hover:underline"><Video aria-hidden /> Join online</a> : null}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ButtonLink href={`/api/events/${e.id}/ics`} prefetch={false} variant="quiet" size="sm" aria-label={`Add ${e.title} to my calendar`}>
+                      <CalendarPlus aria-hidden /> Calendar
+                    </ButtonLink>
+                    <ActionForm action={rsvpEvent}>
+                      <input type="hidden" name="eventId" value={e.id} />
+                      <input type="hidden" name="status" value={going ? "cancelled" : "going"} />
+                      <FormSubmitButton size="sm" variant={going ? "outline" : "default"} pendingLabel="Saving..." aria-label={`${going ? "I can't come to" : "I'm coming to"} ${e.title}`}>
+                        {going ? "I can't come" : "I'm coming"}
+                      </FormSubmitButton>
+                    </ActionForm>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState icon={<CalendarRange />} title="Nothing coming up">When your committee publishes an event it shows here, and you&apos;ll be told.</EmptyState>
+        )}
+      </Section>
+    </>
   );
 }

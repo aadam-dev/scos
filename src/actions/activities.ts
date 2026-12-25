@@ -7,7 +7,8 @@ import { z } from "zod";
 import { addActivityToAwareness } from "@/lib/awareness/from-activity";
 import { checkUpload } from "@/lib/security/uploads";
 import { createClient } from "@/lib/supabase/server";
-import { requireProfile } from "@/lib/profile";
+import { requireAdminProfile, requireProfile } from "@/lib/profile";
+import type { ActionResult } from "@/lib/types";
 
 const activitySchema = z.object({
   title: z.string().min(3),
@@ -153,59 +154,46 @@ async function storeActivityMedia(activityId: string, file: File): Promise<strin
   return error ? "The evidence uploaded but couldn't be attached. Try again." : null;
 }
 
-export async function uploadActivityMedia(formData: FormData) {
+/** Add evidence to a log that was saved without it. */
+export async function uploadActivityMedia(formData: FormData): Promise<ActionResult> {
   const activityId = String(formData.get("activityId") || "");
   const file = formData.get("file");
-
-  if (!activityId || !(file instanceof File)) {
-    return redirect("/activities?message=Missing upload data.");
-  }
+  if (!activityId || !(file instanceof File) || !file.size) return { ok: false, message: "Choose a photo or PDF first." };
 
   const problem = await storeActivityMedia(activityId, file);
   revalidatePath("/activities");
-  return redirect(`/activities?message=${encodeURIComponent(problem ?? "Evidence uploaded.")}`);
+  revalidatePath("/dashboard");
+  return problem ? { ok: false, message: problem } : { ok: true, message: "Evidence added." };
 }
 
-export async function markActivitySubmittedToIou(formData: FormData) {
-  const activityId = String(formData.get("activityId") || "");
-
-  if (!activityId) {
-    return redirect("/admin/activities?message=Missing log data.");
-  }
+/**
+ * Record that logs have gone to IOU. SCOS doesn't decide on the hours, so this
+ * only moves the stage on; a log already sent is left as it is.
+ */
+export async function markLogsSent(formData: FormData): Promise<ActionResult> {
+  const admin = await requireAdminProfile();
+  const ids = z.array(z.uuid()).min(1).max(200).safeParse([...new Set(formData.getAll("activityId").map(String))]);
+  if (!ids.success) return { ok: false, message: "Choose at least one log first." };
 
   const supabase = await createClient();
-  const profile = await requireProfile();
-
-  const { data: activity } = await supabase
+  const { data: sent, error } = await supabase
     .from("activities")
-    .select("committee_id, title, activity_participants(member_id)")
-    .eq("id", activityId)
-    .single();
+    .update({ lifecycle_status: "submitted_to_iou", submitted_to_iou_at: new Date().toISOString() })
+    .in("id", ids.data)
+    .eq("committee_id", admin.committee_id)
+    .in("lifecycle_status", ["logged", "exported"])
+    .select("id, title, activity_participants(member_id)");
+  if (error) return { ok: false, message: "Those logs could not be marked. Try again." };
+  if (!sent?.length) return { ok: false, message: "Those logs were already sent." };
 
-  if (!activity || activity.committee_id !== profile.committee_id) {
-    return redirect("/admin/activities?message=Log is outside your committee.");
-  }
-
-  await supabase
-    .from("activities")
-    .update({
-      lifecycle_status: "submitted_to_iou",
-      submitted_to_iou_at: new Date().toISOString(),
-    })
-    .eq("id", activityId);
-
-  for (const participant of activity.activity_participants ?? []) {
-    await notify(supabase, {
-      kind: "log.stage",
-      committeeId: activity.committee_id,
-      memberId: participant.member_id,
-      title: activity.title,
-      activityId,
-      stage: "submitted_to_iou",
-    });
-  }
-
-  revalidatePath("/");
+  await Promise.all(
+    sent.flatMap((a) =>
+      (a.activity_participants ?? []).map((p) =>
+        notify(supabase, { kind: "log.stage", committeeId: admin.committee_id, memberId: p.member_id, title: a.title, activityId: a.id, stage: "submitted_to_iou" }),
+      ),
+    ),
+  );
   revalidatePath("/admin/activities");
-  return redirect("/admin/activities?message=Log marked as submitted to IOU.");
+  revalidatePath("/dashboard");
+  return { ok: true, message: `${sent.length} ${sent.length === 1 ? "log" : "logs"} marked as sent. Each member has been told.` };
 }

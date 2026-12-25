@@ -1,123 +1,117 @@
-import Link from "next/link";
-import { inviteOfficer, listCommitteeHealth } from "@/actions/officer";
+import { inviteOfficer } from "@/actions/officer";
+import { CommitteeTable } from "@/components/officer/committee-table";
 import { CommitteesMap } from "@/components/map/committees-map";
 import { ActionForm } from "@/components/ui/action-form";
-import { buttonVariants } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { StatusChip } from "@/components/ui/status-chip";
+import { ButtonLink, EmptyState, Insight, Metric, MetricGroup, PageHeader, Section, SegmentBar, TwoColumn } from "@/components/workspace";
 import { getCommitteeMapItems } from "@/lib/committee-map";
+import { hours, longDate, plural, shortDate } from "@/lib/dates";
 import { requireOfficerProfile } from "@/lib/officer";
-import { cn } from "@/lib/utils";
+import { loadProgramme } from "@/lib/programme";
+import { pct, STANDING_RULES } from "@/lib/standing";
 
-export const metadata = { title: "Officer console - SCOS" };
+export const metadata = { title: "Officer desk | SCOS" };
 
-const healthTone = { healthy: "pos", quiet: "warn", dormant: "neg" } as const;
-const healthLabel = { healthy: "Active", quiet: "Quiet 30+ days", dormant: "No activity yet" } as const;
-
-export default async function OfficerConsolePage() {
-  const officer = await requireOfficerProfile();
-  const [mapItems, health] = await Promise.all([getCommitteeMapItems(), listCommitteeHealth()]);
-  const awaiting = health.reduce((sum, c) => sum + c.openReports, 0);
+export default async function OfficerDeskPage() {
+  const [officer, programme, mapItems] = await Promise.all([requireOfficerProfile(), loadProgramme(), getCommitteeMapItems()]);
+  const { active, waiting, cycle, reports, reportOf } = programme;
+  const sum = (k: "members" | "members_on_track" | "minutes_claimed" | "attendance_present" | "attendance_expected" | "meetings_held") => active.reduce((n, a) => n + Number(a.row[k]), 0);
+  const attendance = pct(sum("attendance_present"), sum("attendance_expected"));
+  const count = (key: string) => active.filter((a) => a.standing.key === key).length;
+  const toDecide = reports.filter((r) => r.status === "submitted");
+  const inTrouble = active.filter((a) => a.standing.key === "quiet");
+  const slugs = new Set(active.map((a) => a.row.slug));
 
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-[color:var(--brand)]">
-            SC officer
-          </p>
-          <h1 className="heading-3 mt-1 text-ink-900">Officer console</h1>
-          <p className="body-small mt-1 max-w-2xl text-ink-600">
-            See every Student Committee, open Awareness Month cycles, and review submissions without
-            chasing email attachments.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/officer/awareness" className={cn(buttonVariants())}>
-            Awareness Month
-          </Link>
-          <Link href="/officer/committees" className={cn(buttonVariants({ variant: "outline" }))}>
-            Committees
-          </Link>
-        </div>
-      </div>
-
-      {officer.platform_role !== "officer" ? (
-        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-          You are signed in as a committee chair. Cross-committee data and review actions require the
-          platform officer role and are enforced by the database.
-        </p>
-      ) : null}
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="workspace-card p-4">
-          <p className="text-sm text-ink-600">Committees on the map</p>
-          <p className="tabular mt-2 text-3xl font-light">{mapItems.length}</p>
-        </div>
-        <div className="workspace-card p-4">
-          <p className="text-sm text-ink-600">Reports in progress</p>
-          <p className="tabular mt-2 text-3xl font-light">{awaiting}</p>
-          <Link href="/officer/awareness" className="mt-1 inline-block text-sm text-[color:var(--brand)] underline">
-            Review
-          </Link>
-        </div>
-        <div className="workspace-card p-4">
-          <p className="text-sm text-ink-600">Committees tracked</p>
-          <p className="tabular mt-2 text-3xl font-light">{health.length}</p>
-        </div>
-      </div>
-
-      <CommitteesMap
-        committees={mapItems}
-        className="relative h-[380px] w-full overflow-hidden rounded-[22px] border border-border"
+      <PageHeader
+        meta={longDate(new Date())}
+        title="Officer desk"
+        description={
+          officer.platform_role === "officer"
+            ? "How every Student Committee is doing, and which ones need a word from you."
+            : "You are signed in as a committee chair, so this shows your own committee only."
+        }
+        actions={
+          <>
+            <ButtonLink href="/officer/trends" variant="secondary">Trends</ButtonLink>
+            <ButtonLink href="/officer/awareness">{toDecide.length ? `Decide ${plural(toDecide.length, "report")}` : "Awareness Month"}</ButtonLink>
+          </>
+        }
       />
 
-      <section className="space-y-3">
-        <h2 className="text-base font-semibold text-ink-900">Committee health</h2>
-        {health.length === 0 ? (
-          <EmptyState
-            title="No committee data yet"
-            description="Health cards appear once committees, members and activities are readable to your role."
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {health.map((committee) => (
-              <div key={committee.committeeId} className="workspace-card space-y-2 p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium text-ink-900">{committee.name}</p>
-                  <StatusChip label={healthLabel[committee.status]} tone={healthTone[committee.status]} />
-                </div>
-                <p className="text-sm text-ink-600">
-                  {committee.activeMembers} active member{committee.activeMembers === 1 ? "" : "s"}
-                  {committee.lastActivityOn ? ` · last activity ${committee.lastActivityOn}` : ""}
-                </p>
-                {committee.openReports ? (
-                  <Link href="/officer/awareness" className="text-sm text-[color:var(--brand)] underline">
-                    {committee.openReports} report{committee.openReports === 1 ? "" : "s"} to review
-                  </Link>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <Section id="programme" title="This semester">
+        <MetricGroup>
+          <Metric label="Service hours claimed" value={hours(sum("minutes_claimed"))} size="lg" className="col-span-2" context="By members of every active committee" />
+          <Metric label="Active committees" value={active.length} context={waiting.length ? `${waiting.length} not started yet` : undefined} />
+          <Metric label="Active members" value={sum("members")} context={`${sum("members_on_track")} on course for 10 h`} />
+          <Metric label="Attendance" value={attendance ?? "—"} unit={attendance === null ? undefined : "%"} context={`${plural(sum("meetings_held"), "meeting")} held`} />
+        </MetricGroup>
+      </Section>
 
-      <section className="workspace-card max-w-xl p-5">
-        <h2 className="text-base font-semibold text-ink-900">Invite an officer</h2>
-        <p className="mt-1 text-sm text-ink-600">
-          Records an open invite. Email delivery and role grant are not wired up yet.
-        </p>
-        <ActionForm action={inviteOfficer} className="mt-4 flex flex-wrap items-end gap-3">
-          <div className="min-w-[220px] flex-1">
-            <Label htmlFor="officer-email">Email</Label>
-            <Input id="officer-email" name="email" type="email" required />
-          </div>
-          <FormSubmitButton pendingLabel="Saving...">Record invite</FormSubmitButton>
-        </ActionForm>
-      </section>
+      <Section
+        id="committees"
+        title="Committees compared"
+        description={`Those who need help come first. The status counts these rules: ${STANDING_RULES.map((r) => r.toLowerCase()).join("; ")}.`}
+        actions={<ButtonLink href="/officer/committees" variant="secondary" size="sm">All committees</ButtonLink>}
+      >
+        {active.length ? <CommitteeTable items={active} reports={reportOf} /> : <EmptyState title="No committee has started this semester">Committees appear here as soon as they have members or records.</EmptyState>}
+      </Section>
+
+      <TwoColumn
+        main={
+          <>
+          <Section id="map" title="Where they are" description="Pick a committee to open its public page." bodyClassName="overflow-hidden p-0 sm:p-0">
+            <CommitteesMap committees={mapItems.filter((m) => !slugs.size || slugs.has(m.slug))} className="relative h-[380px] w-full overflow-hidden rounded-card" />
+          </Section>
+            {officer.platform_role === "officer" ? (
+              <Section id="invite" title="Name another officer" description="Keeps a record of who is to join you. Let them know yourself.">
+                <ActionForm action={inviteOfficer} className="grid gap-3">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="officer-email">Their email</Label>
+                    <Input id="officer-email" name="email" type="email" required />
+                  </div>
+                  <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Add</FormSubmitButton>
+                </ActionForm>
+              </Section>
+            ) : null}
+          </>
+        }
+        side={
+          <>
+            {inTrouble.length ? (
+              <Insight className="mt-4" tone="attention" headline="Gone quiet" figure={inTrouble.length} source={{ kind: "rule", label: "No meeting or service for 45 days" }} action={{ label: "See why", href: "/officer/committees" }}>
+                {inTrouble.map((a) => a.row.name.replace(/ Student Committee$/, "")).join(", ")}. A phone call now is easier than a missing report later.
+              </Insight>
+            ) : null}
+            <Section id="standing" title="How they are doing">
+              <SegmentBar
+                label="Committees by standing"
+                segments={[
+                  { label: "Going well", value: count("well"), color: "var(--pos)" },
+                  { label: "Needs a word", value: count("watch"), color: "var(--warn)" },
+                  { label: "Gone quiet", value: count("quiet"), color: "var(--neg)" },
+                ]}
+              />
+            </Section>
+            {cycle ? (
+              <Section id="awareness" title={cycle.title} description={cycle.deadline ? `Reports close ${shortDate(cycle.deadline)}` : undefined}>
+                <SegmentBar
+                  label="Where the reports have got to"
+                  segments={[
+                    { label: "Accepted", value: reports.filter((r) => r.status === "accepted").length, color: "var(--pos)" },
+                    { label: "To decide", value: toDecide.length, color: "var(--chart-1)" },
+                    { label: "Sent back", value: reports.filter((r) => r.status === "returned").length, color: "var(--warn)" },
+                    { label: "Being written", value: reports.filter((r) => r.status === "draft").length, color: "var(--line-strong)" },
+                  ]}
+                />
+              </Section>
+            ) : null}
+          </>
+        }
+      />
     </>
   );
 }

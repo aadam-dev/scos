@@ -15,6 +15,7 @@ const planningSchema = z.object({
   targetDate: z.string().optional(),
   location: z.string().optional(),
   expectedMinutes: z.coerce.number().min(0).optional(),
+  ownerId: z.uuid().optional(),
 });
 
 export async function createPlanningItem(formData: FormData) {
@@ -26,6 +27,7 @@ export async function createPlanningItem(formData: FormData) {
     targetDate: formData.get("targetDate") || undefined,
     location: formData.get("location") || undefined,
     expectedMinutes: formData.get("expectedMinutes") || undefined,
+    ownerId: formData.get("ownerId") || undefined,
   });
 
   if (!parsed.success) {
@@ -34,6 +36,12 @@ export async function createPlanningItem(formData: FormData) {
 
   const supabase = await createClient();
   const profile = await requireAdminProfile();
+  let ownerId = profile.id;
+  if (parsed.data.ownerId) {
+    const { data: owner } = await supabase.from("profiles").select("id").eq("id", parsed.data.ownerId).eq("committee_id", profile.committee_id).eq("membership_status", "active").maybeSingle();
+    if (!owner) return redirect("/admin/planning?message=Choose an owner from your committee.");
+    ownerId = owner.id;
+  }
   const { error } = await supabase.from("planning_items").insert({
     committee_id: profile.committee_id,
     title: parsed.data.title,
@@ -44,7 +52,7 @@ export async function createPlanningItem(formData: FormData) {
     location: parsed.data.location || null,
     expected_minutes: parsed.data.expectedMinutes ?? null,
     created_by: profile.id,
-    owner_id: profile.id,
+    owner_id: ownerId,
   });
 
   if (error) {

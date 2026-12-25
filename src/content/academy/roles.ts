@@ -21,12 +21,12 @@ export const roles: AcademyRole[] = [
       "Review claimed hours before export",
     ],
     touchesScos: [
-      "Admin workspace, planning board, SC logs approval",
+      "Committee overview, planning board, checking logs before they go to IOU",
       "Member roster and risk review",
       "PDF and Excel exports for IOU handoff",
     ],
     commonMistakes: [
-      "Approving hours without evidence",
+      "Sending logs to IOU without evidence",
       "Leaving minutes unpublished after meetings",
       "Skipping handoff notes when a term ends",
     ],

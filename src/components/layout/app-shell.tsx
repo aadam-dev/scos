@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { CommandPalette, openPalette } from "@/components/layout/command-palette";
+import { toneOf } from "@/components/layout/app-art";
+import { GuideDock, type GuideProps } from "@/components/guide/guide-dock";
 
 const RAIL_STORAGE_KEY = "scos:rail-collapsed";
 
@@ -27,6 +29,8 @@ type AppShellProps = {
   viewer: ShellViewer | null;
   unread: number;
   locale?: Locale;
+  /** The guided tours for this person; absent when signed out. */
+  guide?: GuideProps | null;
   children?: ReactNode;
   /** Rendered below the window on the canvas (footer, disclaimers). */
   footer?: ReactNode;
@@ -38,7 +42,7 @@ type AppShellProps = {
  * the page. The rail and panel never move between pages; only the highlight
  * changes. Everything shown comes from `lib/apps.ts`.
  */
-export function AppShell({ apps, viewer, unread, locale = "en", children, footer }: AppShellProps) {
+export function AppShell({ apps, viewer, unread, locale = "en", guide, children, footer }: AppShellProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -92,7 +96,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", children, footer
         {apps.length ? (
           <aside aria-label="Apps" className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-[4.25rem] shrink-0 flex-col items-center gap-2 py-3 md:flex print:hidden">
             <BrandLogo href={home} size="sm" showWordmark={false} showScos={false} />
-            <nav aria-label="Your apps" className="-mx-1 mt-2 flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1 py-1 [scrollbar-width:none]">
+            <nav aria-label="Your apps" data-tour="apps" className="-mx-1 mt-2 flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1 py-1 [scrollbar-width:none]">
               {apps.map((a) => (
                 <RailApp key={a.key} app={a} active={a.key === app?.key} />
               ))}
@@ -185,7 +189,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", children, footer
             </Link>
             {apps.length ? (
               <>
-                <button type="button" onClick={openPalette} aria-label="Search pages" className="inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink">
+                <button type="button" onClick={openPalette} data-tour="search" aria-label="Search pages" className="inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink">
                   <Search className="size-[1.125rem]" aria-hidden />
                 </button>
                 <span className="md:hidden">
@@ -206,11 +210,12 @@ export function AppShell({ apps, viewer, unread, locale = "en", children, footer
       </div>
 
       {footer}
+      {guide ? <GuideDock {...guide} apps={apps} /> : null}
 
       {/* Phone: the first apps as tabs, the rest behind "More". */}
       {tabs.length ? (
         <nav aria-label="Apps" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-          <div className="mx-auto flex max-w-md justify-around px-1 py-1.5">
+          <div data-tour="apps" className="mx-auto flex max-w-md justify-around px-1 py-1.5">
             {tabs.map((a) => {
               const Icon = APP_ICONS[a.key];
               const isActive = a.key === app?.key;
@@ -248,8 +253,9 @@ function mobileTabs(apps: ShellApp[]) {
 
 function AppMark({ app }: { app: ShellApp }) {
   const Icon = APP_ICONS[app.key];
+  const tone = toneOf(app.hue);
   return (
-    <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-[9px] text-white" style={{ background: app.hue }} aria-hidden>
+    <span className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-[9px] bg-[var(--app-field-2)] text-[var(--app-ink)]", tone.className)} style={tone.style} aria-hidden>
       <Icon className="size-4" />
     </span>
   );
@@ -281,6 +287,7 @@ function BellLink({ unread, square = false }: { unread: number; square?: boolean
   return (
     <Link
       href="/notifications"
+      data-tour="bell"
       aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
       title="Notifications"
       className={cn("relative inline-flex size-10 items-center justify-center text-ink-2 hover:bg-surface hover:text-ink", square ? "rounded-control" : "rounded-full")}
@@ -296,6 +303,7 @@ function SearchButton() {
     <button
       type="button"
       onClick={openPalette}
+      data-tour="search"
       className="flex h-9 w-full items-center gap-2 rounded-control border border-line bg-surface px-3 text-[0.8125rem] text-ink-3 hover:border-line-strong hover:text-ink-2"
     >
       <Search className="size-3.5" aria-hidden />
@@ -326,6 +334,7 @@ function RowGroup({ heading, rows, current }: { heading?: string; rows: ShellDes
           <Link
             key={r.href}
             href={r.href}
+            data-tour={r.href}
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex h-9 items-center gap-2 rounded-control px-2.5 text-[0.8125rem] transition-colors duration-150",
@@ -366,8 +375,8 @@ function AppDrawer({
 
   return (
     <div className="fixed inset-0 z-[80] lg:hidden" role="dialog" aria-modal="true" aria-label="All apps">
-      <button type="button" aria-label="Close menu" className="absolute inset-0 bg-[oklch(0.2_0.02_265/0.35)]" onClick={onClose} />
-      <div className="absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-panel p-3 shadow-pop">
+      <button type="button" aria-label="Close menu" className="veil-in absolute inset-0 bg-[oklch(0.2_0.02_265/0.35)]" onClick={onClose} />
+      <div className="drawer-in absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-panel p-3 shadow-pop">
         <div className="flex items-center justify-between px-1 pb-3">
           <BrandLogo href="/dashboard" size="sm" showWordmark={false} />
           <button type="button" onClick={onClose} aria-label="Close menu" className="inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface">

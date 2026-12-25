@@ -27,7 +27,7 @@ export function ActionForm({ action, children, className, ...props }: ActionForm
           role="status"
           className={cn(
             "mt-2 text-sm",
-            state.ok ? "text-[color:var(--brand-strong,#1d4ed8)]" : "text-red-700",
+            state.ok ? "text-pos" : "text-neg",
           )}
         >
           {state.message}

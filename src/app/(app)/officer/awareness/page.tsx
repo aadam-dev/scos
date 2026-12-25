@@ -145,7 +145,7 @@ export default async function OfficerAwarenessPage({ searchParams }: Props) {
             actions={
               <div className="flex flex-wrap gap-1" role="tablist" aria-label="Filter">
                 {FILTERS.map((f) => (
-                  <Link key={f.key} href={qs({ show: f.key })} role="tab" aria-selected={show === f.key} className={cn("rounded-control px-2.5 py-1 text-[0.8125rem]", show === f.key ? "bg-surface text-ink shadow-card" : "text-ink-3 hover:text-ink")}>
+                  <Link key={f.key} href={qs({ show: f.key })} role="tab" aria-selected={show === f.key} className={cn("whitespace-nowrap rounded-full px-2.5 py-1 text-[0.8125rem]", show === f.key ? "bg-surface text-ink shadow-card" : "text-ink-3 hover:text-ink")}>
                     {f.label}
                   </Link>
                 ))}
@@ -167,7 +167,7 @@ export default async function OfficerAwarenessPage({ searchParams }: Props) {
                           {isLate ? <StatusChip label="Late" tone="neg" /> : null}
                         </div>
                         <p className="text-[0.8125rem] text-ink-3">
-                          {r.submitted_at ? `Submitted ${new Date(r.submitted_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : `Last activity ${ago(r.last_activity_at)}`}
+                          {r.submitted_at ? `Submitted ${new Date(r.submitted_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : r.last_activity_at ? `Last activity ${ago(r.last_activity_at)}` : "No activity yet"}
                           {r.deadline && current.deadline && r.deadline !== current.deadline ? ` · extended to ${formatDeadline(r.deadline)}` : ""}
                         </p>
                       </div>

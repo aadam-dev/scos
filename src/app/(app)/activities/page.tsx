@@ -1,194 +1,110 @@
-import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Progress } from "@/components/ui/progress";
-import { getMemberActivities, getMySemesterStats } from "@/lib/data";
-import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import { ClipboardList, Download, Plus } from "lucide-react";
+import { uploadActivityMedia } from "@/actions/activities";
+import { Alert } from "@/components/ui/alert";
+import { AttachFile } from "@/components/ui/attach-file";
+import { Bullet, ButtonLink, DataList, DataRow, EmptyState, PageHeader, Section, Segmented, StatusChip } from "@/components/workspace";
+import { getMySemesterStats } from "@/lib/data";
+import { hours, monthName, plural, shortDate } from "@/lib/dates";
+import { myLogs } from "@/lib/home";
+import { STAGE, STAGE_ORDER } from "@/lib/log-stages";
 import { requireProfile } from "@/lib/profile";
-import { progressToHoursGoal } from "@/lib/compliance";
-import {
-  Plus,
-  Activity,
-  Calendar,
-  MapPin,
-  Clock,
-  CheckCircle,
-  XCircle,
-  Clock3,
-  Download,
-} from "lucide-react";
 
-type ActivitiesPageProps = {
-  searchParams: Promise<{ message?: string }>;
-};
+export const metadata = { title: "My logbook | SCOS" };
 
-export default async function ActivitiesPage({ searchParams }: ActivitiesPageProps) {
+const SHOW = [
+  { key: "all", label: "All" },
+  { key: "missing", label: "Evidence missing" },
+  { key: "sent", label: "With IOU" },
+] as const;
+
+export default async function ActivitiesPage({ searchParams }: PageProps<"/activities">) {
   const profile = await requireProfile();
-  const [activities, params, stats] = await Promise.all([
-    getMemberActivities(),
-    searchParams,
-    getMySemesterStats(),
-  ]);
+  if (!profile) redirect("/login");
+  const [params, stats, logs] = await Promise.all([searchParams, getMySemesterStats(), myLogs(profile.id)]);
+  const show = SHOW.find((s) => s.key === params.show)?.key ?? "all";
+  const target = Number(profile.target_hours ?? 10);
+  const claimed = Number(stats.total_hours);
+  const canAdd = (stage: string) => stage === "draft" || stage === "logged";
 
-  const supabase = await createClient();
-  const { data: profileExtras } = await supabase
-    .from("profiles")
-    .select("target_hours")
-    .eq("id", profile.id)
-    .single();
-
-  const targetHours = Number(profileExtras?.target_hours ?? 10);
-  const progress = progressToHoursGoal(stats.total_hours, targetHours);
-
-  const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "approved":
-        return <CheckCircle className="h-4 w-4 text-green-600" />;
-      case "rejected":
-        return <XCircle className="h-4 w-4 text-red-600" />;
-      default:
-        return <Clock3 className="h-4 w-4 text-amber-600" />;
-    }
-  };
-
-  const getStatusVariant = (status: string) => {
-    switch (status) {
-      case "approved":
-        return "bg-green-50 text-green-800 border-green-200";
-      case "rejected":
-        return "bg-red-50 text-red-800 border-red-200";
-      default:
-        return "bg-amber-50 text-amber-800 border-amber-200";
-    }
-  };
+  const list = logs.filter((l) => (show === "missing" ? !l.hasEvidence && canAdd(l.stage) : show === "sent" ? ["submitted_to_iou", "iou_reviewed"].includes(l.stage) : true));
+  const byMonth = new Map<string, typeof list>();
+  for (const l of list) byMonth.set(l.date.slice(0, 7), [...(byMonth.get(l.date.slice(0, 7)) ?? []), l]);
+  const thisYear = new Date().getUTCFullYear();
 
   return (
-    <div className="space-y-6 animate-in">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="heading-3 text-ink-900">Service hours logbook</h1>
-          <p className="body-small mt-1 text-ink-600">
-            Build claimed hours across the semester, then export the PDF for submission.
-          </p>
+    <>
+      <PageHeader
+        title="My logbook"
+        description="Everything you have done for the committee, and where each entry has got to with IOU."
+        actions={
+          <>
+            <ButtonLink href={`/api/reports/${profile.id}`} variant="secondary" target="_blank">
+              <Download className="size-4" aria-hidden /> Logbook PDF
+            </ButtonLink>
+            <ButtonLink href="/activities/new">
+              <Plus className="size-4" aria-hidden /> Log an activity
+            </ButtonLink>
+          </>
+        }
+      />
+      {typeof params.message === "string" ? <Alert className="mt-4">{params.message}</Alert> : null}
+
+      <Section id="progress" title="This semester">
+        <div className="grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <Bullet label="Hours claimed" value={claimed} max={Math.max(target, claimed)} target={target} format={(n) => n.toLocaleString("en-GB", { maximumFractionDigits: 1 })} tone={claimed >= target ? "pos" : "brand"} />
+          <dl className="flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem]">
+            {STAGE_ORDER.filter((s) => logs.some((l) => l.stage === s)).map((s) => (
+              <div key={s} className="grid">
+                <dt className="text-ink-3">{STAGE[s]!.label}</dt>
+                <dd className="num text-[1.375rem] tracking-[-0.02em] text-ink">{logs.filter((l) => l.stage === s).length}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/api/reports/${profile.id}`} target="_blank">
-            <Button variant="outline" className="border-ink-300">
-              <Download className="mr-2 h-4 w-4" />
-              Download PDF
-            </Button>
-          </Link>
-          <Link href="/api/exports/certificate">
-            <Button variant="outline" className="border-ink-300">
-              <Download className="mr-2 h-4 w-4" />
-              Certificate
-            </Button>
-          </Link>
-          <Link href="/activities/new">
-            <Button className="bg-brand-700 text-white hover:bg-brand-800">
-              <Plus className="mr-2 h-4 w-4" />
-              Add entry
-            </Button>
-          </Link>
-        </div>
-      </div>
+      </Section>
 
-      <Card className="border-ink-200 bg-ink-950 text-white">
-        <CardContent className="grid gap-6 py-6 md:grid-cols-[1.2fr_0.8fr] md:items-center">
-          <div>
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-ink-400">
-              Semester claimed total
-            </p>
-            <p className="mt-2 font-mono text-4xl tabular-nums">
-              {stats.total_hours.toFixed(2)}
-              <span className="text-lg text-ink-400"> / {targetHours}h</span>
-            </p>
-            <Progress value={progress} className="mt-4 h-2 bg-ink-800" />
-          </div>
-          <div className="text-sm text-ink-300">
-            <p>Status: {stats.member_status}</p>
-            <p className="mt-1">Attendance: {stats.attendance_rate.toFixed(1)}%</p>
-            <p className="mt-1">{activities.length} logbook entries</p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {params.message ? (
-        <Alert className="border-green-200 bg-green-50">
-          <CheckCircle className="h-4 w-4 text-green-600" />
-          <AlertDescription className="text-green-800">{params.message}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {activities.length === 0 ? (
-        <Card className="border-ink-200">
-          <CardContent className="py-12 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-100">
-              <Activity className="h-8 w-8 text-brand-600" />
+      <Section
+        id="entries"
+        title="Entries"
+        description={plural(list.length, "entry", "entries")}
+        actions={<Segmented label="Show" items={SHOW.map((s) => ({ href: s.key === "all" ? "/activities" : `/activities?show=${s.key}`, label: s.label, current: s.key === show }))} />}
+      >
+        {list.length ? (
+          [...byMonth].map(([month, items]) => (
+            <div key={month} className="grid gap-1">
+              <h3 className="flex items-baseline justify-between px-3 text-[0.8125rem] text-ink-3">
+                <span>
+                  {monthName(`${month}-01`)}
+                  {Number(month.slice(0, 4)) === thisYear ? "" : ` ${month.slice(0, 4)}`}
+                </span>
+                <span className="num">{hours(items.reduce((n, l) => n + l.minutes, 0))} h</span>
+              </h3>
+              <DataList label={`Entries in ${monthName(`${month}-01`)}`} metrics={[{ label: "Hours" }]} showHeader={false}>
+                {items.map((l) => (
+                  <DataRow
+                    key={l.id}
+                    title={l.title}
+                    meta={[shortDate(l.date), l.category, l.hasEvidence ? "Evidence attached" : "No evidence yet"]}
+                    columns={[{ label: "Hours" }]}
+                    metrics={[{ value: `${hours(l.minutes)} h` }]}
+                    status={<StatusChip label={STAGE[l.stage]?.label ?? "Logged"} tone={STAGE[l.stage]?.tone ?? "neutral"} />}
+                    trailing={!l.hasEvidence && canAdd(l.stage) ? <AttachFile action={uploadActivityMedia} name="activityId" value={l.id} label="Add evidence" describe={`to ${l.title}`} /> : null}
+                  />
+                ))}
+              </DataList>
             </div>
-            <h3 className="mb-2 text-lg font-semibold text-ink-900">Logbook is empty</h3>
-            <p className="mx-auto mb-4 max-w-sm text-sm text-ink-600">
-              Add your first service activity with evidence so chair or secretary can review it.
-            </p>
-            <Link href="/activities/new">
-              <Button variant="outline" className="border-brand-300 text-brand-700 hover:bg-brand-50">
-                <Plus className="mr-2 h-4 w-4" />
-                Log your first entry
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {activities.map((activity) => (
-            <Card key={activity.id} className="border-ink-200">
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <CardTitle className="text-lg">{activity.title}</CardTitle>
-                    <CardDescription className="mt-1 flex flex-wrap gap-3">
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {activity.date}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5" />
-                        {activity.location}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {(activity.claimed_hours ?? activity.submitted_hours ?? 0).toFixed(2)}h
-                        claimed
-                      </span>
-                    </CardDescription>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Badge className={getStatusVariant(activity.status ?? "pending")}>
-                      <span className="mr-1 inline-flex">{getStatusIcon(activity.status ?? "pending")}</span>
-                      {activity.status ?? "pending"}
-                    </Badge>
-                    {activity.lifecycle_status ? (
-                      <Badge variant="outline" className="border-ink-200 font-mono text-[10px] uppercase">
-                        {activity.lifecycle_status}
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="text-sm text-ink-600">
-                {activity.category} · {activity.participation_type}
-                {activity.approved_hours ? (
-                  <span className="ml-2 font-mono text-ink-800">
-                    · {activity.approved_hours.toFixed(2)}h approved
-                  </span>
-                ) : null}
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
+          ))
+        ) : show === "all" ? (
+          <EmptyState icon={<ClipboardList />} title="Your logbook is empty" action={<ButtonLink href="/activities/new" size="sm">Log your first activity</ButtonLink>}>
+            Log what you did while it is fresh. It takes about a minute, and a photo is enough evidence.
+          </EmptyState>
+        ) : (
+          <EmptyState icon={<ClipboardList />} title={show === "missing" ? "Every entry has its evidence" : "Nothing has gone to IOU yet"}>
+            {show === "missing" ? "Nothing to add." : "Your committee sends logs to IOU in batches. They will show here when they go."}
+          </EmptyState>
+        )}
+      </Section>
+    </>
   );
 }

@@ -1,383 +1,266 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { CalendarDays, CalendarRange, ClipboardList, Plus } from "lucide-react";
+import { Launcher } from "@/components/layout/launcher";
 import {
-  getActiveMeetings,
-  getLeaderboard,
-  getMemberActivities,
-  getMySemesterStats,
-} from "@/lib/data";
-import { progressToHoursGoal } from "@/lib/compliance";
-import { getCurrentProfile, isActiveMember } from "@/lib/profile";
-import {
-  Plus,
-  Clock,
-  Users,
-  Calendar,
-  ArrowRight,
-  TrendingUp,
-  Activity,
-  FileText,
-  ChevronRight,
-} from "lucide-react";
-import { DashboardTour } from "@/components/tour/dashboard-tour";
+  AreaChart,
+  Bullet,
+  ButtonLink,
+  EmptyState,
+  Greeting,
+  Insight,
+  NeedsYouList,
+  Section,
+  SegmentBar,
+  StatusChip,
+  TwoColumn,
+  greetingFor,
+  type HeadlineFigure,
+} from "@/components/workspace";
+import { needIcon } from "@/components/workspace/need-icon";
+import { dayTime, daysTo, hours, longDate, monthName, plural, shortDate } from "@/lib/dates";
+import { loadHome, type MyLog, type UpNext } from "@/lib/home";
+import { STAGE } from "@/lib/log-stages";
+import { pct } from "@/lib/standing";
 
-export default async function DashboardPage() {
-  const profile = await getCurrentProfile();
+export const metadata = { title: "Home | SCOS" };
 
-  // If not logged in, the middleware should redirect to /orientation
-  // But as a fallback, show a welcome state
-  if (!profile) {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-        <div className="mb-6 flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-700 to-brand-600 text-white shadow-xl">
-          <Activity className="h-10 w-10" strokeWidth={1.5} />
-        </div>
-        <h1 className="heading-2 text-ink-900 mb-2">Welcome to SCOS</h1>
-        <p className="body-large text-ink-600 mb-6 max-w-md">
-          The Student Committee Operating System for IOU committees.
-        </p>
-        <Link href="/login">
-          <Button size="lg" className="bg-brand-700 text-white hover:bg-brand-800">
-            Sign In
-            <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-        </Link>
-      </div>
-    );
-  }
+const firstName = (name: string) => name.replace(/^(Sister|Brother|Demo) /, "").split(/\s+/)[0] ?? "";
 
-  if (!isActiveMember(profile)) {
-    redirect("/membership");
-  }
+export default async function HomePage() {
+  const home = await loadHome();
+  if (!home) redirect("/login");
+  const { profile, viewer, apps, stats, team, committee, logs, needs, upNext, cycle, reports, standing, months, balance, signals } = home;
+  if (!viewer.active && !viewer.officer) redirect("/membership");
 
-  const [stats, leaderboard, activities, activeMeetings] = await Promise.all([
-    getMySemesterStats(),
-    getLeaderboard(),
-    getMemberActivities(),
-    getActiveMeetings(),
-  ]);
+  const target = Number(profile.target_hours ?? 10);
+  const myHours = Number(stats?.total_hours ?? 0);
+  const attendance = Math.round(Number(stats?.attendance_rate ?? 0));
+  const weeksLeft = committee ? Math.max(0, Math.ceil(daysTo(committee.semester_end) / 7)) : null;
 
-  const progress = progressToHoursGoal(stats.total_hours);
-  const isStatusActive = stats.member_status === "active";
-  const userInitials = profile.full_name
-    ?.split(" ")
-    .map((n: string) => n[0])
-    .join("")
-    .toUpperCase()
-    .slice(0, 2) || "U";
+  const summary = needs.length
+    ? `${needs.length === 1 ? "One thing needs" : `${needs.length} things need`} you.${upNext[0] ? ` Next up: ${upNext[0].title}, ${dayTime(upNext[0].at)}.` : ""}`
+    : `You're all caught up.${upNext[0] ? ` Next up: ${upNext[0].title}, ${dayTime(upNext[0].at)}.` : ""}`;
 
-  const tourState = (profile.tour_progress as { member?: { event?: string } } | null)?.member;
-  const tourDone = tourState?.event === "completed" || tourState?.event === "dismissed";
+  const decided = reports.filter((r) => r.status === "accepted").length;
+  const figures: HeadlineFigure[] = viewer.officer
+    ? [
+        { label: "Active committees", value: standing.length },
+        { label: "Reports to decide", value: reports.filter((r) => r.status === "submitted").length, sub: `${decided} accepted` },
+      ]
+    : [
+        { label: "Hours claimed", value: myHours.toLocaleString("en-GB", { maximumFractionDigits: 1 }), sub: `of ${target} this semester`, tone: myHours >= target ? "pos" : "muted" },
+        { label: "Attendance", value: `${attendance}%`, sub: attendance >= 60 ? "above the 60% needed" : "60% needed", tone: attendance >= 60 ? "pos" : "warn" },
+        ...(viewer.treasurer && balance ? [{ label: `Balance, ${balance.currency}`, value: balance.value.toLocaleString("en-GB", { maximumFractionDigits: 0 }) }] : []),
+      ];
+
+  const needsYou = (
+    <div data-tour="needs-you">
+      <Section id="needs-you" title="Needs you" actions={needs.length ? <span className="num text-[0.8125rem] text-ink-3">{needs.length}</span> : null} bodyClassName="p-2 sm:p-3">
+        <NeedsYouList label="Needs you" max={6} items={needs.map((n) => ({ ...n, icon: needIcon(n.icon) }))} moreHref={needs.length > 6 ? "/notifications" : undefined} moreLabel="Everything SCOS has told you" empty="Nothing is waiting on you." />
+      </Section>
+    </div>
+  );
 
   return (
-    <div className="space-y-6 animate-in" data-tour="dashboard">
-      <DashboardTour initialCompleted={tourDone} />
-      {/* Welcome Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-4">
-          <Avatar className="h-12 w-12 border border-ink-200">
-            <AvatarFallback className="bg-gradient-to-br from-brand-700 to-brand-600 text-white font-semibold">
-              {userInitials}
-            </AvatarFallback>
-          </Avatar>
-          <div>
-            <h1 className="heading-3 text-ink-900">
-              Welcome back, {profile.full_name?.split(" ")[0] || "Member"}
-            </h1>
-            <p className="body-small text-ink-600">
-              Here&apos;s your committee activity overview
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href="/academy">
-            <Button variant="outline" className="border-ink-300">
-              Role academy
-            </Button>
-          </Link>
-          <Badge
-            variant="outline"
-            className={`${
-              isStatusActive
-                ? "border-green-200 bg-green-50 text-green-800"
-                : "border-amber-200 bg-amber-50 text-amber-800"
-            }`}
-          >
-            <span
-              className={`mr-1.5 h-1.5 w-1.5 rounded-full ${
-                isStatusActive ? "bg-green-600" : "bg-amber-600"
-              }`}
-            />
-            {isStatusActive ? "Active Member" : "Inactive"}
-          </Badge>
-        </div>
-      </div>
+    <>
+      <Greeting
+        meta={longDate(new Date())}
+        title={greetingFor(viewer.officer ? profile.full_name.replace(/^Sister (\w+).*/, "Sister$1") : firstName(profile.full_name)).replace(/Sister(\w)/, "Sister $1")}
+        summary={summary}
+        figures={figures}
+        actions={
+          viewer.officer ? (
+            <ButtonLink href="/officer">Open the officer desk</ButtonLink>
+          ) : (
+            <ButtonLink href="/activities/new">
+              <Plus className="size-4" aria-hidden /> Log an activity
+            </ButtonLink>
+          )
+        }
+      />
 
-      {/* Quick Stats */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-ink-200">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-ink-500">Claimed Hours</p>
-                <p className="mt-1 text-3xl font-bold text-ink-900">
-                  {Number(stats.total_hours).toFixed(1)}h
-                </p>
-                <p className="mt-1 text-xs text-ink-500">Target: 10h</p>
-              </div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
-                <Clock className="h-6 w-6" strokeWidth={1.5} />
-              </div>
-            </div>
-            <div className="mt-4">
-              <Progress value={progress} className="h-2" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-ink-200">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-ink-500">Attendance</p>
-                <p className="mt-1 text-3xl font-bold text-ink-900">
-                  {Number(stats.attendance_rate).toFixed(0)}%
-                </p>
-                <p className="mt-1 text-xs text-ink-500">Target: 60%</p>
-              </div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100 text-green-700">
-                <Users className="h-6 w-6" strokeWidth={1.5} />
-              </div>
-            </div>
-            <div className="mt-4 flex items-center gap-1.5 text-xs">
-              <TrendingUp className="h-3.5 w-3.5 text-green-600" />
-              <span className="text-green-600 font-medium">On track</span>
-              <span className="text-ink-400">this semester</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-ink-200">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-ink-500">Active Meetings</p>
-                <p className="mt-1 text-3xl font-bold text-ink-900">
-                  {activeMeetings.length}
-                </p>
-                <p className="mt-1 text-xs text-ink-500">Open now</p>
-              </div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
-                <Calendar className="h-6 w-6" strokeWidth={1.5} />
-              </div>
-            </div>
-            {activeMeetings.length > 0 && (
-              <div className="mt-4">
-                <Link
-                  href={`/meetings/${activeMeetings[0].id}`}
-                  className="text-xs font-medium text-brand-700 hover:underline flex items-center gap-1"
-                >
-                  Join {activeMeetings[0].title}
-                  <ChevronRight className="h-3 w-3" />
-                </Link>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="border-ink-200">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-ink-500">Activities</p>
-                <p className="mt-1 text-3xl font-bold text-ink-900">
-                  {activities.length}
-                </p>
-                <p className="mt-1 text-xs text-ink-500">Logged this semester</p>
-              </div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-100 text-purple-700">
-                <Activity className="h-6 w-6" strokeWidth={1.5} />
-              </div>
-            </div>
-            <div className="mt-4">
-              <Link
-                href="/activities/new"
-                className="text-xs font-medium text-brand-700 hover:underline flex items-center gap-1"
+      <TwoColumn
+        sideFirstOnMobile
+        main={
+          <>
+            {viewer.officer ? (
+              <>
+                <ProgrammeCard months={months} />
+                <AwarenessProgress reports={reports} title={cycle?.title ?? "Awareness Month"} />
+              </>
+            ) : viewer.admin ? <CommitteeCard name={committee?.name ?? "Our committee"} months={months} team={team} /> : null}
+            {viewer.officer ? null : (
+              <Section
+                id="my-semester"
+                title="My semester"
+                description={committee ? `${shortDate(committee.semester_start)} to ${shortDate(committee.semester_end)}` : undefined}
+                actions={<ButtonLink href="/reports" variant="secondary" size="sm">My report</ButtonLink>}
               >
-                Log new activity
-                <Plus className="h-3 w-3" />
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Link href="/activities/new">
-          <Button
-            variant="outline"
-            className="w-full justify-start border-ink-200 text-ink-700 hover:bg-ink-50 hover:text-brand-700"
-          >
-            <Plus className="mr-2 h-4 w-4 text-brand-600" />
-            Log Activity
-          </Button>
-        </Link>
-        <Link href="/meetings">
-          <Button
-            variant="outline"
-            className="w-full justify-start border-ink-200 text-ink-700 hover:bg-ink-50 hover:text-brand-700"
-          >
-            <Calendar className="mr-2 h-4 w-4 text-brand-600" />
-            View Meetings
-          </Button>
-        </Link>
-        <Link href="/reports">
-          <Button
-            variant="outline"
-            className="w-full justify-start border-ink-200 text-ink-700 hover:bg-ink-50 hover:text-brand-700"
-          >
-            <FileText className="mr-2 h-4 w-4 text-brand-600" />
-            Generate Report
-          </Button>
-        </Link>
-        <Link href="/planning">
-          <Button
-            variant="outline"
-            className="w-full justify-start border-ink-200 text-ink-700 hover:bg-ink-50 hover:text-brand-700"
-          >
-            <Clock className="mr-2 h-4 w-4 text-brand-600" />
-            Planning Board
-          </Button>
-        </Link>
-      </div>
-
-      {/* Two Column Layout */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Recent Activity */}
-        <Card className="lg:col-span-2 border-ink-200">
-          <CardHeader className="pb-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Recent Activity</CardTitle>
-                <CardDescription>Your latest logged activities</CardDescription>
-              </div>
-              <Link href="/activities">
-                <Button variant="ghost" size="sm" className="text-brand-700">
-                  View all
-                  <ChevronRight className="ml-1 h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {activities.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-ink-300 bg-ink-50/50 p-8 text-center">
-                <Activity className="mx-auto h-8 w-8 text-ink-400 mb-2" />
-                <p className="text-sm font-medium text-ink-700">No activities yet</p>
-                <p className="text-xs text-ink-500 mt-1">
-                  Start logging your community service activities
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {activities.slice(0, 5).map((activity) => (
-                  <div
-                    key={activity.id}
-                    className="flex items-center justify-between rounded-lg border border-ink-200 p-3 hover:bg-ink-50/50 transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-100 text-brand-700">
-                        <Activity className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium text-ink-900">{activity.title}</p>
-                        <p className="text-xs text-ink-500">
-                          {activity.claimed_hours?.toFixed(1) ?? "0.0"} hours • {new Date(activity.date).toLocaleDateString()}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={
-                        activity.status === "approved"
-                          ? "border-green-200 bg-green-50 text-green-800"
-                          : activity.status === "rejected"
-                          ? "border-red-200 bg-red-50 text-red-800"
-                          : "border-amber-200 bg-amber-50 text-amber-800"
-                      }
-                    >
-                      {activity.status}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Bullet label="Service hours claimed" value={myHours} max={Math.max(target, myHours)} target={target} format={(n) => n.toLocaleString("en-GB", { maximumFractionDigits: 1 })} tone={myHours >= target ? "pos" : "brand"} />
+                  <Bullet label="Meeting attendance" value={attendance} max={100} target={60} format={(n) => `${Math.round(n)}%`} tone={attendance >= 60 ? "pos" : "warn"} />
+                </div>
+                <RecentLogs logs={logs.slice(0, viewer.admin ? 3 : 5)} />
+              </Section>
             )}
-          </CardContent>
-        </Card>
-
-        {/* Leaderboard */}
-        <Card className="border-ink-200">
-          <CardHeader className="pb-4">
-            <CardTitle>Leaderboard</CardTitle>
-            <CardDescription>Top contributors this semester</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {leaderboard.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-ink-300 bg-ink-50/50 p-6 text-center">
-                <Users className="mx-auto h-6 w-6 text-ink-400 mb-2" />
-                <p className="text-xs text-ink-500">No data yet</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {leaderboard.slice(0, 5).map((member, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center gap-3"
-                  >
-                    <div
-                      className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                        index === 0
-                          ? "bg-yellow-100 text-yellow-800"
-                          : index === 1
-                          ? "bg-slate-200 text-slate-700"
-                          : index === 2
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-ink-100 text-ink-600"
-                      }`}
-                    >
-                      {index + 1}
-                    </div>
-                    <Avatar className="h-8 w-8 border border-ink-200">
-                      <AvatarFallback className="bg-gradient-to-br from-ink-200 to-ink-100 text-ink-700 text-xs">
-                        {member.full_name
-                          ?.split(" ")
-                          .map((n: string) => n[0])
-                          .join("")
-                          .toUpperCase()
-                          .slice(0, 2)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-ink-900 truncate">
-                        {member.full_name}
-                      </p>
-                    </div>
-                    <p className="text-sm font-semibold text-brand-700">
-                      {Number(member.total_hours).toFixed(1)}h
-                    </p>
-                  </div>
-                ))}
-              </div>
+            {viewer.officer ? null : <ComingUp items={upNext.slice(0, 4)} />}
+          </>
+        }
+        side={
+          <>
+            {needsYou}
+            {viewer.officer ? null : (
+              <Semester hours={myHours} target={target} attendance={attendance} weeksLeft={weeksLeft} />
             )}
-          </CardContent>
-        </Card>
-      </div>
+          </>
+        }
+      />
+
+      <Section id="apps" title="Your apps" className="mt-4" bodyClassName="bg-transparent p-0 shadow-none sm:p-0">
+        <Launcher apps={apps.filter((a) => a.key !== "home")} signals={signals} />
+      </Section>
+    </>
+  );
+}
+
+function RecentLogs({ logs }: { logs: MyLog[] }) {
+  if (!logs.length)
+    return (
+      <EmptyState icon={<ClipboardList />} title="Your logbook is empty" action={<ButtonLink href="/activities/new" size="sm">Log your first activity</ButtonLink>}>
+        Log what you did while it is fresh. It takes about a minute.
+      </EmptyState>
+    );
+  return (
+    <div className="grid gap-1">
+      <ul role="list" aria-label="Recent logs" className="data-row-body grid divide-y divide-line">
+        {logs.map((l) => (
+          <li key={l.id} className="flex items-center gap-3 py-2.5">
+            <span className="grid w-11 shrink-0 text-center leading-tight">
+              <span className="num text-[1.0625rem] text-ink">{new Date(`${l.date}T12:00:00Z`).getUTCDate()}</span>
+              <span className="text-[0.6875rem] text-ink-3">{monthName(l.date)}</span>
+            </span>
+            <span className="grid min-w-0 flex-1">
+              <span className="truncate text-sm font-medium">{l.title}</span>
+              <span className="truncate text-xs text-ink-3">
+                {l.category}
+                {l.hasEvidence ? "" : ", no evidence yet"}
+              </span>
+            </span>
+            <span className="num shrink-0 text-sm">{hours(l.minutes)} h</span>
+            <StatusChip label={STAGE[l.stage]?.label ?? "Logged"} tone={STAGE[l.stage]?.tone ?? "neutral"} className="hidden sm:inline-flex" />
+          </li>
+        ))}
+      </ul>
+      <Link href="/activities" className="w-fit pt-1 text-[0.8125rem] font-medium text-ink-2 hover:text-ink">
+        Open my logbook
+      </Link>
     </div>
+  );
+}
+
+function ComingUp({ items }: { items: UpNext[] }) {
+  return (
+    <Section id="coming-up" title="Coming up" bodyClassName="p-2 sm:p-3">
+      {items.length ? (
+        <ul role="list" className="data-row-body soft-rows grid">
+          {items.map((u) => (
+            <li key={`${u.kind}:${u.id}`} className="relative flex items-center gap-3 rounded-[12px] px-2 py-2.5 transition-colors hover:bg-surface-2">
+              <span className="grid size-10 shrink-0 place-content-center rounded-[12px] bg-surface-2 text-center leading-none">
+                <span className="num text-[0.9375rem] text-ink">{new Date(u.at).getUTCDate()}</span>
+                <span className="mt-0.5 text-[0.625rem] text-ink-3">{monthName(u.at)}</span>
+              </span>
+              <span className="grid min-w-0 flex-1">
+                <Link href={u.href} className="truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-[12px] focus-visible:after:outline-2 focus-visible:after:outline-[var(--focus)]">
+                  {u.title}
+                </Link>
+                <span className="truncate text-xs text-ink-3">
+                  {dayTime(u.at)}
+                  {u.answer ? `, ${u.answer.toLowerCase()}` : ""}
+                </span>
+              </span>
+              {u.kind === "Meeting" ? <CalendarDays className="size-4 shrink-0 text-ink-3" aria-label="Meeting" /> : <CalendarRange className="size-4 shrink-0 text-ink-3" aria-label="Event" />}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="px-2 py-4 text-[0.8125rem] text-ink-3">Nothing in the diary yet.</p>
+      )}
+    </Section>
+  );
+}
+
+/** One finding about the semester, from the two published thresholds. */
+function Semester({ hours: done, target, attendance, weeksLeft }: { hours: number; target: number; attendance: number; weeksLeft: number | null }) {
+  const left = Math.max(0, target - done);
+  const source = { kind: "rule" as const, label: `${target} hours and 60% attendance` };
+  if (left === 0 && attendance >= 60)
+    return (
+      <Insight className="mt-4" headline="You're there" figure={`${done.toLocaleString("en-GB", { maximumFractionDigits: 1 })} h`} tone="positive" source={source} action={{ label: "Get my report", href: "/reports" }}>
+        Both semester goals are met. Your report is ready when you need it.
+      </Insight>
+    );
+  if (left > 0)
+    return (
+      <Insight className="mt-4" headline={weeksLeft ? `${plural(weeksLeft, "week")} left` : "Semester closing"} figure={`${left.toLocaleString("en-GB", { maximumFractionDigits: 1 })} h`} source={source} action={{ label: "Log an activity", href: "/activities/new" }}>
+        {weeksLeft ? `to go. About ${(left / weeksLeft).toLocaleString("en-GB", { maximumFractionDigits: 1 })} hours a week gets you to ${target}.` : `short of ${target} hours.`}
+      </Insight>
+    );
+  return (
+    <Insight className="mt-4" headline="Attendance" figure={`${attendance}%`} tone="attention" source={source} action={{ label: "See meetings", href: "/meetings" }}>
+      Your hours are done. Coming to the next meetings brings attendance up to 60%.
+    </Insight>
+  );
+}
+
+function CommitteeCard({ name, months, team }: { name: string; months: { month: string; minutes_claimed: number }[]; team: { total_hours: number; attendance_rate: number }[] }) {
+  const onCourse = team.filter((m) => Number(m.total_hours) >= 10 && Number(m.attendance_rate) >= 60).length;
+  const inactive = team.filter((m) => Number(m.total_hours) === 0 && Number(m.attendance_rate) < 30).length;
+  return (
+    <Section id="committee" title={name} description="Service hours claimed each month" actions={<ButtonLink href="/admin" variant="secondary" size="sm">Overview</ButtonLink>}>
+      <AreaChart label="Service hours claimed each month" points={months.map((m) => ({ label: monthName(m.month), value: Math.round(Number(m.minutes_claimed) / 6) / 10 }))} format={(n) => `${n.toLocaleString("en-GB", { maximumFractionDigits: 1 })} h`} height={200} />
+      {team.length ? (
+        <SegmentBar
+          label="How members are doing against 10 hours and 60% attendance"
+          segments={[
+            { label: "Both goals met", value: onCourse, color: "var(--pos)" },
+            { label: "On the way", value: team.length - onCourse - inactive, color: "var(--chart-2)" },
+            { label: "Not yet active", value: inactive, color: "var(--warn)" },
+          ]}
+        />
+      ) : null}
+    </Section>
+  );
+}
+
+function ProgrammeCard({ months }: { months: { month: string; minutes_claimed: number; attendance_present: number; attendance_expected: number }[] }) {
+  const latest = months.at(-1);
+  const rate = latest ? pct(Number(latest.attendance_present), Number(latest.attendance_expected)) : null;
+  return (
+    <Section id="programme" title="The programme" description="Service hours claimed by every committee, month by month" actions={<ButtonLink href="/officer/trends" variant="secondary" size="sm">Trends</ButtonLink>}>
+      <AreaChart label="Service hours claimed by every committee each month" points={months.map((m) => ({ label: monthName(m.month), value: Math.round(Number(m.minutes_claimed) / 60) }))} format={(n) => `${n.toLocaleString("en-GB")} h`} height={240} />
+      {rate !== null ? <p className="text-[0.8125rem] text-ink-3">Attendance across all meetings this month: {rate}%.</p> : null}
+    </Section>
+  );
+}
+
+function AwarenessProgress({ reports, title }: { reports: { status: string }[]; title: string }) {
+  const n = (s: string) => reports.filter((r) => r.status === s).length;
+  return (
+    <Section id="awareness" title={title} actions={<ButtonLink href="/officer/awareness" variant="secondary" size="sm">All reports</ButtonLink>}>
+      {reports.length ? (
+        <SegmentBar
+          label="Where every committee's report has got to"
+          segments={[
+            { label: "Accepted", value: n("accepted"), color: "var(--pos)" },
+            { label: "Waiting for you", value: n("submitted"), color: "var(--chart-1)" },
+            { label: "Sent back", value: n("returned"), color: "var(--warn)" },
+            { label: "Being written", value: n("draft"), color: "var(--line-strong)" },
+          ]}
+        />
+      ) : (
+        <p className="text-[0.8125rem] text-ink-3">No committee has started a report yet.</p>
+      )}
+    </Section>
   );
 }

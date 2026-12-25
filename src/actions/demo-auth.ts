@@ -22,13 +22,12 @@ async function findUserId(admin: ReturnType<typeof createAdminClient>, email: st
 
 async function ensurePersona(persona: DemoPersona) {
   const admin = createAdminClient();
-  const password = randomBytes(24).toString("base64url");
   let userId = await findUserId(admin, persona.email);
 
   if (!userId) {
     const { data, error } = await admin.auth.admin.createUser({
       email: persona.email,
-      password,
+      password: randomBytes(24).toString("base64url"),
       email_confirm: true,
       user_metadata: { full_name: persona.name },
     });
@@ -36,13 +35,6 @@ async function ensurePersona(persona: DemoPersona) {
       throw new Error(error?.message ?? "Could not create the demo account.");
     }
     userId = data.user.id;
-  } else {
-    const { error } = await admin.auth.admin.updateUserById(userId, {
-      password,
-      email_confirm: true,
-      user_metadata: { full_name: persona.name },
-    });
-    if (error) throw new Error(error.message);
   }
 
   const { data: committee } = await admin
@@ -68,7 +60,12 @@ async function ensurePersona(persona: DemoPersona) {
   );
   if (profileError) throw new Error(profileError.message);
 
-  return { email: persona.email, password, href: persona.href };
+  // A one-time token, never a password reset: resetting signs out everyone else
+  // who is looking round as the same person.
+  const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: "magiclink", email: persona.email });
+  if (linkError || !link.properties) throw new Error(linkError?.message ?? "Could not prepare the demo account.");
+
+  return { token: link.properties.hashed_token, href: persona.href };
 }
 
 /** Sign in as a seeded demo persona. Refuses when the live-data switch is on. */
@@ -80,20 +77,23 @@ export async function signInAsPersona(formData: FormData) {
   const persona = personaByKey(String(formData.get("persona") || ""));
   if (!persona) redirect("/login?message=That demo role is not available.");
 
-  let session: { email: string; password: string; href: string };
-  try {
-    session = await ensurePersona(persona);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : "Could not prepare the demo account.";
-    redirect(`/login?message=${encodeURIComponent(detail)}`);
-  }
-
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
-    email: session.email,
-    password: session.password,
-  });
-  if (error) redirect("/login?message=Demo sign-in did not complete. Try again.");
+  let href: string | null = null;
+  // Asking for a token cancels the one before it, so two people opening the same
+  // person in the same moment can trip each other. Ask again, a little apart.
+  for (let attempt = 0; attempt < 4 && !href; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 150 + Math.random() * 450));
+    let session: { token: string; href: string };
+    try {
+      session = await ensurePersona(persona);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Could not prepare the demo account.";
+      redirect(`/login?message=${encodeURIComponent(detail)}`);
+    }
+    const { error } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: session.token });
+    if (!error) href = session.href;
+  }
+  if (!href) redirect("/login?message=Demo sign-in did not complete. Try again.");
 
-  redirect(session.href);
+  redirect(href);
 }

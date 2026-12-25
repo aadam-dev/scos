@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { EmptyState, PageHeader, Section, StatusChip } from "@/components/workspace";
+import { EmptyState, PageHeader, Section, StatusChip, Segmented } from "@/components/workspace";
 import { MEETING_CATEGORIES } from "@/lib/meetings/categories";
 import { asMinutesStatus, MINUTES_STATUS } from "@/lib/meetings/lifecycle";
 import { MEETING_COLUMNS, toMeeting } from "@/lib/meetings/load";
 import { formatMeetingTime } from "@/lib/meetings/time";
 import { requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Meetings archive - SCOS" };
 
@@ -49,18 +48,9 @@ export default async function MeetingsArchivePage({ searchParams }: PageProps<"/
     <>
       <PageHeader title="Meetings archive" description="Meetings held and cancelled, with their minutes, decisions and documents. Records stay here when the committee changes hands." />
       {years.length > 1 ? (
-        <nav aria-label="Year" className="mt-4 flex flex-wrap gap-1">
-          {years.map((y) => (
-            <Link
-              key={y}
-              href={`/meetings/archive?year=${y}`}
-              aria-current={y === chosen ? "page" : undefined}
-              className={cn("rounded-control px-3 py-1.5 text-[0.875rem]", y === chosen ? "bg-brand text-white" : "text-ink-2 hover:bg-surface-2")}
-            >
-              {y}
-            </Link>
-          ))}
-        </nav>
+        <div className="mt-4">
+          <Segmented label="Year" items={years.map((y) => ({ href: `/meetings/archive?year=${y}`, label: String(y), current: y === chosen }))} />
+        </div>
       ) : null}
       <Section title={chosen ?? undefined}>
         {!meetings.length ? (

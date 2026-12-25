@@ -147,6 +147,7 @@ export type FinanceEntry = {
   amount: number;
   currency: string;
   note: string | null;
+  receipt_path?: string | null;
   created_at: string;
 };
 

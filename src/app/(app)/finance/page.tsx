@@ -1,130 +1,164 @@
-import { addFinanceEntry } from "@/actions/finance";
+import { ReceiptText } from "lucide-react";
+import { addFinanceEntry, addReceipt } from "@/actions/finance";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState } from "@/components/ui/empty-state";
+import { AttachFile } from "@/components/ui/attach-file";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { ColumnChart, DataList, DataRow, EmptyState, Metric, MetricGroup, PageHeader, Section, Segmented, TwoColumn } from "@/components/workspace";
+import { monthName, plural, shortDate } from "@/lib/dates";
 import { safeRows } from "@/lib/ops";
 import { requireFinanceProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import type { FinanceEntry } from "@/lib/types";
 
-export const metadata = { title: "Finance ledger - SCOS" };
+export const metadata = { title: "Ledger | SCOS" };
 
-function money(currency: string, value: number) {
-  return `${currency} ${value.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+const amount = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export default async function FinancePage() {
+export default async function FinancePage({ searchParams }: PageProps<"/finance">) {
   const profile = await requireFinanceProfile();
-  const supabase = await createClient();
+  const [supabase, params] = await Promise.all([createClient(), searchParams]);
+  const entries = await safeRows<FinanceEntry>(() => supabase.from("finance_entries").select("*").eq("committee_id", profile.committee_id).order("created_at", { ascending: false }).limit(500));
+  const receipts = entries.length
+    ? await safeRows<{ id: string; entity_id: string }>(() => supabase.from("documents").select("id, entity_id").eq("entity_type", "finance_entry").is("deleted_at", null).in("entity_id", entries.map((e) => e.id)))
+    : [];
+  const receiptOf = new Map(receipts.map((r) => [r.entity_id, r.id]));
+  const missing = (e: FinanceEntry) => e.entry_type === "out" && !e.receipt_path && !receiptOf.has(e.id);
 
-  const entries = await safeRows<FinanceEntry>(() =>
-    supabase
-      .from("finance_entries")
-      .select("*")
-      .eq("committee_id", profile.committee_id)
-      .order("created_at", { ascending: false })
-      .limit(200),
-  );
-
-  // Totals are per currency so mixed-currency ledgers never get summed together.
+  // Totals are per currency, so a mixed ledger is never added together.
   const currencies = [...new Set(entries.map((e) => e.currency))];
-  const totals = currencies.map((currency) => {
-    const rows = entries.filter((e) => e.currency === currency);
-    const sum = (type: "in" | "out") =>
-      rows.filter((e) => e.entry_type === type).reduce((acc, e) => acc + Number(e.amount), 0);
-    return { currency, income: sum("in"), spent: sum("out") };
-  });
+  const main = currencies[0] ?? "GHS";
+  const sum = (list: FinanceEntry[], type: "in" | "out") => list.filter((e) => e.entry_type === type).reduce((n, e) => n + Number(e.amount), 0);
+  const months = [...new Set(entries.filter((e) => e.currency === main).map((e) => e.created_at.slice(0, 7)))].sort().slice(-6);
+  const withoutReceipt = entries.filter(missing);
+  const only = params.show === "missing";
+  const list = only ? withoutReceipt : entries;
 
   return (
-    <div className="space-y-6 animate-in">
-      <div>
-        <h1 className="heading-3 text-ink-900">Treasurer ledger</h1>
-        <p className="body-small mt-1 text-ink-600">
-          Record money in and out for Awareness Month and other campaigns. Officers can read every
-          committee&apos;s ledger.
-        </p>
-      </div>
+    <>
+      <PageHeader title="Ledger" description="Money in and out of the committee, with a receipt for every expense. The treasurer, chair and secretary add to it; officers can read it." />
 
-      {totals.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-3">
-          {totals.map((t) => (
-            <div key={t.currency} className="workspace-card col-span-full grid gap-4 p-4 sm:grid-cols-3">
-              <div>
-                <p className="text-sm text-ink-600">In</p>
-                <p className="tabular mt-1 text-2xl">{money(t.currency, t.income)}</p>
+      <TwoColumn
+        main={
+          <>
+            {entries.length ? (
+              <Section id="balance" title="Where we stand">
+                {currencies.map((currency) => {
+                  const rows = entries.filter((e) => e.currency === currency);
+                  const [income, spent] = [sum(rows, "in"), sum(rows, "out")];
+                  return (
+                    <MetricGroup key={currency}>
+                      <Metric label="Balance" value={amount(income - spent)} unit={currency} size={currency === main ? "lg" : "md"} className="col-span-2" />
+                      <Metric label="Money in" value={amount(income)} />
+                      <Metric label="Money out" value={amount(spent)} />
+                    </MetricGroup>
+                  );
+                })}
+                {months.length > 1 ? (
+                  <ColumnChart
+                    caption={`Money in and out each month, in ${main}`}
+                    groups={months.map((m) => {
+                      const rows = entries.filter((e) => e.currency === main && e.created_at.startsWith(m));
+                      return { label: monthName(`${m}-01`), values: { in: sum(rows, "in"), out: sum(rows, "out") } };
+                    })}
+                    series={[
+                      { key: "in", label: "In", color: "var(--chart-1)" },
+                      { key: "out", label: "Out", color: "var(--chart-2)" },
+                    ]}
+                  />
+                ) : null}
+              </Section>
+            ) : null}
+            <Section
+              id="entries"
+              title="Entries"
+              description={plural(list.length, "entry", "entries")}
+              actions={
+                <Segmented
+                  label="Show"
+                  items={[
+                    { href: "/finance", label: "All", current: !only },
+                    { href: "/finance?show=missing", label: `Receipt missing${withoutReceipt.length ? ` (${withoutReceipt.length})` : ""}`, current: only },
+                  ]}
+                />
+              }
+            >
+              {list.length ? (
+                <DataList label="Ledger entries" metrics={[{ label: "Amount" }]}>
+                  {list.map((e) => (
+                    <DataRow
+                      key={e.id}
+                      title={e.note || (e.entry_type === "in" ? "Income" : "Expense")}
+                      meta={[e.campaign, shortDate(e.created_at)]}
+                      columns={[{ label: "Amount" }]}
+                      metrics={[{ value: `${e.entry_type === "out" ? "−" : "+"}${amount(Number(e.amount))}`, sub: e.currency }]}
+                      trailing={
+                        missing(e) ? (
+                          <AttachFile action={addReceipt} name="entryId" value={e.id} label="Add receipt" describe={`for ${e.note ?? e.campaign ?? "this expense"}`} />
+                        ) : receiptOf.has(e.id) ? (
+                          <a href={`/api/documents/${receiptOf.get(e.id)}`} target="_blank" className="inline-flex items-center gap-1.5 text-[0.8125rem] text-ink-2 hover:text-ink">
+                            <ReceiptText className="size-4" aria-hidden /> Receipt
+                          </a>
+                        ) : null
+                      }
+                    />
+                  ))}
+                </DataList>
+              ) : (
+                <EmptyState icon={<ReceiptText />} title={only ? "Every expense has its receipt" : "Nothing in the ledger yet"}>
+                  {only ? "Nothing to add." : "Post the first entry with the form. Totals and a chart appear as you go."}
+                </EmptyState>
+              )}
+            </Section>
+          </>
+        }
+        side={
+          <Section id="add-entry" title="Add an entry">
+            <ActionForm action={addFinanceEntry} className="grid gap-4">
+              <div className="grid gap-1.5">
+                <Label htmlFor="entryType">Money in or out</Label>
+                <Select id="entryType" name="entryType" defaultValue="out">
+                  <option value="out">Out: we spent it</option>
+                  <option value="in">In: we received it</option>
+                </Select>
               </div>
-              <div>
-                <p className="text-sm text-ink-600">Out</p>
-                <p className="tabular mt-1 text-2xl">{money(t.currency, t.spent)}</p>
+              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="amount">Amount</Label>
+                  <Input id="amount" name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" required />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="currency">Currency</Label>
+                  <Input id="currency" name="currency" maxLength={3} defaultValue={main} required />
+                </div>
               </div>
-              <div>
-                <p className="text-sm text-ink-600">Balance</p>
-                <p className="tabular mt-1 text-2xl">{money(t.currency, t.income - t.spent)}</p>
+              <div className="grid gap-1.5">
+                <Label htmlFor="note">What was it?</Label>
+                <Input id="note" name="note" placeholder="Poster printing" />
               </div>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <section className="workspace-card max-w-xl p-5">
-        <h2 className="text-base font-semibold text-ink-900">Add an entry</h2>
-        <ActionForm action={addFinanceEntry} className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <Label htmlFor="campaign">Campaign / purpose</Label>
-            <Input id="campaign" name="campaign" defaultValue="Awareness Month" required />
-          </div>
-          <div>
-            <Label htmlFor="entryType">Type</Label>
-            <Select id="entryType" name="entryType" defaultValue="in">
-              <option value="in">Money in</option>
-              <option value="out">Money out</option>
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="amount">Amount</Label>
-            <Input id="amount" name="amount" type="number" step="0.01" min="0.01" required />
-          </div>
-          <div>
-            <Label htmlFor="currency">Currency</Label>
-            <Input id="currency" name="currency" maxLength={3} defaultValue="GHS" required />
-          </div>
-          <div>
-            <Label htmlFor="note">Note</Label>
-            <Input id="note" name="note" />
-          </div>
-          <div className="sm:col-span-2">
-            <FormSubmitButton pendingLabel="Posting...">Post entry</FormSubmitButton>
-          </div>
-        </ActionForm>
-      </section>
-
-      {entries.length === 0 ? (
-        <EmptyState
-          title="No ledger entries"
-          description="Entries you post appear here. If posting fails, the platform migration may not be applied yet."
-        />
-      ) : (
-        <div className="workspace-card divide-y divide-[color:var(--line,#e5e7eb)]">
-          {entries.map((entry) => (
-            <div key={entry.id} className="flex justify-between gap-3 p-4 text-sm">
-              <div>
-                <p className="font-medium text-ink-900">{entry.campaign ?? "Uncategorised"}</p>
-                <p className="text-ink-600">
-                  {entry.note || (entry.entry_type === "in" ? "Income" : "Expense")} ·{" "}
-                  {new Date(entry.created_at).toLocaleDateString("en-GB")}
-                </p>
+              <div className="grid gap-1.5">
+                <Label htmlFor="campaign">For which project</Label>
+                <Input id="campaign" name="campaign" list="campaigns" placeholder="Awareness Month" required />
+                <datalist id="campaigns">
+                  {[...new Set(entries.map((e) => e.campaign).filter(Boolean))].map((c) => (
+                    <option key={c} value={c ?? ""} />
+                  ))}
+                </datalist>
               </div>
-              <p className="tabular">
-                {entry.entry_type === "out" ? "−" : "+"}
-                {money(entry.currency, Number(entry.amount))}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="receipt">Receipt</Label>
+                <Input id="receipt" name="receipt" type="file" accept="image/*,application/pdf" />
+                <p className="text-xs text-ink-3">A photo or PDF. You can add it later.</p>
+              </div>
+              <FormSubmitButton pendingLabel="Adding..." className="justify-self-start">
+                Add to the ledger
+              </FormSubmitButton>
+            </ActionForm>
+          </Section>
+        }
+      />
+    </>
   );
 }

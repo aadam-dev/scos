@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { setMemberRole, setMemberStatus } from "@/actions/membership";
 import { ActionForm } from "@/components/ui/action-form";
 import { StatusChip, WButton } from "@/components/workspace";
@@ -82,7 +83,7 @@ export function ManageMembers({
             <h3 className="mb-2 text-[0.8125rem] font-medium uppercase tracking-wide text-ink-3">
               {g.title} ({g.list.length})
             </h3>
-            <ul className="grid gap-2">
+            <ul className="soft-rows grid">
               {g.list.map((m) => {
                 const self = m.id === viewerId;
                 const protectedChair = m.role === "chair" && !viewerIsOfficer;
@@ -90,16 +91,20 @@ export function ManageMembers({
                 const latest = history[0];
                 const justChanged = latest && now - Date.parse(latest.created_at) < 60_000 ? latest : null;
                 return (
-                  <li key={m.id} className="rounded-card bg-surface p-3 shadow-card">
-                    <details open={Boolean(justChanged)}>
-                      <summary className="flex cursor-pointer flex-wrap items-center gap-2">
-                        <span className="text-[0.9375rem] font-medium text-ink">{m.full_name}</span>
+                  <li key={m.id} className="relative">
+                    <details open={Boolean(justChanged)} className="group rounded-[12px] px-2 open:bg-surface-2/60">
+                      <summary className="-mx-2 flex cursor-pointer list-none items-center gap-2.5 rounded-[12px] px-2 py-2.5 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+                        <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-medium text-brand-strong">{m.full_name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("")}</span>
+                        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                          <span className="text-[0.9375rem] font-medium text-ink">{m.full_name}</span>
                         <span className="text-[0.8125rem] text-ink-3">{roleText(m.role, m.position)}</span>
                         {m.membership_status === "suspended" ? <StatusChip label="Suspended" tone="warn" /> : null}
                         {m.membership_status === "former" ? <StatusChip label="Former member" tone="neutral" /> : null}
                         {self ? <span className="text-[0.75rem] text-ink-3">(you)</span> : null}
+                        </span>
+                        <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-3 transition-transform duration-150 group-open:rotate-180" />
                       </summary>
-                      <div className="mt-3 grid gap-3 text-[0.875rem]">
+                      <div className="grid gap-3 pt-2 pb-4 text-[0.875rem]">
                         {justChanged ? (
                           <p role="status" className="rounded-control bg-surface-2 px-2 py-1.5 text-ink">
                             {EVENT_LABEL[justChanged.action] ?? "Changed"} just now.

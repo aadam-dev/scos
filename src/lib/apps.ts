@@ -103,8 +103,8 @@ export interface AppDef {
   /** One line, for the launcher and the guide. */
   description: string;
   icon: LucideIcon;
-  /** A chart token, so each app's tile has its own quiet colour. */
-  hue: string;
+  /** OKLCH hue angle: the app's own colour, on the theme's lightness (`.app-tone`). */
+  hue: number;
   visible: (v: Viewer) => boolean;
   destinations: Destination[];
   /** Paths that belong to this app without being listed (record pages). */
@@ -120,7 +120,7 @@ export const APPS: AppDef[] = [
     label: "Home",
     description: "What needs you today, your semester and your committee at a glance.",
     icon: Home,
-    hue: "var(--chart-1)",
+    hue: 257,
     visible: (v) => v.active || v.officer,
     destinations: [
       { href: "/dashboard", label: "Home", exact: true, keywords: ["dashboard", "overview"] },
@@ -133,7 +133,7 @@ export const APPS: AppDef[] = [
     label: "Logbook",
     description: "Log community-service hours with evidence, and export your record.",
     icon: ClipboardList,
-    hue: "var(--chart-3)",
+    hue: 160,
     visible: member,
     destinations: [
       { href: "/activities", label: "My logs", exact: true, keywords: ["hours", "activities"] },
@@ -148,7 +148,7 @@ export const APPS: AppDef[] = [
     label: "Meetings",
     description: "Meetings, check-in, attendance and minutes of record.",
     icon: CalendarDays,
-    hue: "var(--chart-2)",
+    hue: 232,
     visible: member,
     owns: ["/meetings/"],
     destinations: [
@@ -160,7 +160,6 @@ export const APPS: AppDef[] = [
       { href: "/meetings/new", label: "Schedule a meeting", group: "manage", visible: admin, keywords: ["invite", "rsvp", "repeat"] },
       { href: "/admin/meetings", label: "Manage meetings", group: "manage", visible: admin, keywords: ["schedule", "minutes"] },
       { href: "/admin/attendance", label: "Attendance", group: "manage", visible: admin, keywords: ["register"] },
-      { href: "/meetings/mode", label: "Meeting mode", group: "manage", visible: admin, keywords: ["run meeting"] },
     ],
   },
   {
@@ -168,7 +167,7 @@ export const APPS: AppDef[] = [
     label: "Planning",
     description: "The committee's board: what is planned, who owns it, what is next.",
     icon: Target,
-    hue: "var(--chart-6)",
+    hue: 300,
     visible: member,
     destinations: [
       { href: "/planning", label: "Board", exact: true, keywords: ["tasks", "kanban"] },
@@ -180,11 +179,11 @@ export const APPS: AppDef[] = [
     label: "Events",
     description: "Events, webinars and outreach: RSVP, publish and follow up.",
     icon: CalendarRange,
-    hue: "var(--chart-4)",
+    hue: 62,
     visible: (v) => v.active || v.officer,
     destinations: [
       { href: "/my-events", label: "My events", visible: member, keywords: ["rsvp", "calendar"] },
-      { href: "/admin/events", label: "Manage events", group: "manage", visible: (v) => v.admin || v.officer, keywords: ["publish event"] },
+      { href: "/admin/events", label: "Manage events", group: "manage", visible: admin, keywords: ["publish event"] },
       { href: "/admin/webinars", label: "Webinars", group: "manage", visible: admin },
       { href: "/admin/outreach", label: "Outreach", group: "manage", visible: admin },
     ],
@@ -194,7 +193,7 @@ export const APPS: AppDef[] = [
     label: "Announcements",
     description: "Committee and programme-wide notices.",
     icon: Megaphone,
-    hue: "var(--chart-5)",
+    hue: 28,
     visible: (v) => v.active || v.officer,
     destinations: [{ href: "/announcements", label: "Announcements", keywords: ["news", "notice"] }],
   },
@@ -203,7 +202,7 @@ export const APPS: AppDef[] = [
     label: "Awareness",
     description: "Awareness Month: everyone's evidence, the committee's report, sign-off and review.",
     icon: HeartHandshake,
-    hue: "var(--chart-5)",
+    hue: 350,
     visible: (v) => v.active || v.officer,
     destinations: [
       { href: "/awareness", label: "My evidence", visible: member, exact: true, keywords: ["awareness month", "outreach", "photos", "screenshots", "promo"] },
@@ -216,8 +215,9 @@ export const APPS: AppDef[] = [
     label: "Finance",
     description: "Committee income and expenses, with receipts and a running balance.",
     icon: Wallet,
-    hue: "var(--chart-4)",
-    visible: (v) => v.admin || v.treasurer || v.officer,
+    hue: 128,
+    // A committee keeps its own money: the page turns officers away, so they are not offered it.
+    visible: (v) => v.admin || v.treasurer,
     destinations: [{ href: "/finance", label: "Ledger", keywords: ["money", "treasurer", "balance", "receipts"] }],
   },
   {
@@ -225,7 +225,7 @@ export const APPS: AppDef[] = [
     label: "Committee",
     description: "Members, join requests, roles, handover and the archive.",
     icon: Users,
-    hue: "var(--chart-2)",
+    hue: 200,
     visible: member,
     destinations: [
       { href: "/archive", label: "Archive", visible: (v) => v.active && !v.admin, keywords: ["photos", "files"] },
@@ -242,7 +242,7 @@ export const APPS: AppDef[] = [
     label: "Academy",
     description: "Orientation and role training for new and current members.",
     icon: BookOpenCheck,
-    hue: "var(--chart-3)",
+    hue: 276,
     visible: (v) => v.active,
     destinations: [
       { href: "/orientation", label: "Orientation", keywords: ["start"] },
@@ -254,7 +254,7 @@ export const APPS: AppDef[] = [
     label: "Officer",
     description: "Across every committee: health, Awareness Month and trends.",
     icon: ShieldCheck,
-    hue: "var(--brass)",
+    hue: 82,
     visible: (v) => v.officer,
     destinations: [
       { href: "/officer", label: "Officer desk", exact: true, keywords: ["programme"] },
@@ -272,7 +272,7 @@ export interface ShellApp {
   key: AppKey;
   label: string;
   description: string;
-  hue: string;
+  hue: number;
   href: string;
   destinations: ShellDestination[];
   owns: string[];

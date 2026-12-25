@@ -30,21 +30,21 @@ export function SyncActionsPanel({
 
   if (!candidates.length) {
     return (
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-ink-2">
         No action items in minutes yet. Add action items per agenda item before syncing to planning.
       </p>
     );
   }
 
   return (
-    <div className="rounded-lg border border-blue-100 bg-blue-50 p-4 space-y-3">
+    <div className="rounded-lg border border-line bg-brand-soft p-4 space-y-3">
       <div>
-        <h3 className="text-sm font-semibold text-slate-900">Sync to planning board</h3>
-        <p className="text-xs text-slate-600">
+        <h3 className="text-sm font-semibold text-ink">Sync to planning board</h3>
+        <p className="text-xs text-ink-2">
           Creates planning items from minute action items. Already synced items are skipped.
         </p>
       </div>
-      <ul className="list-inside list-disc text-xs text-slate-700">
+      <ul className="list-inside list-disc text-xs text-ink-2">
         {candidates.map((item) => (
           <li key={item.sourceAgendaOrder}>
             Agenda {item.sourceAgendaOrder}: {item.title}
@@ -63,13 +63,13 @@ export function SyncActionsPanel({
         </form>
         <Link
           href="/admin/planning"
-          className="inline-flex h-10 items-center rounded-md border border-slate-300 px-4 text-sm font-medium text-slate-800 hover:bg-white"
+          className="inline-flex h-10 items-center rounded-md border border-line-strong px-4 text-sm font-medium text-ink hover:bg-surface"
         >
           Open planning board
         </Link>
       </div>
       {actionsSyncedAt ? (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-ink-3">
           Last synced {new Date(actionsSyncedAt).toLocaleString()}.
         </p>
       ) : null}

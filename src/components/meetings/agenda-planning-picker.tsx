@@ -15,7 +15,7 @@ type AgendaPlanningPickerProps = {
 export function AgendaPlanningPicker({ items }: AgendaPlanningPickerProps) {
   if (!items.length) {
     return (
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-3">
         No open planning items yet. Add items on the Planning board first, or type agenda lines below.
       </p>
     );
@@ -24,21 +24,21 @@ export function AgendaPlanningPicker({ items }: AgendaPlanningPickerProps) {
   return (
     <div className="space-y-2">
       <Label>Add from planning board</Label>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-ink-3">
         Selected items become agenda topics and are marked scheduled.
       </p>
-      <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-3">
+      <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-line p-3">
         {items.map((item) => (
-          <label key={item.id} className="flex items-start gap-2 text-sm text-slate-700">
+          <label key={item.id} className="flex items-start gap-2 text-sm text-ink-2">
             <input
               type="checkbox"
               name="planningItemIds"
               value={item.id}
-              className="mt-0.5 h-4 w-4 rounded border-slate-300"
+              className="mt-0.5 h-4 w-4 rounded border-line-strong"
             />
             <span>
-              <span className="font-medium text-slate-900">{item.title}</span>
-              <span className="block text-xs text-slate-500">
+              <span className="font-medium text-ink">{item.title}</span>
+              <span className="block text-xs text-ink-3">
                 {item.category} / {item.status}
                 {item.target_date ? ` / ${item.target_date}` : ""}
               </span>

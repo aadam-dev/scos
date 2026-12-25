@@ -8,7 +8,7 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="grid gap-0.5">
       <dt className="text-xs text-ink-3">{label}</dt>
-      <dd className="text-ink">{value || <span className="text-ink-3">Not set</span>}</dd>
+      <dd className="break-words [overflow-wrap:anywhere] text-ink">{value || <span className="text-ink-3">Not set</span>}</dd>
     </div>
   );
 }
@@ -31,10 +31,10 @@ export default async function ProfilePage() {
             <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-soft text-lg font-medium text-brand" aria-hidden>
               {initialsOf(profile.full_name || profile.email)}
             </span>
-            <dl className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(12rem,1fr))] gap-x-6 gap-y-4">
+            <dl className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-x-6 gap-y-4">
               <Fact label="Name" value={profile.full_name} />
               <Fact label="Email" value={profile.email} />
-              <Fact label="Role" value={titleFor(profile, committeeName)} />
+              <Fact label="Role" value={titleFor(profile, null)} />
               <Fact label="Committee" value={committeeName} />
               <Fact label="Joined" value={joined} />
               <Fact label="Target hours" value={profile.target_hours ? <span className="num">{profile.target_hours} h</span> : null} />

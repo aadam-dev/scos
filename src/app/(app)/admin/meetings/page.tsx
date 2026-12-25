@@ -1,135 +1,96 @@
-import Link from "next/link";
+import { CalendarDays } from "lucide-react";
 import { closeMeetingSession, openMeetingSession } from "@/actions/meetings";
 import { AgendaPlanningPicker } from "@/components/meetings/agenda-planning-picker";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ButtonLink, EmptyState, PageHeader, Section, StatusChip } from "@/components/workspace";
 import { getMeetings, getPlanningItemsForAgenda } from "@/lib/data";
+import { dayTime } from "@/lib/dates";
 
-type AdminMeetingsPageProps = {
-  searchParams: Promise<{ message?: string }>;
-};
+export const metadata = { title: "Manage meetings | SCOS" };
 
-export default async function AdminMeetingsPage({ searchParams }: AdminMeetingsPageProps) {
-  const [meetings, planningItems, params] = await Promise.all([
-    getMeetings(),
-    getPlanningItemsForAgenda(),
-    searchParams,
-  ]);
+const stateOf = (m: { opened_at: string | null; closed_at: string | null }) =>
+  m.closed_at ? { label: "Held", tone: "neutral" as const } : m.opened_at ? { label: "Open now", tone: "pos" as const } : { label: "Scheduled", tone: "brand" as const };
 
+export default async function ManageMeetingsPage({ searchParams }: PageProps<"/admin/meetings">) {
+  const [meetings, plans, params] = await Promise.all([getMeetings(), getPlanningItemsForAgenda(), searchParams]);
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Meeting Administration</h1>
-        <p className="text-sm text-slate-600">
-          Pull agenda items from planning, open attendance, then publish structured minutes.
-        </p>
-      </div>
-      {params.message ? <Alert variant="success">{params.message}</Alert> : null}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-4">
-        <p className="text-sm text-slate-700">
-          Planning ahead? Schedule the meeting so members are invited, can answer, and see it in the calendar.
-        </p>
-        <Link href="/meetings/new" className="inline-flex h-9 items-center rounded-md bg-blue-900 px-4 text-sm font-medium text-white hover:bg-blue-800">
-          Schedule ahead
-        </Link>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Start a meeting now</CardTitle>
-          <CardDescription>
-            Select planning items and/or type extra agenda lines. The Secretary uses the same topics when writing minutes.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form action={openMeetingSession} className="grid gap-3 md:grid-cols-2">
-            <div className="md:col-span-2">
-              <Label htmlFor="title">Meeting Title</Label>
-              <Input id="title" name="title" required />
-            </div>
-            <div>
-              <Label htmlFor="scheduledAt">Scheduled At</Label>
-              <Input id="scheduledAt" name="scheduledAt" type="datetime-local" required />
-            </div>
-            <div>
-              <Label htmlFor="location">Location</Label>
-              <Input id="location" name="location" required />
-            </div>
-            <div className="md:col-span-2">
-              <AgendaPlanningPicker items={planningItems} />
-            </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="agenda">Additional agenda lines (one per line)</Label>
-              <Textarea
-                id="agenda"
-                name="agenda"
-                rows={4}
-                placeholder={"Opening and attendance\nAny item not on the planning board"}
-              />
-            </div>
-            <div>
-              <Label htmlFor="attendanceMode">Mode</Label>
-              <Select id="attendanceMode" name="attendanceMode" defaultValue="button">
-                <option value="button">Secure button</option>
-                <option value="code">Session code</option>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="sessionMinutes">Session Minutes</Label>
-              <Input id="sessionMinutes" name="sessionMinutes" type="number" min={5} max={180} defaultValue={20} />
-            </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="sessionCode">Session Code (for code mode)</Label>
-              <Input id="sessionCode" name="sessionCode" />
-            </div>
-            <div className="md:col-span-2">
-              <FormSubmitButton pendingLabel="Opening...">Open Session</FormSubmitButton>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-3">
-        {meetings.map((meeting) => (
-          <Card key={meeting.id}>
-            <CardHeader>
-              <CardTitle>{meeting.title}</CardTitle>
-              <CardDescription>{new Date(meeting.scheduled_at).toLocaleString()}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-slate-600">{meeting.closed_at ? "Closed" : "Open or scheduled"}</p>
-              <div className="flex flex-wrap gap-2">
-                <Link
-                  href={`/meetings/${meeting.id}`}
-                  className="inline-flex h-9 items-center rounded-md border border-slate-300 px-3 text-sm font-medium text-slate-800 hover:bg-slate-50"
-                >
-                  View
-                </Link>
-                <Link
-                  href={`/admin/meetings/${meeting.id}/minutes`}
-                  className="inline-flex h-9 items-center rounded-md bg-blue-900 px-3 text-sm font-medium text-white hover:bg-blue-800"
-                >
-                  Minutes
-                </Link>
-                {!meeting.closed_at ? (
-                  <form action={closeMeetingSession}>
-                    <input type="hidden" name="meetingId" value={meeting.id} />
-                    <FormSubmitButton variant="outline" pendingLabel="Closing...">
-                      Close
-                    </FormSubmitButton>
-                  </form>
-                ) : null}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
+    <>
+      <PageHeader
+        title="Manage meetings"
+        description="Open check-in, close the meeting, then write the minutes."
+        actions={<ButtonLink href="/meetings/new">Schedule a meeting</ButtonLink>}
+      />
+      {typeof params.message === "string" ? <Alert className="mt-4">{params.message}</Alert> : null}
+      <Section id="meetings" title="Meetings">
+        {meetings.length ? (
+          <ul role="list" className="grid divide-y divide-line">
+            {meetings.map((m) => {
+              const s = stateOf(m);
+              return (
+                <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3.5 first:pt-0 last:pb-0">
+                  <div className="grid min-w-48 flex-1 gap-0.5">
+                    <span className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                      {m.title} <StatusChip label={s.label} tone={s.tone} />
+                    </span>
+                    <span className="text-xs text-ink-3">{[dayTime(m.scheduled_at), m.location].filter(Boolean).join(", ")}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {m.opened_at && !m.closed_at ? (
+                      <form action={closeMeetingSession}>
+                        <input type="hidden" name="meetingId" value={m.id} />
+                        <FormSubmitButton size="sm" pendingLabel="Closing...">Close meeting</FormSubmitButton>
+                      </form>
+                    ) : null}
+                    {m.closed_at ? <ButtonLink href={`/admin/meetings/${m.id}/minutes`} variant="secondary" size="sm">Minutes</ButtonLink> : null}
+                    <ButtonLink href={`/meetings/${m.id}`} variant="quiet" size="sm" aria-label={`Open ${m.title}`}>Open</ButtonLink>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyState icon={<CalendarDays />} title="No meetings yet">Schedule one so members are invited and can answer.</EmptyState>
+        )}
+      </Section>
+      <Section id="start" title="Start one right now" description="For a meeting nobody scheduled. Check-in opens straight away.">
+        <form action={openMeetingSession} className="grid gap-4 md:grid-cols-2">
+          <Field id="title" label="What is it called?" className="md:col-span-2">
+            <Input id="title" name="title" required />
+          </Field>
+          <Field id="scheduledAt" label="When">
+            <Input id="scheduledAt" name="scheduledAt" type="datetime-local" required />
+          </Field>
+          <Field id="location" label="Where">
+            <Input id="location" name="location" required />
+          </Field>
+          <Field id="attendanceMode" label="How people check in">
+            <Select id="attendanceMode" name="attendanceMode" defaultValue="button">
+              <option value="button">They press a button</option>
+              <option value="code">They type a code you read out</option>
+            </Select>
+          </Field>
+          <Field id="sessionCode" label="The code" hint="Only if they type a code.">
+            <Input id="sessionCode" name="sessionCode" autoComplete="off" />
+          </Field>
+          <Field id="sessionMinutes" label="Check-in stays open for (minutes)">
+            <Input id="sessionMinutes" name="sessionMinutes" type="number" min={5} max={180} defaultValue={20} />
+          </Field>
+          <Field id="agenda" label="Agenda, one item per line" className="md:col-span-2">
+            <Textarea id="agenda" name="agenda" rows={4} placeholder="Opening and attendance" />
+          </Field>
+          <div className="md:col-span-2">
+            <AgendaPlanningPicker items={plans} />
+          </div>
+          <div className="md:col-span-2">
+            <FormSubmitButton pendingLabel="Opening...">Open check-in</FormSubmitButton>
+          </div>
+        </form>
+      </Section>
+    </>
   );
 }

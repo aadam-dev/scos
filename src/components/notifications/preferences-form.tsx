@@ -29,7 +29,7 @@ export function PreferencesForm({ prefs }: { prefs: Prefs }) {
 
   return (
     <form action={action} className="grid gap-0">
-      <div aria-hidden className="hidden grid-cols-[minmax(0,1fr)_7rem_13rem] gap-4 border-b border-line px-4 pb-2 text-xs text-ink-3 sm:grid">
+      <div aria-hidden className="hidden grid-cols-[minmax(0,1fr)_6rem_18rem] gap-4 border-b border-line px-4 pb-2 text-xs text-ink-3 sm:grid">
         <span>Area</span>
         <span>In SCOS</span>
         <span>Email</span>
@@ -40,7 +40,7 @@ export function PreferencesForm({ prefs }: { prefs: Prefs }) {
           const mandatory = MANDATORY_CATEGORIES.includes(category);
           const current = prefs[category] ?? { inApp: true, email: "instant" };
           return (
-            <li key={category} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_7rem_13rem] sm:items-center sm:gap-4">
+            <li key={category} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_6rem_18rem] sm:items-center sm:gap-4">
               <div className="grid gap-0.5">
                 <p className="flex items-center gap-1.5 font-medium text-ink">
                   {meta.label}
@@ -76,7 +76,7 @@ export function PreferencesForm({ prefs }: { prefs: Prefs }) {
                       />
                       <span
                         className={cn(
-                          "inline-flex h-7 items-center rounded-full px-2.5 text-[0.75rem] text-ink-2 transition-colors duration-150",
+                          "inline-flex h-7 items-center whitespace-nowrap rounded-full px-2.5 text-[0.75rem] text-ink-2 transition-colors duration-150",
                           "peer-checked:bg-surface peer-checked:font-medium peer-checked:text-ink peer-checked:shadow-[0_1px_2px_oklch(0_0_0/0.08)]",
                           "peer-focus-visible:outline-2 peer-focus-visible:outline-[var(--focus)]",
                         )}

@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Mail, MessageSquare, ExternalLink } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "Contact | SCOS",

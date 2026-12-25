@@ -3,24 +3,24 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Workspace buttons. IOU blue is the primary action (DESIGN.md: blue is for
- * action and selection), secondary sits on the surface with a hairline, quiet
+ * Workspace buttons. The one primary action is an ink pill, as in Mirepa;
+ * IOU blue marks links, selection and measures, secondary sits on the surface with a hairline, quiet
  * is text only, danger is for the irreversible.
  */
 type Variant = "primary" | "secondary" | "quiet" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-control font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 select-none [&_svg]:size-3.5";
+  "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 select-none [&_svg]:size-3.5";
 const variants: Record<Variant, string> = {
-  primary: "bg-brand text-white hover:bg-brand-strong shadow-[0_1px_2px_oklch(0_0_0/0.12)] dark:text-[oklch(0.16_0.02_260)]",
+  primary: "bg-ink text-bg hover:opacity-90 shadow-[0_1px_2px_oklch(0_0_0/0.12)]",
   secondary: "bg-surface text-ink border border-line hover:border-line-strong hover:bg-surface-2",
   quiet: "text-ink-2 hover:text-ink hover:bg-surface-2",
   danger: "bg-neg text-white hover:opacity-90",
 };
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-[0.8125rem]",
-  md: "h-9 px-3.5 text-sm",
+  sm: "h-8 px-3.5 text-[0.8125rem]",
+  md: "h-9 px-4 text-sm",
   lg: "h-11 px-5 text-[0.9375rem]",
 };
 

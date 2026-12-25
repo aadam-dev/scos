@@ -35,18 +35,18 @@ export function StructuredMinutesForm({
     <form className="space-y-6">
       <input type="hidden" name="meetingId" value={meetingId} />
 
-      <section className="rounded-lg border border-slate-200 bg-white p-4">
-        <h2 className="text-sm font-semibold text-slate-900">Attendees present</h2>
-        <p className="mb-3 text-xs text-slate-600">Select members who attended this meeting.</p>
+      <section className="rounded-card border border-line bg-surface p-4">
+        <h2 className="text-sm font-semibold text-ink">Attendees present</h2>
+        <p className="mb-3 text-xs text-ink-2">Select members who attended this meeting.</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {members.map((member) => (
-            <label key={member.id} className="flex items-center gap-2 text-sm text-slate-700">
+            <label key={member.id} className="flex items-center gap-2 text-sm text-ink-2">
               <input
                 type="checkbox"
                 name="attendeesPresent"
                 value={member.id}
                 defaultChecked={attendeesPresent.includes(member.id)}
-                className="h-4 w-4 rounded border-slate-300"
+                className="h-4 w-4 rounded border-line-strong"
               />
               {member.full_name}
             </label>
@@ -57,9 +57,9 @@ export function StructuredMinutesForm({
       {items.map((item, index) => (
         <section
           key={item.order}
-          className="space-y-3 rounded-lg border border-slate-200 bg-white p-4"
+          className="space-y-3 rounded-card border border-line bg-surface p-4"
         >
-          <h2 className="text-sm font-semibold text-slate-900">
+          <h2 className="text-sm font-semibold text-ink">
             {item.order}. {item.topic}
           </h2>
           <input type="hidden" name={`topic-${index}`} value={item.topic} />
@@ -120,7 +120,7 @@ export function StructuredMinutesForm({
         </section>
       ))}
 
-      <section className="rounded-lg border border-slate-200 bg-white p-4">
+      <section className="rounded-card border border-line bg-surface p-4">
         <Label htmlFor="closingNotes">Closing notes</Label>
         <Textarea
           id="closingNotes"

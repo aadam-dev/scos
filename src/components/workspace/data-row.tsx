@@ -83,7 +83,7 @@ export function DataList({
           <span />
         </div>
       ) : null}
-      <ul role="list" aria-label={label} className="data-row-body divide-y divide-line">
+      <ul role="list" aria-label={label} className="data-row-body soft-rows">
         {children}
       </ul>
     </div>

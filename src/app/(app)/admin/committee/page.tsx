@@ -1,27 +1,32 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ButtonLink, PageHeader, Section } from "@/components/workspace";
 import { getCommitteeSettings } from "@/lib/data";
+import { longDate } from "@/lib/dates";
 
-export default async function AdminCommitteePage() {
-  const committee = await getCommitteeSettings();
+export const metadata = { title: "Committee profile | SCOS" };
 
+export default async function CommitteeProfilePage() {
+  const c = await getCommitteeSettings();
+  const facts: [string, string | null | undefined][] = [
+    ["Name", c?.name],
+    ["Where we are", c?.location],
+    ["Chair", c?.chair_name],
+    ["Secretary", c?.secretary_name],
+    ["Semester starts", c?.semester_start ? longDate(c.semester_start) : null],
+    ["Semester ends", c?.semester_end ? longDate(c.semester_end) : null],
+  ];
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Committee Settings</h1>
-        <p className="text-sm text-slate-600">Review branding, signatories, and reporting period.</p>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>{committee?.name ?? "Committee"}</CardTitle>
-          <CardDescription>{committee?.location ?? "Location not configured"}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 text-sm text-slate-700 sm:grid-cols-2">
-          <p>Chair: {committee?.chair_name ?? "Not set"}</p>
-          <p>Secretary: {committee?.secretary_name ?? "Not set"}</p>
-          <p>Semester Start: {committee?.semester_start ?? "Not set"}</p>
-          <p>Semester End: {committee?.semester_end ?? "Not set"}</p>
-        </CardContent>
-      </Card>
-    </div>
+    <>
+      <PageHeader title="Committee profile" description="These details are printed on every report and certificate." actions={<ButtonLink href="/admin/handover" variant="secondary">Hand over</ButtonLink>} />
+      <Section id="details" title="On our reports" description="Your IOU officer changes these." className="max-w-3xl">
+        <dl className="grid divide-y divide-line">
+          {facts.map(([label, value]) => (
+            <div key={label} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[12rem_minmax(0,1fr)]">
+              <dt className="text-[0.8125rem] text-ink-3">{label}</dt>
+              <dd className="text-sm">{value ?? <span className="text-ink-3">Not set</span>}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+    </>
   );
 }

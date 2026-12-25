@@ -1,60 +1,100 @@
 import Link from "next/link";
-import { listCommitteeHealth } from "@/actions/officer";
-import { CommitteesMap } from "@/components/map/committees-map";
-import { EmptyState } from "@/components/ui/empty-state";
-import { StatusChip } from "@/components/ui/status-chip";
-import { getCommitteeMapItems } from "@/lib/committee-map";
+import { Check, X } from "lucide-react";
+import { CommitteeTable } from "@/components/officer/committee-table";
+import { AreaChart, ButtonLink, EmptyState, Metric, MetricGroup, PageHeader, Section, Segmented, StatusChip } from "@/components/workspace";
+import { hours, monthName, plural, shortDate } from "@/lib/dates";
+import { monthsFor } from "@/lib/home";
+import { requireOfficerProfile } from "@/lib/officer";
+import { loadProgramme } from "@/lib/programme";
+import { pct } from "@/lib/standing";
 
-export const metadata = { title: "Committees - Officer console" };
+export const metadata = { title: "Committees | SCOS" };
 
-const healthTone = { healthy: "pos", quiet: "warn", dormant: "neg" } as const;
-const healthLabel = { healthy: "Active", quiet: "Quiet 30+ days", dormant: "No activity yet" } as const;
+const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "watch", label: "Needs a word" },
+  { key: "quiet", label: "Gone quiet" },
+  { key: "well", label: "Going well" },
+];
 
-export default async function OfficerCommitteesPage() {
-  const [mapItems, health] = await Promise.all([getCommitteeMapItems(), listCommitteeHealth()]);
+export default async function OfficerCommitteesPage({ searchParams }: PageProps<"/officer/committees">) {
+  const [, params, programme] = await Promise.all([requireOfficerProfile(), searchParams, loadProgramme()]);
+  const { active, waiting, reportOf, reports } = programme;
+  const show = FILTERS.find((f) => f.key === params.show)?.key ?? "all";
+  const list = show === "all" ? active : active.filter((a) => a.standing.key === show);
+  const open = typeof params.c === "string" ? active.find((a) => (a.row.slug ?? a.row.committee_id) === params.c) : undefined;
+  const months = open ? await monthsFor(open.row.committee_id) : [];
+  const report = open ? reports.find((r) => r.committee_id === open.row.committee_id) : undefined;
 
   return (
     <>
-      <div>
-        <h1 className="heading-3 text-ink-900">Committees</h1>
-        <p className="body-small mt-1 text-ink-600">
-          Every Student Committee, on the map and in a list. Placeholders are marked until a real chair
-          is confirmed.
-        </p>
-      </div>
+      <PageHeader title="Committees" description="Every Student Committee side by side. Open one to see its semester and what is holding it back." />
 
-      <CommitteesMap
-        committees={mapItems}
-        className="relative h-[460px] w-full overflow-hidden rounded-[22px] border border-border"
-      />
+      {open ? (
+        <Section
+          id="committee"
+          title={open.row.name}
+          description={[open.row.city, open.row.country].filter(Boolean).join(", ")}
+          actions={
+            <>
+              <StatusChip label={open.standing.label} tone={open.standing.tone} />
+              {report && report.status !== "draft" ? <ButtonLink href={`/officer/awareness/${report.id}`} variant="secondary" size="sm">Awareness report</ButtonLink> : null}
+              <ButtonLink href="/officer/committees" variant="quiet" size="sm">
+                <X aria-hidden /> Close
+              </ButtonLink>
+            </>
+          }
+        >
+          <MetricGroup>
+            <Metric label="Hours claimed" value={hours(Number(open.row.minutes_claimed))} context={plural(Number(open.row.logs), "log")} />
+            <Metric label="On course" value={`${open.row.members_on_track}/${open.row.members}`} context="Members for 10 hours" />
+            <Metric label="Attendance" value={pct(Number(open.row.attendance_present), Number(open.row.attendance_expected)) ?? "—"} unit="%" context="60% needed" />
+            <Metric label="Meetings held" value={open.row.meetings_held} context={open.row.last_meeting_on ? `Last on ${shortDate(open.row.last_meeting_on)}` : "None yet"} />
+          </MetricGroup>
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <AreaChart label={`Hours claimed each month by ${open.row.name}`} points={months.map((m) => ({ label: monthName(m.month), value: Math.round(Number(m.minutes_claimed) / 6) / 10 }))} format={(n) => `${n} h`} height={190} />
+            <div className="grid content-start gap-2">
+              <h3 className="text-sm font-semibold">{open.standing.reasons.length ? "What to ask about" : "Every rule is met"}</h3>
+              {open.standing.reasons.length ? (
+                <ul role="list" className="grid gap-1.5 text-[0.8125rem] text-ink-2">
+                  {open.standing.reasons.map((r) => (
+                    <li key={r} className="flex items-start gap-2">
+                      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-warn" aria-hidden />
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="flex items-center gap-2 text-[0.8125rem] text-ink-2">
+                  <Check className="size-4 text-pos" aria-hidden /> Meetings, service, attendance and evidence are all where they should be.
+                </p>
+              )}
+            </div>
+          </div>
+        </Section>
+      ) : null}
 
-      {health.length === 0 ? (
-        <EmptyState
-          title="No committee records available"
-          description="Showing seeded map locations only. Committee rows will list here once they are readable to your role."
-        />
-      ) : (
-        <div className="workspace-card divide-y divide-[color:var(--line,#e5e7eb)]">
-          {health.map((committee) => (
-            <div key={committee.committeeId} className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div>
-                {committee.slug ? (
-                  <Link href={`/committees/${committee.slug}`} className="font-medium text-ink-900 underline-offset-2 hover:underline">
-                    {committee.name}
+      <Section id="all" title="Side by side" description={plural(list.length, "active committee")} actions={<Segmented label="Show" items={FILTERS.map((f) => ({ href: f.key === "all" ? "/officer/committees" : `/officer/committees?show=${f.key}`, label: f.label, current: f.key === show }))} />}>
+        {list.length ? <CommitteeTable items={list} reports={reportOf} /> : <EmptyState title="None right now">No active committee is in this group.</EmptyState>}
+      </Section>
+
+      {waiting.length ? (
+        <Section id="not-started" title="Not started yet" description="On the programme's list, with no members or records this semester.">
+          <ul role="list" className="flex flex-wrap gap-2">
+            {waiting.map(({ row }) => (
+              <li key={row.committee_id}>
+                {row.slug ? (
+                  <Link href={`/committees/${row.slug}`} className="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[0.8125rem] text-ink-2 transition-colors hover:text-ink">
+                    {row.name.replace(/ Student Committee$/, "")}
                   </Link>
                 ) : (
-                  <p className="font-medium text-ink-900">{committee.name}</p>
+                  <span className="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[0.8125rem] text-ink-2">{row.name}</span>
                 )}
-                <p className="text-sm text-ink-600">
-                  {committee.activeMembers} active · {committee.openReports} open report
-                  {committee.openReports === 1 ? "" : "s"}
-                </p>
-              </div>
-              <StatusChip label={healthLabel[committee.status]} tone={healthTone[committee.status]} />
-            </div>
-          ))}
-        </div>
-      )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
     </>
   );
 }

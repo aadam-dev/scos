@@ -95,7 +95,7 @@ export default async function AwarenessReportPage() {
         }
       />
 
-      <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-4 grid gap-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-panel bg-panel px-4 py-3 text-[0.875rem]">
           <StatusChip label={stage.label} tone={stage.tone} />
           <span className="text-ink-2">
@@ -275,7 +275,7 @@ function SignOffPanel({
     <aside className="rounded-panel bg-panel p-1.5" aria-label="Sign-off">
       <div className="grid gap-3 rounded-card bg-surface p-4 shadow-card">
         <p className="text-sm font-semibold text-ink">Before it goes to the officers</p>
-        <ul className="grid gap-1.5 text-[0.8125rem]">
+        <ul className="grid gap-x-6 gap-y-1.5 text-[0.8125rem] sm:grid-cols-2 xl:grid-cols-3">
           {check.items.map((i) => (
             <li key={i.key} className="flex items-start gap-2">
               {i.ok ? (
@@ -321,7 +321,7 @@ function SignOffPanel({
           )
         ) : curator ? (
           <ActionForm action={requestChairReview} className="grid gap-2">
-            <WButton type="submit" size="sm" disabled={!check.ready}>
+            <WButton type="submit" size="sm" className="w-fit" disabled={!check.ready}>
               Send to the chair for sign-off
             </WButton>
             {blocking.length ? (

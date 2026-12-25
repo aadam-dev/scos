@@ -1,0 +1,266 @@
+-- Demonstration data: nine committees at different stages of a semester, so
+-- every screen has something true to show. People and records are made up.
+--
+--   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/demo-seed.sql
+--
+-- Refuses to run where there is a real person: any profile outside
+-- @demo.scos.app stops it. Dates are relative to today, so it never looks old.
+-- Safe to run again: it clears only what it made (ids starting d3e0).
+
+begin;
+
+do $$
+begin
+  if exists (select 1 from public.profiles where email not like '%@demo.scos.app') then
+    raise exception 'This database has real people in it. The demo data is for an empty or demo-only database.';
+  end if;
+end $$;
+
+-- Triggers off while history is written: they would notify people about it.
+set local session_replication_role = replica;
+
+-- A stable id per thing: d3e0, then a hash of its name.
+create function pg_temp.did(name text) returns uuid language sql immutable as
+$$ select ('d3e0' || substr(md5(name), 5))::uuid $$;
+-- A stable 0..1 "random" number, so every run tells the same story.
+create function pg_temp.r(name text) returns float8 language sql immutable as
+$$ select ('x' || substr(md5(name || '#'), 1, 7))::bit(28)::int / 268435455.0 $$;
+
+-- Clear the last run.
+do $$
+declare t text;
+begin
+  foreach t in array array['awareness_entries','awareness_report_sections','awareness_reports','awareness_cycles','event_rsvps','events','announcements',
+    'planning_items','meeting_resolutions','meeting_minutes','attendance','meeting_participants','meetings','activity_media','hours_log','activity_participants',
+    'activities','finance_entries','membership_requests','notifications']
+  loop
+    execute format('delete from public.%I where id::text like ''d3e0%%''', t);
+  end loop;
+end $$;
+
+-- ── Committees ───────────────────────────────────────────────────────────────
+update public.committees set
+  semester_start = (date_trunc('month', current_date) - interval '3 months')::date,
+  semester_end = (date_trunc('month', current_date) + interval '2 months' - interval '1 day')::date;
+
+create temp table c (slug text, id uuid, city text, people int, energy float8, care float8, last_seen int) on commit drop;
+-- energy: how much they do. care: how well they keep records. last_seen: days since anything happened.
+insert into c (city, people, energy, care, last_seen) values
+  ('Accra', 14, 0.95, 0.93, 1), ('Lagos', 12, 0.9, 0.9, 3), ('Nairobi', 10, 0.85, 0.95, 5), ('Kuala Lumpur', 9, 0.8, 0.88, 4),
+  ('London', 8, 0.7, 0.6, 9), ('Dakar', 7, 0.55, 0.85, 12), ('Jakarta', 9, 0.6, 0.55, 20), ('Cairo', 6, 0.45, 0.7, 52), ('Dhaka', 5, 0.35, 0.5, 61);
+update c set id = k.id, slug = k.slug from public.committees k where k.city = c.city or k.name ilike c.city || ' %';
+delete from c where id is null;
+update public.committees k set is_active = true, is_placeholder = false from c where c.id = k.id;
+
+-- ── People ───────────────────────────────────────────────────────────────────
+create temp table p (id uuid, email text, name text, committee uuid, city text, role text, pos text, platform text, n int, effort float8) on commit drop;
+insert into p
+select pg_temp.did('person:' || c.city || i), lower(replace(nm, ' ', '.')) || '.' || lower(replace(c.city, ' ', '')) || i || '@demo.scos.app', nm, c.id, c.city,
+  case i when 1 then 'chair' when 2 then 'secretary' else 'member' end,
+  case i when 3 then 'treasurer' when 4 then 'events' when 5 then 'outreach' else 'none' end, 'member', i,
+  least(1.15, c.energy * (0.45 + 0.8 * pg_temp.r('effort' || c.city || i)))
+from c, generate_series(1, 14) i,
+  lateral (select (array['Yusuf','Mariam','Ibrahim','Zainab','Abdul','Khadija','Salma','Bilal','Aisha','Hamza','Rukaya','Idris','Safiya','Musa','Halima','Omar','Nana','Farida'])[1 + floor(pg_temp.r('f' || c.city || i) * 18)::int % 18]
+    || ' ' || (array['Osei','Bello','Njoroge','Rahman','Owusu','Diop','Hassan','Karim','Addo','Sesay','Ansah','Lawal','Iddrisu','Yeboah','Siddiq','Mohammed'])[1 + floor(pg_temp.r('l' || c.city || i) * 16)::int % 16] as nm) x
+where i <= c.people and not (c.city = 'Accra' and i in (1, 3, 6));
+-- The four people you can sign in as belong to Accra and keep their own accounts if they have them.
+insert into p
+select coalesce((select id from public.profiles q where q.email = v.email), pg_temp.did('persona:' || v.email)), v.email, v.name, (select id from c where city = 'Accra'), 'Accra', v.role, v.pos, v.platform, v.n, v.effort
+from (values
+  ('kwame.boateng@demo.scos.app', 'Kwame Boateng', 'chair', 'none', 'member', 1, 1.05),
+  ('fatima.diallo@demo.scos.app', 'Fatima Diallo', 'member', 'treasurer', 'member', 3, 0.9),
+  ('amina.mensah@demo.scos.app', 'Amina Mensah', 'member', 'none', 'member', 6, 0.82),
+  ('sister.noor@demo.scos.app', 'Sister Noor', 'member', 'none', 'officer', 99, 0)) v(email, name, role, pos, platform, n, effort);
+
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
+  confirmation_token, recovery_token, email_change, email_change_token_new)
+select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', email, '', now(), now(), now(),
+  '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', name), '', '', '', '' from p
+on conflict (id) do nothing;
+
+insert into public.profiles (id, email, full_name, committee_id, role, position, platform_role, membership_status, joined_date, target_hours, orientation_completed_at, academy_quiz_passed_at, academy_quiz_score)
+select id, email, name, committee, role::public.committee_role, pos::public.committee_position, platform::public.platform_role, 'active',
+  current_date - (120 + 40 * (n % 9)), 10, now() - interval '80 days', case when n % 3 = 0 then null else now() - interval '70 days' end, case when n % 3 = 0 then null else 80 + n % 20 end from p
+on conflict (id) do update set full_name = excluded.full_name, committee_id = excluded.committee_id, role = excluded.role, position = excluded.position,
+  platform_role = excluded.platform_role, membership_status = 'active', orientation_completed_at = excluded.orientation_completed_at,
+  academy_quiz_passed_at = excluded.academy_quiz_passed_at, tour_progress = '{}'::jsonb;
+
+update public.committees k set chair_name = p.name from p where p.committee = k.id and p.role = 'chair';
+update public.committees k set secretary_name = p.name from p where p.committee = k.id and p.role = 'secretary';
+
+-- ── Service logs ─────────────────────────────────────────────────────────────
+create temp table w (id uuid, pid uuid, committee uuid, d date, mins int, k int, care float8, city text) on commit drop;
+insert into w
+select pg_temp.did('log:' || p.id || i), p.id, p.committee, (current_date - c.last_seen - floor((i - 1) * 9.5 + 7 * pg_temp.r('day' || p.id || i))::int)::date,
+  30 * (2 + floor(4 * pg_temp.r('min' || p.id || i))::int), 1 + floor(12 * pg_temp.r('kind' || p.id || i))::int % 12, c.care, p.city
+from p join c on c.id = p.committee, generate_series(1, 14) i
+where p.platform <> 'officer' and i <= round(10 * p.effort);
+delete from w using public.committees k where k.id = w.committee and w.d < k.semester_start - 60;
+
+insert into public.activities (id, committee_id, title, date, category, description, duration_minutes, location, participation_type, created_by, status, lifecycle_status, submitted_to_iou_at, created_at)
+select w.id, w.committee, t.title, w.d, t.cat, t.descr, w.mins, case when t.online then 'Online' else w.city end, (case when t.online then 'virtual' else 'on_ground' end)::public.activity_participation_type, w.pid,
+  (case when w.d < current_date - 45 then 'approved' else 'pending' end)::public.activity_status,
+  (case when w.d < current_date - 45 then 'iou_reviewed' when w.d < current_date - 21 then 'submitted_to_iou' else 'logged' end)::public.log_lifecycle_status,
+  case when w.d < current_date - 21 then w.d + 14 end, w.d::timestamptz + interval '18 hours'
+from w join (values
+  (1, 'Weekend reading club for children', 'Teaching', 'Read with a group of eight to twelve year olds and helped them choose books to take home.', false),
+  (2, 'Beach clean-up with the youth group', 'Environment', 'Cleared plastic from the shoreline and sorted it for recycling.', false),
+  (3, 'Friday welcome desk at the mosque', 'Community', 'Greeted visitors, handed out programme leaflets and answered questions.', false),
+  (4, 'Food parcels for families', 'Relief', 'Packed and delivered parcels to families on the district list.', false),
+  (5, 'Online tutoring in mathematics', 'Teaching', 'One-to-one help for two students preparing for exams.', true),
+  (6, 'Hospital visit and gift bags', 'Community', 'Visited the children''s ward and gave out gift bags.', false),
+  (7, 'Newsletter writing and design', 'Media', 'Wrote two articles and laid out the monthly newsletter.', true),
+  (8, 'Blood donation drive', 'Health', 'Registered donors and kept the queue moving.', false),
+  (9, 'Quran circle for beginners', 'Teaching', 'Led a weekly circle for adult beginners.', true),
+  (10, 'Tree planting at the school', 'Environment', 'Planted and staked seedlings along the school fence.', false),
+  (11, 'New student phone calls', 'Outreach', 'Called new students to welcome them and explain the committee.', true),
+  (12, 'Careers talk for final-year pupils', 'Outreach', 'Spoke about online study and answered questions.', false)) t(k, title, cat, descr, online) on t.k = w.k;
+
+insert into public.activity_participants (id, activity_id, member_id, submitted_minutes, claimed_minutes, approved_minutes)
+select pg_temp.did('part:' || id), id, pid, mins, mins, case when d < current_date - 45 then mins else 0 end from w;
+insert into public.hours_log (id, member_id, source_type, source_id, minutes, logged_at, semester_key)
+select pg_temp.did('hours:' || w.id), w.pid, 'activity', w.id, w.mins, w.d::timestamptz + interval '18 hours', k.semester_start::text || '_' || k.semester_end::text
+from w join public.committees k on k.id = w.committee;
+insert into public.activity_media (id, activity_id, storage_path, mime_type, uploaded_by, uploaded_at)
+select pg_temp.did('media:' || id), id, 'demo/' || id || '.jpg', 'image/jpeg', pid, d::timestamptz + interval '19 hours' from w where pg_temp.r('ev' || id) < care;
+
+-- ── Meetings, attendance and minutes ─────────────────────────────────────────
+create temp table m (id uuid, committee uuid, city text, at timestamptz, title text, cat text, status text, i int) on commit drop;
+insert into m
+select pg_temp.did('meet:' || c.city || i), c.id, c.city, (current_date - c.last_seen - 2 - (i - 1) * case when c.energy > 0.8 then 14 else 24 end)::timestamptz + interval '18 hours',
+  (array['Executive meeting','General meeting','Outreach planning','Executive meeting','Awareness Month planning','General meeting'])[i], (array['executive','general','working_group','executive','working_group','general'])[i], 'completed', i
+from c, generate_series(1, 6) i where i <= ceil(6 * c.energy);
+insert into m
+select pg_temp.did('next:' || c.city || i), c.id, c.city, (current_date + i * 5 + 1)::timestamptz + interval '18 hours 30 minutes', (array['Executive meeting','General meeting','Finance review'])[i], (array['executive','general','finance'])[i], 'scheduled', 10 + i
+from c, generate_series(1, 3) i where c.last_seen < 30 and i <= ceil(3 * c.energy);
+
+insert into public.meetings (id, committee_id, title, description, category, status, scheduled_at, ends_at, timezone, provider, location, join_url, visibility, chair_id, secretary_id, created_by, opened_at, closed_at, attendance_mode, agenda_items)
+select m.id, m.committee, m.title, 'Progress since last time, what is coming up and who is doing what.', m.cat, m.status, m.at, m.at + interval '75 minutes', 'Africa/Accra',
+  case when m.i % 2 = 0 then 'in_person' else 'link' end, case when m.i % 2 = 0 then m.city || ' community centre' end, case when m.i % 2 = 1 then 'https://meet.example.org/scos-demo' end, 'committee',
+  (select id from p where p.committee = m.committee and role = 'chair' limit 1), (select id from p where p.committee = m.committee and role = 'secretary' limit 1), (select id from p where p.committee = m.committee and role = 'chair' limit 1),
+  case when m.status = 'completed' then m.at end, case when m.status = 'completed' then m.at + interval '70 minutes' end, 'code', '[]'::jsonb
+from m;
+insert into public.meeting_participants (id, meeting_id, profile_id, role, rsvp, invited_at, responded_at)
+select pg_temp.did('inv:' || m.id || p.id), m.id, p.id, case when p.role in ('chair', 'secretary') then p.role else 'member' end,
+  case when m.status = 'completed' or p.role = 'chair' then 'accepted' when p.email like 'amina.%' and m.i = 11 then 'accepted' when p.email like 'amina.%' then 'pending'
+    when pg_temp.r('rs' || m.id || p.id) < 0.6 then 'accepted' when pg_temp.r('rs' || m.id || p.id) < 0.72 then 'declined' else 'pending' end, m.at - interval '10 days', m.at - interval '7 days'
+from m join p on p.committee = m.committee and p.platform <> 'officer';
+insert into public.attendance (id, meeting_id, member_id, status, marked_via, source, marked_at)
+select pg_temp.did('att:' || m.id || p.id), m.id, p.id,
+  (case when pg_temp.r('at' || m.id || p.id) < 0.42 + 0.5 * p.effort then 'present' when pg_temp.r('at' || m.id || p.id) > 0.94 then 'excused' else 'absent' end)::public.attendance_status, 'code', 'code', m.at + interval '4 minutes'
+from m join p on p.committee = m.committee and p.platform <> 'officer' where m.status = 'completed';
+
+insert into public.meeting_minutes (id, meeting_id, summary, decisions, status, created_by, prepared_by, submitted_at, approved_by, approved_at, published_at, version, structured_minutes)
+select pg_temp.did('min:' || m.id), m.id, 'The team went through progress since the last meeting, agreed the plan for the coming weeks and shared out the work.', 'Agreed as recorded.',
+  case when m.city = 'Accra' and m.i = 2 then 'submitted' else 'published' end,
+  s.id, s.id, m.at + interval '1 day', case when m.city = 'Accra' and m.i = 2 then null else ch.id end,
+  case when m.city = 'Accra' and m.i = 2 then null else m.at + interval '2 days' end, case when m.city = 'Accra' and m.i = 2 then null else m.at + interval '2 days' end, 1, '{}'::jsonb
+from m join p s on s.committee = m.committee and s.role = 'secretary' join p ch on ch.committee = m.committee and ch.role = 'chair' where m.status = 'completed' and not (m.i = 1);
+insert into public.meeting_resolutions (id, meeting_id, committee_id, agenda_order, seq, text, minutes_version)
+select pg_temp.did('res:' || m.id || n), m.id, m.committee, n, n, (array['Run the reading club every Saturday until the end of term.','Set aside GHS 600 for Awareness Month printing.','Ask three schools to host a careers talk in January.','Publish the newsletter on the first Friday of each month.','Pair every new member with a buddy for their first month.'])[1 + (m.i + n) % 5], 1
+from m, generate_series(1, 2) n where m.status = 'completed' and m.i between 3 and 5;
+
+-- ── Planning ─────────────────────────────────────────────────────────────────
+insert into public.planning_items (id, committee_id, title, category, description, status, owner_id, target_date, location, expected_minutes, created_by)
+select pg_temp.did('plan:' || c.city || t.k), c.id, t.title, t.cat, t.descr, t.st::public.planning_status,
+  coalesce((select id from p where p.committee = c.id and p.n = t.who limit 1), (select id from p where p.committee = c.id and role = 'chair' limit 1)), current_date + t.due, c.city, t.mins, (select id from p where p.committee = c.id and role = 'chair' limit 1)
+from c, (values
+  (1, 'Book the hall for the open day', 'Events', 'Confirm the date, the price and the number of chairs.', 'active', 6, 3, 60),
+  (2, 'Print the Awareness Month posters', 'Awareness', 'Two sizes, thirty of each. Ask for three quotes.', 'active', 5, -2, 90),
+  (3, 'Careers talk at the senior high school', 'Outreach', 'Agree the date with the head and find two speakers.', 'scheduled', 5, 18, 120),
+  (4, 'January newsletter', 'Media', 'Four short articles and one page of photos.', 'planned', 6, 12, 180),
+  (5, 'Buddy list for new members', 'Members', 'Match every new member with someone who has been here a year.', 'planned', 2, 21, 45),
+  (6, 'Community iftar', 'Events', 'Start with the venue and the cooks.', 'idea', 4, 60, 300),
+  (7, 'Reading club, autumn term', 'Teaching', 'Every Saturday morning at the library.', 'completed', 6, -20, 600),
+  (8, 'Beach clean-up', 'Environment', 'With the youth group.', 'completed', 4, -34, 180)) t(k, title, cat, descr, st, who, due, mins);
+
+-- ── Events ───────────────────────────────────────────────────────────────────
+insert into public.events (id, committee_id, title, summary, event_type, status, starts_at, ends_at, timezone, location, join_url, hours_suggest, published, created_by)
+select pg_temp.did('event:' || t.k), (select id from c where city = t.city), t.title, t.summary, t.kind::public.event_type, case when t.d < 0 then 'completed' else 'scheduled' end::public.event_status,
+  (current_date + t.d)::timestamptz + interval '16 hours', (current_date + t.d)::timestamptz + interval '18 hours', 'Africa/Accra', t.loc, t.url, 2, true, (select id from p where email = 'kwame.boateng@demo.scos.app')
+from (values
+  (1, 'Accra', 'Open day for new students', 'Meet the committee, see the projects and sign up for one.', 'social', 9, 'Accra community centre', null),
+  (2, 'Accra', 'Webinar: studying well while working', 'Three students share how they plan a week.', 'webinar', 4, null, 'https://meet.example.org/scos-demo'),
+  (3, 'Accra', 'First-aid training', 'A morning with the Red Cross. Certificates on the day.', 'training', 23, 'Osu library', null),
+  (4, 'Lagos', 'Community clean-up morning', 'Gloves and bags provided.', 'outreach', 6, 'Lagos Island', null),
+  (5, 'Nairobi', 'Awareness Month showcase', 'What each team did, in five minutes each.', 'social', 14, 'Nairobi', null),
+  (6, 'Accra', 'Food parcel packing', 'We packed 140 parcels.', 'outreach', -12, 'Accra', null)) t(k, city, title, summary, kind, d, loc, url)
+where exists (select 1 from c where c.city = t.city);
+insert into public.event_rsvps (id, event_id, profile_id, status)
+select pg_temp.did('rsvp:' || e.id || p.id), e.id, p.id, 'going' from public.events e join p on p.committee = e.committee_id
+where e.id::text like 'd3e0%' and p.platform <> 'officer' and pg_temp.r('go' || e.id || p.id) < 0.65;
+
+insert into public.announcements (id, scope, committee_id, title, body, created_by, published_at)
+select pg_temp.did('ann:' || t.k), t.scope, case when t.scope = 'committee' then (select id from c where city = 'Accra') end, t.title, t.body, (select id from p where email = t.by), now() - t.ago * interval '1 day'
+from (values
+  (1, 'global', 'Awareness Month reports are due soon', 'Please check that every section has evidence before you submit. If you are stuck, reply to your officer early.', 'sister.noor@demo.scos.app', 2),
+  (2, 'committee', 'Open day: volunteers needed', 'We need six people to greet visitors and two to run the sign-up table. Tell Kwame if you can help.', 'kwame.boateng@demo.scos.app', 1),
+  (3, 'committee', 'Reading club moves to 10 a.m.', 'From this Saturday we start at ten so the little ones are awake.', 'kwame.boateng@demo.scos.app', 8)) t(k, scope, title, body, by, ago);
+
+-- ── Money ────────────────────────────────────────────────────────────────────
+insert into public.finance_entries (id, committee_id, campaign, entry_type, amount, currency, note, receipt_path, created_by, created_at)
+select pg_temp.did('fin:' || t.k), (select id from c where city = 'Accra'), t.camp, t.kind, t.amt, 'GHS', t.note, case when t.rec then 'demo/receipt-' || t.k || '.jpg' end, (select id from p where email = 'fatima.diallo@demo.scos.app'), now() - t.ago * interval '1 day'
+from (values
+  (1, 'Members'' contributions', 'in', 1450, 'September collection', true, 92), (2, 'Reading club', 'out', 320, 'Books, 24 copies', true, 84), (3, 'Members'' contributions', 'in', 1280, 'October collection', true, 61),
+  (4, 'Beach clean-up', 'out', 210, 'Gloves and bags', true, 55), (5, 'Food parcels', 'in', 3200, 'Donation from the mosque', true, 40), (6, 'Food parcels', 'out', 2740, 'Rice, oil, tins', true, 36),
+  (7, 'Members'' contributions', 'in', 1390, 'November collection', true, 30), (8, 'Awareness Month', 'out', 460, 'Poster printing, first batch', false, 11), (9, 'Awareness Month', 'out', 185, 'Transport to schools', false, 6),
+  (10, 'Members'' contributions', 'in', 1510, 'December collection', true, 5), (11, 'Open day', 'out', 600, 'Hall deposit', true, 2)) t(k, camp, kind, amt, note, rec, ago);
+
+-- ── Awareness Month ──────────────────────────────────────────────────────────
+insert into public.awareness_cycles (id, title, theme, starts_on, ends_on, deadline, opened_by, created_at)
+values (pg_temp.did('cycle'), 'Awareness Month ' || extract(year from current_date), 'Caring for our neighbours', current_date - 38, current_date - 8, (current_date + 6)::timestamptz + interval '23 hours', (select id from p where platform = 'officer'), now());
+insert into public.awareness_reports (id, cycle_id, committee_id, status, internal_status, submitted_at, reviewed_at, reviewed_by, officer_notes, lessons, deadline_override, prepared_by, reach)
+select pg_temp.did('aw:' || c.city), pg_temp.did('cycle'), c.id, t.st::public.awareness_report_status, case when t.st in ('submitted', 'accepted') then 'ready' else 'compiling' end,
+  case when t.st <> 'draft' then now() - t.ago * interval '1 day' end, case when t.st in ('accepted', 'returned') then now() - (t.ago - 1) * interval '1 day' end, case when t.st in ('accepted', 'returned') then (select id from p where platform = 'officer') end,
+  t.note, 'Starting earlier with the schools made the biggest difference.', case when t.late then (current_date - 3)::timestamptz end, (select id from p where p.committee = c.id and role = 'secretary' limit 1), jsonb_build_object('people', t.reach)
+from c join (values ('Accra', 'draft', 0, null, false, 640), ('Lagos', 'submitted', 2, null, false, 910), ('Nairobi', 'accepted', 6, 'Clear and well evidenced. Thank you.', false, 780), ('Kuala Lumpur', 'accepted', 5, 'A strong set of photographs.', false, 520),
+  ('London', 'returned', 4, 'Please add photos for the two school visits, and say how you counted the people reached.', false, 300), ('Dakar', 'submitted', 1, null, false, 410), ('Jakarta', 'draft', 0, null, false, 0), ('Cairo', 'draft', 0, null, true, 0)) t(city, st, ago, note, late, reach) on t.city = c.city;
+
+insert into public.awareness_entries (id, cycle_id, committee_id, kind, title, reach_estimate, status, author_id)
+select pg_temp.did('entry:' || c.city || t.k), pg_temp.did('cycle'), c.id, t.kind, t.title, t.reach, 'ready', (select id from p where p.committee = c.id and p.n = t.k limit 1)
+from c, (values (2, 'team_activity', 'School visit: caring for our neighbours', 180), (4, 'team_activity', 'Street stall outside the market', 240), (5, 'individual_outreach', 'Talk with my study group', 14), (1, 'promo_post', 'Poster shared on our page', 206)) t(k, kind, title, reach)
+where exists (select 1 from public.awareness_reports r where r.id = pg_temp.did('aw:' || c.city)) and exists (select 1 from p where p.committee = c.id and p.n = t.k);
+
+-- The written part of each report. Without these rows the report page has nothing to open.
+insert into public.awareness_report_sections (id, report_id, key, title, position, source, required, hint, body, complete)
+select pg_temp.did('sec:' || r.id || s.key), r.id, s.key, s.title, s.pos, s.source, s.required, s.hint,
+  case when s.words is null or (r.status = 'draft' and s.key <> 'committee') then '{}'::jsonb
+    else jsonb_build_object('type', 'doc', 'content', jsonb_build_array(jsonb_build_object('type', 'paragraph', 'content', jsonb_build_array(jsonb_build_object('type', 'text', 'text', replace(s.words, '{city}', c.city)))))) end,
+  s.words is not null and r.status <> 'draft'
+from public.awareness_reports r join c on c.id = r.committee_id, (values
+  (0, 'summary', 'Executive summary', 'narrative', true, 'Three or four sentences: what the committee did this Awareness Month, who it reached and what changed.', 'This Awareness Month the {city} committee visited a school, ran a street stall and spoke with study groups about caring for our neighbours. Most people we met had not heard of the university before. Two schools have asked us to come back next term.'),
+  (1, 'committee', 'Committee and team', 'narrative', false, 'Who led the campaign, how the work was shared, and any partners.', 'The secretary kept the plan and the chair spoke with the schools. Members signed up for one activity each, so nobody carried the whole campaign.'),
+  (2, 'figures', 'Key figures', 'figures', false, 'These numbers are counted from the evidence members added. Add a sentence of context if it helps.', null),
+  (3, 'team', 'Team activities', 'team', true, 'Each team activity appears here with its photos and captions. Add a short introduction.', 'We chose two activities the whole team could join, one indoors and one on the street.'),
+  (4, 'individual', 'Individual outreach', 'individual', false, 'What members did on their own, grouped by member.', null),
+  (5, 'promo', 'Promotion and media', 'promo', false, 'Posts, flyers, broadcasts and their reach.', null),
+  (6, 'funds', 'Funds', 'funds', false, 'Money raised and spent for the campaign, with a short note on how it was used.', null),
+  (7, 'lessons', 'Challenges and lessons', 'narrative', true, 'What was hard, what you would do differently, and what worked well.', 'Permission from the schools took longer than we planned. Starting earlier made the biggest difference, and next year we will write to them a month ahead.'),
+  (8, 'recommendations', 'Recommendations', 'narrative', false, 'What the SC officers or next year''s committee should do.', 'A shared letter to schools from the university would save every committee a week.'),
+  (9, 'credits', 'Contributors', 'credits', false, 'Everyone who added evidence or was tagged in it.', null)) s(pos, key, title, source, required, hint, words);
+
+-- ── People asking to join, and what the inbox holds ──────────────────────────
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data, confirmation_token, recovery_token, email_change, email_change_token_new)
+select pg_temp.did('join' || k), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', e, '', now(), now(), now(), '{"provider":"email","providers":["email"]}', '{}', '', '', '', ''
+from (values (1, 'abena.sarpong@demo.scos.app'), (2, 'tariq.issah@demo.scos.app')) v(k, e) on conflict (id) do nothing;
+insert into public.profiles (id, email, full_name, role, membership_status)
+select pg_temp.did('join' || k), e, n, 'member', 'pending_review' from (values (1, 'abena.sarpong@demo.scos.app', 'Abena Sarpong'), (2, 'tariq.issah@demo.scos.app', 'Tariq Issah')) v(k, e, n) on conflict (id) do nothing;
+insert into public.membership_requests (id, committee_id, user_id, status, message, created_at)
+select pg_temp.did('req' || k), (select id from c where city = 'Accra'), pg_temp.did('join' || k), 'pending', msg, now() - k * interval '1 day'
+from (values (1, 'I am in my second year of Psychology and would like to help with the reading club.'), (2, 'I moved to Accra last month. I ran outreach at my last school and would love to join in.')) v(k, msg);
+
+insert into public.notifications (id, recipient_id, type, title, body, href, category, priority, created_at, read_at)
+select pg_temp.did('note:' || k), (select id from p where email = who), t, title, body, href, cat, 'normal', now() - ago * interval '1 hour', case when ago > 40 then now() - interval '20 hours' end
+from (values
+  (1, 'amina.mensah@demo.scos.app', 'meeting.invited', 'You are invited: General meeting', 'Tell the organisers whether you can come.', '/meetings', 'meetings', 3),
+  (2, 'amina.mensah@demo.scos.app', 'announcement.published', 'Open day: volunteers needed', 'We need six people to greet visitors.', '/announcements', 'announcements', 26),
+  (3, 'amina.mensah@demo.scos.app', 'minutes.published', 'Minutes are out: Executive meeting', 'Read what was decided.', '/meetings/archive', 'meetings', 50),
+  (4, 'kwame.boateng@demo.scos.app', 'membership.requested', 'Abena Sarpong wants to join', 'Read their note and give them an answer.', '/admin/intake', 'membership', 5),
+  (5, 'kwame.boateng@demo.scos.app', 'minutes.submitted', 'Minutes waiting for your sign-off', 'General meeting', '/admin/meetings', 'meetings', 20),
+  (6, 'sister.noor@demo.scos.app', 'awareness.submitted', 'Dakar submitted its Awareness report', 'Ready for your decision.', '/officer/awareness', 'awareness', 22),
+  (7, 'sister.noor@demo.scos.app', 'awareness.submitted', 'Lagos submitted its Awareness report', 'Ready for your decision.', '/officer/awareness', 'awareness', 47),
+  (8, 'fatima.diallo@demo.scos.app', 'finance.posted', 'Hall deposit posted', 'Open day, GHS 600.00', '/finance', 'finance', 30)) v(k, who, t, title, body, href, cat, ago);
+
+commit;
+
+select (select count(*) from public.profiles) as people, (select count(*) from public.activities) as logs, (select count(*) from public.meetings) as meetings, (select count(*) from public.awareness_reports) as reports;

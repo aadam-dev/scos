@@ -1,163 +1,96 @@
-import Link from "next/link";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { getLowActivityMembers } from "@/lib/data";
-import {
-  Target,
-  ClipboardList,
-  CalendarDays,
-  Users,
-  FileText,
-  Bell,
-  Settings,
-  ChevronRight,
-  AlertTriangle,
-  Video,
-  Inbox,
-  Archive,
-} from "lucide-react";
+import { redirect } from "next/navigation";
+import { AreaChart, ButtonLink, DataTable, EmptyState, Metric, MetricGroup, NeedsYouList, PageHeader, Section, SegmentBar, StatusChip, TwoColumn } from "@/components/workspace";
+import { needIcon } from "@/components/workspace/need-icon";
+import { hours, monthName, plural } from "@/lib/dates";
+import { loadHome } from "@/lib/home";
+import { requireAdminProfile } from "@/lib/profile";
+import { pct } from "@/lib/standing";
 
-const adminLinks = [
-  {
-    href: "/admin/planning",
-    label: "Planning Board",
-    description: "Plan committee activities and track progress",
-    icon: Target,
-  },
-  {
-    href: "/admin/activities",
-    label: "General SC Logs",
-    description: "Review team records and IOU submission status",
-    icon: ClipboardList,
-  },
-  {
-    href: "/admin/webinars",
-    label: "Webinars",
-    description: "Publish upcoming webinars and events with join links",
-    icon: Video,
-  },
-  {
-    href: "/admin/intake",
-    label: "Intake inbox",
-    description: "Internship interest and outreach signups",
-    icon: Inbox,
-  },
-  {
-    href: "/admin/outreach",
-    label: "Outreach listings",
-    description: "Publish Accra SC outreach opportunities",
-    icon: ClipboardList,
-  },
-  {
-    href: "/admin/archive",
-    label: "Asset archive",
-    description: "Upload legacy files for the next SC generation",
-    icon: Archive,
-  },
-  {
-    href: "/admin/meetings",
-    label: "Meetings",
-    description: "Open and close attendance sessions",
-    icon: CalendarDays,
-  },
-  {
-    href: "/admin/attendance",
-    label: "Attendance Review",
-    description: "Correct absences and excused statuses",
-    icon: Users,
-  },
-  {
-    href: "/admin/members",
-    label: "Members",
-    description: "Review roster and active-member risk",
-    icon: Users,
-  },
-  {
-    href: "/admin/reports",
-    label: "Reports",
-    description: "Generate member PDF reports",
-    icon: FileText,
-  },
-  {
-    href: "/notifications",
-    label: "Notifications",
-    description: "Review reminders and platform updates",
-    icon: Bell,
-  },
-  {
-    href: "/admin/committee",
-    label: "Committee Settings",
-    description: "Review semester and branding settings",
-    icon: Settings,
-  },
-];
+export const metadata = { title: "Committee overview | SCOS" };
 
-export default async function AdminPage() {
-  const lowActivity = await getLowActivityMembers();
+export default async function CommitteeOverviewPage() {
+  await requireAdminProfile();
+  const home = await loadHome();
+  if (!home) redirect("/login");
+  const { committee, team, needs, months, standing, profile } = home;
+  const ours = standing.find((s) => s.row.committee_id === profile.committee_id);
+  const mine = needs.filter((n) => n.href.startsWith("/admin") || n.href.startsWith("/awareness/report") || n.href.startsWith("/finance"));
+
+  const state = (m: (typeof team)[number]) => {
+    const [h, a] = [Number(m.total_hours), Number(m.attendance_rate)];
+    if (h >= 10 && a >= 60) return { label: "Goals met", tone: "pos" as const, rank: 2 };
+    if (h === 0 && a < 30) return { label: "Not yet active", tone: "neg" as const, rank: 0 };
+    return { label: "On the way", tone: "brand" as const, rank: 1 };
+  };
+  const people = team.map((m) => ({ m, s: state(m) })).sort((a, b) => a.s.rank - b.s.rank || Number(a.m.total_hours) - Number(b.m.total_hours));
+  const count = (rank: number) => people.filter((p) => p.s.rank === rank).length;
 
   return (
-    <div className="space-y-6 animate-in">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          <h1 className="heading-3 text-ink-900">Admin Workspace</h1>
-          <Badge variant="outline" className="bg-brand-50 text-brand-800 border-brand-200">
-            Chair/Secretary
-          </Badge>
-        </div>
-        <p className="body-small text-ink-600">
-          Governance tools for committee leadership
-        </p>
-      </div>
-
-      {/* Alert for low activity members */}
-      {lowActivity.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50">
-          <CardContent className="flex items-center gap-3 py-4">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div className="flex-1">
-              <p className="font-medium text-ink-900">
-                {lowActivity.length} member{lowActivity.length === 1 ? "" : "s"} below active thresholds
-              </p>
-              <p className="text-sm text-ink-600">
-                Review member participation in the Members section
-              </p>
-            </div>
-            <Link href="/admin/members">
-              <Button variant="outline" size="sm" className="border-amber-300 text-amber-800 hover:bg-amber-100">
-                Review
-                <ChevronRight className="ml-1 h-4 w-4" />
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Admin Tools Grid */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {adminLinks.map((link) => {
-          const Icon = link.icon;
-          return (
-            <Link key={link.href} href={link.href}>
-              <Card className="h-full border-ink-200 hover:border-brand-300 transition-all hover:shadow-md group">
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-100 text-brand-700 group-hover:bg-brand-700 group-hover:text-white transition-colors">
-                      <Icon className="h-5 w-5" strokeWidth={1.5} />
-                    </div>
-                    <ChevronRight className="h-5 w-5 text-ink-400 group-hover:text-brand-700 transition-colors" />
-                  </div>
-                  <CardTitle className="text-lg mt-3">{link.label}</CardTitle>
-                  <CardDescription>{link.description}</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          );
-        })}
-      </div>
-    </div>
+    <>
+      <PageHeader
+        title={committee?.name ?? "Our committee"}
+        description="How the committee is doing this semester, and what is waiting on you."
+        actions={
+          <>
+            <ButtonLink href="/admin/members" variant="secondary">Members</ButtonLink>
+            <ButtonLink href="/meetings/new">Schedule a meeting</ButtonLink>
+          </>
+        }
+      />
+      <TwoColumn
+        sideFirstOnMobile
+        main={
+          <>
+          <Section id="semester" title="This semester" description="Service hours claimed each month">
+            <MetricGroup>
+              <Metric label="Hours claimed" value={hours(Number(ours?.row.minutes_claimed ?? 0))} size="lg" className="col-span-2" />
+              <Metric label="Attendance" value={pct(Number(ours?.row.attendance_present ?? 0), Number(ours?.row.attendance_expected ?? 0)) ?? "—"} unit="%" context="60% needed" />
+              <Metric label="With evidence" value={pct(Number(ours?.row.logs_with_evidence ?? 0), Number(ours?.row.logs ?? 0)) ?? "—"} unit="%" context={plural(Number(ours?.row.logs ?? 0), "log")} />
+            </MetricGroup>
+            <AreaChart label="Service hours claimed each month" points={months.map((m) => ({ label: monthName(m.month), value: Math.round(Number(m.minutes_claimed) / 6) / 10 }))} format={(n) => `${n} h`} height={210} />
+          </Section>
+      <Section id="people" title="Everyone's progress" description="Against 10 hours and 60% attendance. Those who may need a call come first.">
+        {people.length ? (
+          <>
+            <SegmentBar
+              label="Members by progress"
+              segments={[
+                { label: "Goals met", value: count(2), color: "var(--pos)" },
+                { label: "On the way", value: count(1), color: "var(--chart-2)" },
+                { label: "Not yet active", value: count(0), color: "var(--warn)" },
+              ]}
+            />
+            <DataTable
+              caption="Members' progress this semester"
+              minWidth="32rem"
+              columns={[{ label: "Member" }, { label: "Progress" }, { label: "Hours claimed", align: "right" }, { label: "Attendance", align: "right" }]}
+              rows={people.map(({ m, s }) => ({
+                key: m.member_id,
+                cells: [m.full_name, <StatusChip key="s" label={s.label} tone={s.tone} />, Number(m.total_hours).toLocaleString("en-GB", { maximumFractionDigits: 1 }), `${Math.round(Number(m.attendance_rate))}%`],
+              }))}
+            />
+          </>
+        ) : (
+          <EmptyState title="No members yet" action={<ButtonLink href="/admin/members#invite" size="sm">Invite someone</ButtonLink>}>Invite people by email and they join when they sign in.</EmptyState>
+        )}
+      </Section>
+          </>
+        }
+        side={
+          <>
+            <Section id="waiting" title="Waiting on you" bodyClassName="p-2 sm:p-3">
+              <NeedsYouList label="Waiting on you" max={5} items={mine.map((n) => ({ ...n, icon: needIcon(n.icon) }))} empty="Nothing is waiting on the committee's officers." />
+            </Section>
+            {ours ? (
+              <Section id="standing" title="As your officer sees it" actions={<StatusChip label={ours.standing.label} tone={ours.standing.tone} />}>
+                <p className="text-[0.8125rem] text-ink-2">
+                  {ours.standing.reasons.length ? `Worth fixing: ${ours.standing.reasons.join(", ").toLowerCase()}.` : "Meetings, service, attendance and evidence are all where they should be."}
+                </p>
+              </Section>
+            ) : null}
+          </>
+        }
+      />
+    </>
   );
 }

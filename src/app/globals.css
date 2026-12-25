@@ -607,6 +607,11 @@
   --focus: oklch(0.5 0.16 257 / 0.5);
   --shadow-pop: 0 1px 2px oklch(0.2 0.02 265 / 0.06), 0 8px 24px oklch(0.2 0.02 265 / 0.1);
 
+  /* The shared button takes its shape and fill from the register it sits in. */
+  --btn-radius: 10px;
+  --btn-bg: var(--brand);
+  --btn-ink: var(--primary-foreground);
+
   --chart-1: oklch(0.5 0.16 257);
   --chart-2: oklch(0.72 0.1 240);
   --chart-3: oklch(0.6 0.11 155);
@@ -868,3 +873,84 @@
     pointer-events: none;
   }
 }
+
+/* The workspace's one primary action is an ink pill (Mirepa). Dialogs portal to
+   <body>, so the choice is made there whenever the shell is mounted. */
+body:has(.workspace-canvas) {
+  --btn-radius: 999px;
+  --btn-bg: var(--ink);
+  --btn-ink: var(--bg);
+}
+
+/* An app's own colour: only the hue is the app's (--app-h, from lib/apps.ts). */
+.app-tone {
+  --app-field: oklch(0.96 0.026 var(--app-h));
+  --app-field-2: oklch(0.905 0.05 var(--app-h));
+  --app-soft: oklch(0.81 0.08 var(--app-h));
+  --app-ink: oklch(0.42 0.1 var(--app-h));
+  --app-accent: oklch(0.6 0.14 var(--app-h));
+}
+.dark .app-tone {
+  --app-field: oklch(0.27 0.035 var(--app-h));
+  --app-field-2: oklch(0.33 0.055 var(--app-h));
+  --app-soft: oklch(0.47 0.08 var(--app-h));
+  --app-ink: oklch(0.86 0.07 var(--app-h));
+  --app-accent: oklch(0.74 0.13 var(--app-h));
+}
+
+/* Each app's picture plays one small motion when its tile is reached for. */
+@media (prefers-reduced-motion: no-preference) {
+  .app-art [data-move] {
+    transform-box: fill-box;
+    transition:
+      transform 520ms var(--ease-out) var(--d, 0ms),
+      opacity 320ms var(--ease-out) var(--d, 0ms);
+  }
+  .group:hover .app-art [data-move],
+  .group:focus-within .app-art [data-move],
+  .group:focus-visible .app-art [data-move] {
+    transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--sx, 1), var(--sy, 1));
+    opacity: var(--o, 1);
+  }
+}
+
+/* Dialogs and panels settle into place rather than snapping on. */
+@keyframes panel-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes veil-in { from { opacity: 0; } to { opacity: 1; } }
+.panel-in { animation: panel-in 220ms var(--ease-out) both; }
+.drawer-in { animation: drawer-in 260ms var(--ease-out) both; }
+.veil-in { animation: veil-in 180ms ease-out both; }
+
+/* Rows with their own rounded hover: the divider is drawn beside them, so it stays straight. */
+.soft-rows > li + li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0.5rem auto;
+  height: 1px;
+  background: var(--line);
+}
+
+/* A section's body is already a card. A card placed straight inside one lies flat, and a list of them reads as rows. */
+[data-card] > :is(div, form, ul, ol, p).bg-surface.shadow-card {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+[data-card] > :is(ul, ol):has(> li.bg-surface.shadow-card) { gap: 0; }
+[data-card] > :is(ul, ol) > li.bg-surface.shadow-card {
+  padding-inline: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+[data-card] > :is(ul, ol) > li.bg-surface.shadow-card + li { border-top: 1px solid var(--line); }
+[data-card] > :is(ul, ol) > li.bg-surface.shadow-card:first-child { padding-top: 0; }
+[data-card] > :is(ul, ol) > li.bg-surface.shadow-card:last-child { padding-bottom: 0; }

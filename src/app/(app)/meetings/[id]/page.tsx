@@ -95,15 +95,15 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
         actions={
           <div className="flex flex-wrap gap-2">
             {meeting.join_url && !final ? (
-              <a href={meeting.join_url} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-2 rounded-control bg-brand px-3 text-[0.875rem] font-medium text-white hover:bg-brand-strong">
-                <ExternalLink className="size-4" aria-hidden /> Join online
-              </a>
+              <ButtonLink href={meeting.join_url} target="_blank" rel="noopener noreferrer">
+                <ExternalLink aria-hidden /> Join online
+              </ButtonLink>
             ) : null}
             {meeting.status === "open" ? <ButtonLink href="/meetings/live">Check in</ButtonLink> : null}
             {!final ? (
-              <a href={`/api/meetings/${meeting.id}/ics`} className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-[0.875rem] text-ink hover:bg-surface-2">
-                <CalendarPlus className="size-4" aria-hidden /> Add to calendar
-              </a>
+              <ButtonLink href={`/api/meetings/${meeting.id}/ics`} prefetch={false} variant="secondary">
+                <CalendarPlus aria-hidden /> Add to calendar
+              </ButtonLink>
             ) : null}
             {(manage || review) && (meeting.status === "open" || meeting.status === "live" || meeting.status === "completed") ? (
               <ButtonLink href={`/meetings/${meeting.id}/attendance`} variant="secondary">

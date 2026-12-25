@@ -1,0 +1,119 @@
+import type { ShellApp } from "@/lib/apps";
+
+/**
+ * The guide: a walk through SCOS for whoever has signed in.
+ *
+ * Built from the navigation itself (lib/apps.ts), so it covers exactly the pages
+ * this person can open and cannot point at something that is not there. A page
+ * without an entry in PAGE_GUIDE is a test failure (guide.test.ts).
+ *
+ * One tour to start, then one per app. Each step opens the real page and lights
+ * its row in the menu, or the page's heading where the menu is hidden (a phone).
+ */
+
+export type GuidePlacement = "right" | "left" | "top" | "bottom" | "center";
+
+export interface GuideStep {
+  title: string;
+  body: string;
+  /** A `data-tour` value; empty for a note about the whole page. */
+  target: string;
+  route: string | null;
+  placement: GuidePlacement;
+}
+
+export interface GuideTour {
+  slug: string;
+  title: string;
+  description: string;
+  steps: GuideStep[];
+}
+
+/** What each page is for and what to do there. Two sentences at most. */
+export const PAGE_GUIDE: Record<string, string> = {
+  "/dashboard": "Your home page: what needs you today, how your semester is going and what is coming up. Come back here whenever you are lost.",
+  "/notifications": "Everything SCOS has told you, newest first. Filter to unread or to one area, and open a row to go straight to it.",
+  "/profile": "Your details and how SCOS reaches you: on screen, by email straight away, or in one daily summary. You can also download your own logbook here.",
+  "/activities": "Every service activity you have logged, with its stage from draft to reviewed by IOU. SCOS keeps the record; IOU decides on the hours.",
+  "/activities/new": "Log an activity while it is fresh: what you did, where, how long, and a photo or file as evidence. It takes about a minute.",
+  "/reports": "Turn your logbook into a report for IOU. Pick the period, check the total, and download it.",
+  "/admin/activities": "Your committee's logs, ready to check before they go to IOU. Look for missing evidence and mark logs as submitted once they are sent.",
+  "/admin/reports": "Export the whole committee's logbook for a period, ready to send to IOU.",
+  "/meetings": "Meetings happening now, the ones waiting for your answer, and what is coming up. Say whether you can come in one tap.",
+  "/meetings/calendar": "The same meetings laid out by month, so clashes and gaps are easy to see.",
+  "/meetings/resolutions": "The register of what the committee has decided, with the meeting each decision came from.",
+  "/meetings/archive": "Past meetings by year, each with its minutes, attendance and documents.",
+  "/meetings/live": "Check in here when a meeting is open: type the code shown in the meeting. This is what counts as attendance.",
+  "/meetings/new": "Schedule a meeting, invite people and repeat it if it is regular. Everyone invited is told and asked to answer.",
+  "/admin/meetings": "Run your meetings: open check-in, write the minutes and publish them when they are signed off.",
+  "/admin/attendance": "Who came to what. Correct a record here if someone could not check in, and SCOS keeps a note of the change.",
+  "/planning": "The committee's board: ideas, what is planned, what is under way and what is done, each with an owner and a date.",
+  "/admin/planning": "Add plans, give them an owner and a date, and move them along. Owners are reminded as the date comes near.",
+  "/my-events": "Events you have said yes to and others you can join. Add them to your calendar from here.",
+  "/admin/events": "Create an event, publish it and see who is coming.",
+  "/admin/webinars": "Set up webinars and share the joining link with the people who registered.",
+  "/admin/outreach": "Keep track of the schools, mosques and partners your committee is talking to.",
+  "/announcements": "Notices from your committee and from the programme, newest first.",
+  "/awareness": "Add your part to Awareness Month: photos, numbers and a sentence on what you did. It feeds the committee's report.",
+  "/awareness/report": "The committee's Awareness Month report, built from everyone's evidence. Sections fill in as people add to them, then the chair signs it off.",
+  "/officer/awareness": "Every committee's Awareness report side by side: who has submitted, who is late, and which are waiting for your decision.",
+  "/finance": "Money in and out by campaign, with a receipt for each entry and a running balance.",
+  "/archive": "Photos and files your committee has kept.",
+  "/admin": "How the committee is doing: who is active, who may need a word, and the work in progress.",
+  "/admin/members": "Everyone in the committee. Invite people, give them a role, or pause and restore a membership.",
+  "/admin/intake": "People asking to join. Read their note, then accept or decline; they are told either way.",
+  "/admin/committee": "The committee's name, place, leaders and semester dates, as they appear on reports.",
+  "/admin/archive": "Add photos and files worth keeping, so the next committee can find them.",
+  "/admin/handover": "The checklist for passing the committee to the next team, so nothing is lost between terms.",
+  "/orientation": "Start here if you are new: what the committee does and what is expected of you.",
+  "/academy": "Short lessons on each committee role, with a quiz to finish.",
+  "/officer": "All committees on one desk: what needs a decision, how each committee is doing and why.",
+  "/officer/committees": "Compare committees on members, hours, meetings and Awareness Month. Sort by any column.",
+  "/officer/trends": "How the programme moves over time: service hours, meetings and attendance, month by month.",
+};
+
+export function buildGuide(apps: ShellApp[], roleLabel: string): GuideTour[] {
+  if (!apps.length) return [];
+  const names = apps.map((a) => a.label);
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0]!;
+  const home = "/dashboard";
+
+  const basics: GuideTour = {
+    slug: "start-here",
+    title: "Start here",
+    description: "Where things are and how to find your way back.",
+    steps: [
+      { target: "", placement: "center", route: home, title: "Welcome to SCOS", body: `You are signed in as ${roleLabel}. You have ${names.length} ${names.length === 1 ? "app" : "apps"}: ${list}. This tour takes about a minute.` },
+      { target: "page-header", placement: "bottom", route: home, title: "Home", body: PAGE_GUIDE[home]! },
+      { target: "needs-you", placement: "left", route: home, title: "Needs you", body: "The things waiting on you, most urgent first. Open a row to deal with it, and it leaves the list." },
+      { target: "apps", placement: "right", route: null, title: "Your apps", body: "Each icon is one part of the committee's work. A red dot means something in there is waiting for you." },
+      { target: "search", placement: "right", route: null, title: "Jump anywhere", body: "Press ⌘K, or Ctrl+K on Windows, and type where you want to go." },
+      { target: "bell", placement: "right", route: null, title: "Notifications", body: "New messages show here as they happen. You choose what reaches you by email on your profile." },
+      { target: "guide", placement: "left", route: null, title: "The guide stays here", body: "There is a short tour for every app. Open this at any time, or ask it to explain the page you are on." },
+    ],
+  };
+
+  return [
+    basics,
+    ...apps.map((app): GuideTour => ({
+      slug: `app-${app.key}`,
+      title: app.label,
+      description: app.description,
+      steps: app.destinations.flatMap((d): GuideStep[] => {
+        const body = PAGE_GUIDE[d.href];
+        return body ? [{ target: d.href, placement: "right", route: d.href, title: d.label, body }] : [];
+      }),
+    })),
+  ].filter((t) => t.steps.length > 0);
+}
+
+/** One note about the page the reader is on, for "Explain this page". */
+export function explainPage(tours: GuideTour[], href: string | null): GuideTour | null {
+  if (!href) return null;
+  for (const t of tours) {
+    if (t.slug === "start-here") continue;
+    const step = t.steps.find((s) => s.route === href);
+    if (step) return { slug: "page", title: t.title, description: t.description, steps: [{ ...step, target: "page-header", placement: "bottom", route: null }] };
+  }
+  return null;
+}

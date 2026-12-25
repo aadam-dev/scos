@@ -1,92 +1,81 @@
+import { Megaphone } from "lucide-react";
 import { createAnnouncement } from "@/actions/announcements";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
-import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
+import { EmptyState, PageHeader, Section, StatusChip, TwoColumn } from "@/components/workspace";
+import { whenText } from "@/lib/dates";
 import { safeRows } from "@/lib/ops";
 import { requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import type { Announcement } from "@/lib/types";
 
-export const metadata = { title: "Announcements - SCOS" };
+export const metadata = { title: "Announcements | SCOS" };
 
 export default async function AnnouncementsPage() {
   const profile = await requireProfile();
-  const isOfficer = profile.platform_role === "officer";
+  const officer = profile.platform_role === "officer";
   const canPost = profile.role === "chair" || profile.role === "secretary";
   const supabase = await createClient();
+  const items = await safeRows<Announcement>(() => supabase.from("announcements").select("*").order("published_at", { ascending: false, nullsFirst: false }).limit(40));
 
-  const items = await safeRows<Announcement>(() =>
-    supabase
-      .from("announcements")
-      .select("*")
-      .order("published_at", { ascending: false, nullsFirst: false })
-      .limit(40),
+  const list = (
+    <Section id="news" title="Latest">
+      {items.length ? (
+        <ul role="list" className="grid divide-y divide-line">
+          {items.map((a) => (
+            <li key={a.id} className="grid gap-1.5 py-5 first:pt-0 last:pb-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
+                <StatusChip label={a.scope === "global" ? "From IOU, to everyone" : "Our committee"} tone={a.scope === "global" ? "brand" : "neutral"} />
+                <span>{whenText(a.published_at ?? a.created_at)}</span>
+              </div>
+              <h3 className="text-[1.0625rem] font-medium tracking-[-0.01em]">{a.title}</h3>
+              <p className="max-w-[65ch] whitespace-pre-wrap text-[0.9375rem] text-ink-2">{a.body}</p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <EmptyState icon={<Megaphone />} title="No announcements yet">News from your chair or your IOU officer shows here, and you&apos;ll be told when there is some.</EmptyState>
+      )}
+    </Section>
   );
 
   return (
-    <div className="space-y-6 animate-in">
-      <div>
-        <h1 className="heading-3 text-ink-900">Announcements</h1>
-        <p className="body-small mt-1 text-ink-600">News from your committee and from the SC officers.</p>
-      </div>
-
+    <>
+      <PageHeader title="Announcements" description="News from your committee and from the IOU Student Committee officers." />
       {canPost ? (
-        <section className="workspace-card max-w-xl p-5">
-          <h2 className="text-base font-semibold text-ink-900">Post an announcement</h2>
-          <ActionForm action={createAnnouncement} className="mt-4 grid gap-3">
-            {isOfficer ? (
-              <div>
-                <Label htmlFor="scope">Audience</Label>
-                <Select id="scope" name="scope" defaultValue="committee">
-                  <option value="committee">My committee</option>
-                  <option value="global">All committees</option>
-                </Select>
-              </div>
-            ) : (
-              <input type="hidden" name="scope" value="committee" />
-            )}
-            <div>
-              <Label htmlFor="title">Title</Label>
-              <Input id="title" name="title" required />
-            </div>
-            <div>
-              <Label htmlFor="body">Message</Label>
-              <Textarea id="body" name="body" rows={4} required />
-            </div>
-            <div>
-              <FormSubmitButton pendingLabel="Posting...">Post</FormSubmitButton>
-            </div>
-          </ActionForm>
-        </section>
-      ) : null}
-
-      {items.length === 0 ? (
-        <EmptyState
-          title="No announcements yet"
-          description="When your chair or an SC officer posts an update, it will appear here."
+        <TwoColumn
+          main={list}
+          side={
+            <Section id="post" title="Tell everyone" description="Each person is notified the way they chose.">
+              <ActionForm action={createAnnouncement} className="grid gap-4">
+                {officer ? (
+                  <Field id="scope" label="Who is it for?">
+                    <Select id="scope" name="scope" defaultValue="committee">
+                      <option value="committee">My committee</option>
+                      <option value="global">Every committee</option>
+                    </Select>
+                  </Field>
+                ) : (
+                  <input type="hidden" name="scope" value="committee" />
+                )}
+                <Field id="title" label="Headline">
+                  <Input id="title" name="title" required />
+                </Field>
+                <Field id="body" label="Message">
+                  <Textarea id="body" name="body" rows={5} required />
+                </Field>
+                <FormSubmitButton pendingLabel="Posting..." className="justify-self-start">Post announcement</FormSubmitButton>
+              </ActionForm>
+            </Section>
+          }
         />
       ) : (
-        <div className="space-y-4">
-          {items.map((item) => (
-            <article key={item.id} className="workspace-card space-y-2 p-5">
-              <StatusChip
-                label={item.scope === "global" ? "All committees" : "Committee"}
-                tone={item.scope === "global" ? "brass" : "brand"}
-              />
-              <h2 className="text-lg font-semibold text-ink-900">{item.title}</h2>
-              <p className="whitespace-pre-wrap text-sm text-ink-600">{item.body}</p>
-              <p className="text-xs text-ink-500">
-                {new Date(item.published_at ?? item.created_at).toLocaleString("en-GB")}
-              </p>
-            </article>
-          ))}
-        </div>
+        list
       )}
-    </div>
+    </>
   );
 }

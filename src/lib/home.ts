@@ -1,0 +1,176 @@
+import "server-only";
+import { attentionFrom, type AttentionFacts, type Need } from "@/lib/attention";
+import type { AppSignal } from "@/components/layout/launcher";
+import { currentCycle } from "@/lib/awareness/load";
+import { daysTo, dayTime, plural, shortDate } from "@/lib/dates";
+import { getShellData } from "@/lib/shell";
+import { standingOf, type StandingRow } from "@/lib/standing";
+import { createClient } from "@/lib/supabase/server";
+import type { MemberSemesterStats } from "@/lib/types";
+
+type Rows<T> = PromiseLike<{ data: unknown; error: unknown }> & { __t?: T };
+/** A home with one missing card is better than no home: a failed read is an empty list. */
+async function rows<T>(q: Rows<T>): Promise<T[]> {
+  try {
+    const { data, error } = await q;
+    if (error) console.error("home: a read failed", error);
+    return error || !Array.isArray(data) ? [] : (data as T[]);
+  } catch (e) {
+    console.error("home: a read failed", e);
+    return [];
+  }
+}
+
+export interface MonthPoint {
+  month: string;
+  minutes_claimed: number;
+  logs: number;
+  meetings_held: number;
+  attendance_present: number;
+  attendance_expected: number;
+}
+export async function monthsFor(committeeId: string | null, months = 6) {
+  const supabase = await createClient();
+  return rows<MonthPoint>(supabase.rpc("programme_months", { p_committee: committeeId, p_months: months }));
+}
+export async function standings() {
+  const supabase = await createClient();
+  const list = await rows<StandingRow>(supabase.rpc("committee_standing"));
+  return list.map((row) => ({ row, standing: standingOf(row) }));
+}
+
+export interface MyLog {
+  id: string;
+  title: string;
+  date: string;
+  category: string;
+  minutes: number;
+  stage: string;
+  hasEvidence: boolean;
+}
+
+/** Which of these logs have a photo or file, wherever it was stored. */
+export async function evidencedLogs(ids: string[]): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const supabase = await createClient();
+  const [media, docs] = await Promise.all([
+    rows<{ activity_id: string }>(supabase.from("activity_media").select("activity_id").in("activity_id", ids)),
+    rows<{ entity_id: string }>(supabase.from("documents").select("entity_id").eq("entity_type", "activity").is("deleted_at", null).in("entity_id", ids)),
+  ]);
+  return new Set([...media.map((m) => m.activity_id), ...docs.map((d) => d.entity_id)]);
+}
+
+/** The signed-in person's own logs, newest first, with whether each has evidence. */
+export async function myLogs(profileId: string): Promise<MyLog[]> {
+  const supabase = await createClient();
+  type Row = { claimed_minutes: number | null; submitted_minutes: number | null; activities: { id: string; title: string; date: string; category: string; lifecycle_status: string | null } | null };
+  const list = await rows<Row>(supabase.from("activity_participants").select("claimed_minutes, submitted_minutes, activities(id, title, date, category, lifecycle_status)").eq("member_id", profileId));
+  const evidenced = await evidencedLogs(list.flatMap((r) => (r.activities ? [r.activities.id] : [])));
+  return list
+    .flatMap((r) => (r.activities ? [{ id: r.activities.id, title: r.activities.title, date: r.activities.date, category: r.activities.category, minutes: Number(r.claimed_minutes ?? r.submitted_minutes ?? 0), stage: r.activities.lifecycle_status ?? "logged", hasEvidence: evidenced.has(r.activities.id) }] : []))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export interface UpNext {
+  id: string;
+  title: string;
+  at: string;
+  kind: "Meeting" | "Event";
+  answer: string | null;
+  href: string;
+}
+
+export async function loadHome() {
+  const { profile, viewer, apps } = await getShellData();
+  if (!profile) return null;
+  const supabase = await createClient();
+  const committeeId = profile.committee_id;
+  const now = new Date().toISOString();
+  const none = Promise.resolve([] as never[]);
+
+  type Meeting = { id: string; title: string; scheduled_at: string; status: string };
+  type Invite = { rsvp: string; meetings: Meeting | null };
+  const [stats, committee, logs, open, came, invites, plans, cycle, rsvps, held, minutes, requests, toSend, receipts, standing, months] = await Promise.all([
+    rows<MemberSemesterStats>(supabase.from("member_semester_stats").select("*").eq("committee_id", committeeId)),
+    rows<{ name: string; semester_start: string; semester_end: string }>(supabase.from("committees").select("name, semester_start, semester_end").eq("id", committeeId).limit(1)),
+    viewer.officer ? none : myLogs(profile.id),
+    viewer.active ? rows<Meeting>(supabase.from("meetings").select("id, title, scheduled_at, status").eq("committee_id", committeeId).in("status", ["open", "live"])) : none,
+    rows<{ meeting_id: string }>(supabase.from("attendance").select("meeting_id").eq("member_id", profile.id).eq("status", "present").order("marked_at", { ascending: false }).limit(20)),
+    rows<Invite>(supabase.from("meeting_participants").select("rsvp, meetings!inner(id, title, scheduled_at, status)").eq("profile_id", profile.id).eq("meetings.status", "scheduled").gte("meetings.scheduled_at", now)),
+    rows<{ id: string; title: string; target_date: string }>(supabase.from("planning_items").select("id, title, target_date").eq("owner_id", profile.id).in("status", ["planned", "scheduled", "active"]).not("target_date", "is", null)),
+    currentCycle(supabase).catch(() => null),
+    rows<{ events: { id: string; title: string; starts_at: string; status: string } | null }>(supabase.from("event_rsvps").select("events!inner(id, title, starts_at, status)").eq("profile_id", profile.id).eq("status", "going").gte("events.starts_at", now)),
+    viewer.admin ? rows<Meeting>(supabase.from("meetings").select("id, title, scheduled_at, status").eq("committee_id", committeeId).eq("status", "completed").order("scheduled_at", { ascending: false }).limit(12)) : none,
+    viewer.admin ? rows<{ meeting_id: string; status: string }>(supabase.from("meeting_minutes").select("meeting_id, status, meetings!inner(committee_id)").eq("meetings.committee_id", committeeId)) : none,
+    viewer.admin ? rows<{ id: string }>(supabase.from("membership_requests").select("id").eq("committee_id", committeeId).eq("status", "pending")) : none,
+    viewer.admin ? rows<{ id: string }>(supabase.from("activities").select("id").eq("committee_id", committeeId).in("lifecycle_status", ["logged", "exported"])) : none,
+    viewer.admin || viewer.treasurer ? rows<{ id: string; entry_type: string; amount: number; currency: string; receipt_path: string | null }>(supabase.from("finance_entries").select("id, entry_type, amount, currency, receipt_path").eq("committee_id", committeeId)) : none,
+    viewer.admin || viewer.officer ? standings() : none,
+    viewer.officer ? monthsFor(null) : committeeId ? monthsFor(committeeId) : none,
+  ]);
+
+  const receiptIds = receipts.filter((r) => r.entry_type === "out" && !r.receipt_path).map((r) => r.id);
+  const [receiptDocs, reports, myEntries] = await Promise.all([
+    receiptIds.length ? rows<{ entity_id: string }>(supabase.from("documents").select("entity_id").eq("entity_type", "finance_entry").in("entity_id", receiptIds)) : none,
+    cycle && (viewer.admin || viewer.officer)
+      ? rows<{ id: string; committee_id: string; status: string; submitted_at: string | null; deadline_override: string | null; committees: { name: string } | null }>(supabase.from("awareness_reports").select("id, committee_id, status, submitted_at, deadline_override, committees(name)").eq("cycle_id", cycle.id))
+      : none,
+    cycle && viewer.active ? rows<{ id: string }>(supabase.from("awareness_entries").select("id").eq("cycle_id", cycle.id).eq("author_id", profile.id)) : none,
+  ]);
+
+  const mine = stats.find((s) => s.member_id === profile.id) ?? null;
+  const attended = new Set(came.map((c) => c.meeting_id));
+  const withMinutes = new Map(minutes.map((m) => [m.meeting_id, m.status]));
+  const ourReport = reports.find((r) => r.committee_id === committeeId);
+  const shortName = (n: string) => n.replace(/ Student Committee$/, "");
+  const withoutReceipt = receiptIds.filter((id) => !receiptDocs.some((d) => d.entity_id === id)).length;
+  const today = Date.now();
+  const active = standing.filter((s) => s.standing.key !== "not_started");
+
+  const facts: AttentionFacts = {
+    openMeetings: viewer.officer ? [] : open.filter((m) => !attended.has(m.id)),
+    invites: viewer.officer ? [] : invites.flatMap((i) => (i.rsvp === "pending" && i.meetings ? [{ id: i.meetings.id, title: i.meetings.title, at: i.meetings.scheduled_at }] : [])).sort((a, b) => a.at.localeCompare(b.at)),
+    myLogsWithoutEvidence: logs.filter((l) => !l.hasEvidence && ["draft", "logged"].includes(l.stage)).length,
+    plans: plans.map((p) => ({ id: p.id, title: p.title, due: p.target_date })),
+    orientationPending: !viewer.officer && !profile.orientation_completed_at,
+    quizPending: !viewer.officer && !profile.academy_quiz_passed_at,
+    awareness: cycle && !viewer.officer ? { title: cycle.title, deadline: cycle.deadline, myEntries: myEntries.length } : null,
+    admin: viewer.admin
+      ? {
+          requests: requests.length,
+          logsToSend: toSend.length,
+          minutesOwed: held.filter((m) => !withMinutes.has(m.id) || ["draft", "returned"].includes(withMinutes.get(m.id)!)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
+          minutesToSign: viewer.chair ? held.filter((m) => withMinutes.get(m.id) === "submitted").map((m) => ({ id: m.id, title: m.title })) : [],
+          report: cycle ? { status: (ourReport?.status ?? "none") as "none", deadline: ourReport?.deadline_override ?? cycle.deadline } : null,
+        }
+      : null,
+    finance: viewer.treasurer || viewer.admin ? { withoutReceipt } : null,
+    officer: viewer.officer
+      ? {
+          waiting: reports.filter((r) => r.status === "submitted").map((r) => ({ id: r.id, committee: shortName(r.committees?.name ?? "A committee"), at: r.submitted_at })),
+          late: reports.filter((r) => ["draft", "returned"].includes(r.status) && (r.deadline_override ?? cycle?.deadline) && new Date((r.deadline_override ?? cycle!.deadline)!).getTime() < today).map((r) => shortName(r.committees?.name ?? "")),
+          quiet: active.filter((s) => s.standing.key === "quiet").map((s) => shortName(s.row.name)),
+        }
+      : null,
+  };
+  const needs: Need[] = attentionFrom(facts);
+
+  const upNext: UpNext[] = [
+    ...(viewer.officer ? [] : invites).flatMap((i) => (i.meetings && i.rsvp !== "declined" ? [{ id: i.meetings.id, title: i.meetings.title, at: i.meetings.scheduled_at, kind: "Meeting" as const, answer: i.rsvp === "accepted" ? "You're going" : i.rsvp === "tentative" ? "Maybe" : "Not answered", href: `/meetings/${i.meetings.id}` }] : [])),
+    ...rsvps.flatMap((r) => (r.events ? [{ id: r.events.id, title: r.events.title, at: r.events.starts_at, kind: "Event" as const, answer: "You're going", href: "/my-events" }] : [])),
+  ].sort((a, b) => a.at.localeCompare(b.at));
+
+  const balance = receipts.length ? { currency: receipts[0]!.currency, value: receipts.filter((r) => r.currency === receipts[0]!.currency).reduce((n, r) => n + (r.entry_type === "in" ? 1 : -1) * Number(r.amount), 0) } : null;
+
+  const signals: Partial<Record<string, AppSignal>> = {};
+  const nextMeeting = upNext.find((u) => u.kind === "Meeting");
+  const nextEvent = upNext.find((u) => u.kind === "Event");
+  if (nextMeeting) signals.meetings = { text: `${nextMeeting.title}, ${dayTime(nextMeeting.at)}` };
+  if (nextEvent) signals.events = { text: `${nextEvent.title}, ${shortDate(nextEvent.at)}` };
+  if (logs[0]) signals.logbook = { text: `Last entry: ${logs[0].title}` };
+  if (cycle?.deadline && daysTo(cycle.deadline) >= 0) signals.awareness = { text: `${cycle.title} closes ${shortDate(cycle.deadline)}`, tone: daysTo(cycle.deadline) <= 7 ? "warn" : undefined };
+  if (balance) signals.finance = { text: `Balance ${balance.currency} ${balance.value.toLocaleString("en-GB", { minimumFractionDigits: 2 })}` };
+  if (viewer.officer && active.length) signals.officer = { text: `${plural(active.length, "committee")} active this semester` };
+
+  return { profile, viewer, apps, stats: mine, team: viewer.admin ? stats : [], committee: committee[0] ?? null, logs, needs, upNext, cycle, reports, standing: active, months, balance, signals };
+}

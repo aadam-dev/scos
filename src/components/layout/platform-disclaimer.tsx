@@ -44,7 +44,7 @@ export function PlatformDisclaimer({
 
   return (
     <p
-      className={cn("text-xs leading-relaxed text-ink-500", className)}
+      className={cn("text-xs leading-relaxed text-ink-3", className)}
       aria-label="Platform disclaimer"
     >
       {COMPACT_TEXT}

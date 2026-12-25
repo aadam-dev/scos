@@ -83,13 +83,15 @@ export async function getMemberActivities(memberId?: string) {
 
 export async function getCommitteeActivityLogs() {
   const supabase = await createClient();
-  await requireAdminProfile();
+  const admin = await requireAdminProfile();
   const { data } = await supabase
     .from("activity_participants")
     .select(
-      "member_id, submitted_minutes, claimed_minutes, approved_minutes, activities(id, title, date, category, location, status, lifecycle_status, profiles:created_by(full_name)), profiles:member_id(full_name)",
+      "member_id, submitted_minutes, claimed_minutes, approved_minutes, activities!inner(id, title, date, category, location, status, lifecycle_status, committee_id, profiles:created_by(full_name)), profiles:member_id(full_name)",
     )
-    .order("created_at", { ascending: true });
+    .eq("activities.committee_id", admin.committee_id)
+    .order("created_at", { ascending: false })
+    .limit(1000);
 
   return data ?? [];
 }
@@ -183,7 +185,7 @@ export async function getPlanningItems() {
   const { data } = await supabase
     .from("planning_items")
     .select(
-      "id, title, category, description, status, target_date, location, expected_minutes, source_meeting_id, source_agenda_order, synced_from_minutes_at",
+      "id, title, category, description, status, target_date, location, expected_minutes, owner_id, source_meeting_id, source_agenda_order, synced_from_minutes_at, owner:owner_id(full_name)",
     )
     .order("target_date", { ascending: true });
 

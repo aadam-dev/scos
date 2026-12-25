@@ -10,9 +10,9 @@ export function StatCard({ label, value, helper }: StatCardProps) {
   return (
     <Card>
       <CardContent className="p-4">
-        <p className="text-sm text-slate-500">{label}</p>
-        <p className="mt-2 text-2xl font-semibold text-slate-950">{value}</p>
-        {helper ? <p className="mt-1 text-xs text-slate-500">{helper}</p> : null}
+        <p className="text-xs text-ink-3">{label}</p>
+        <p className="num mt-1.5 text-[1.75rem] leading-none font-normal tracking-[-0.03em] text-ink">{value}</p>
+        {helper ? <p className="mt-1.5 text-xs text-ink-3">{helper}</p> : null}
       </CardContent>
     </Card>
   );

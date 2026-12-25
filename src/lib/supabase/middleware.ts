@@ -22,7 +22,6 @@ const PUBLIC_PREFIXES = [
   "/map",
 ];
 const MEMBERSHIP_PATHS = ["/membership"];
-const ONBOARDING_PATHS = ["/orientation", "/onboarding"];
 
 function isActiveMember(profile: {
   membership_status?: string | null;
@@ -69,7 +68,6 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const publicPath = isPublicPath(pathname);
   const isMembershipPath = MEMBERSHIP_PATHS.some((path) => pathname.startsWith(path));
-  const isOnboardingPath = ONBOARDING_PATHS.some((path) => pathname.startsWith(path));
   const isAsset =
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
@@ -135,7 +133,9 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    if (isOnboardingPath || isMembershipPath) {
+    // Orientation stays open afterwards: it is in the menu, to read again.
+    const detailsDone = Boolean(profile.full_name && profile.joined_date);
+    if ((pathname.startsWith("/onboarding") && detailsDone) || isMembershipPath) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
       return NextResponse.redirect(url);

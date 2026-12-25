@@ -31,7 +31,7 @@ export function Section({
     <section
       id={id}
       aria-labelledby={title && headingId ? headingId : undefined}
-      className={cn("enter mt-4 grid scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-1.5 rounded-panel bg-panel p-1.5", className)}
+      className={cn("enter mt-4 grid scroll-mt-20 grid-cols-[minmax(0,1fr)] content-start gap-1.5 rounded-panel bg-panel p-1.5", className)}
     >
       {title || actions ? (
         <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-4 pt-3 pb-1.5 sm:px-5">
@@ -46,10 +46,10 @@ export function Section({
             ) : null}
             {description ? <p className="max-w-[72ch] text-[0.8125rem] text-ink-3">{description}</p> : null}
           </div>
-          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+          {actions ? <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div> : null}
         </header>
       ) : null}
-      <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-4 shadow-card sm:p-5", bodyClassName)}>
+      <div data-card className={cn("grid grid-cols-[minmax(0,1fr)] gap-4 rounded-card bg-surface p-4 shadow-card sm:p-5", bodyClassName)}>
         {children}
       </div>
     </section>

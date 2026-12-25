@@ -1,97 +1,55 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { academyQuiz, QUIZ_PASS_PERCENT } from "@/content/academy/quiz";
+import { useState } from "react";
 import { submitAcademyQuiz } from "@/actions/public-tools";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
+import { WButton } from "@/components/workspace";
+import { academyQuiz, QUIZ_PASS_PERCENT } from "@/content/academy/quiz";
 
-type Props = {
-  alreadyPassed: boolean;
-  lastScore: number | null;
-};
-
-export function AcademyQuiz({ alreadyPassed, lastScore }: Props) {
+export function AcademyQuiz({ alreadyPassed }: { alreadyPassed: boolean }) {
   const [answers, setAnswers] = useState<Record<string, number>>({});
-  const [preview, setPreview] = useState<null | { score: number; wrong: string[] }>(null);
-
-  const answeredCount = useMemo(() => Object.keys(answers).length, [answers]);
-
-  function previewScore() {
-    let correct = 0;
-    const wrong: string[] = [];
-    for (const q of academyQuiz) {
-      if (answers[q.id] === q.correctIndex) correct += 1;
-      else wrong.push(q.id);
-    }
-    const score = Math.round((correct / academyQuiz.length) * 100);
-    setPreview({ score, wrong });
-  }
+  /** The answers as they stood when last checked, so changing one clears its note. */
+  const [checked, setChecked] = useState<Record<string, number>>({});
+  const done = Object.keys(answers).length;
+  const right = academyQuiz.filter((q) => checked[q.id] === q.correctIndex).length;
 
   return (
-    <Card className="border-ink-200">
-      <CardHeader>
-        <CardTitle>Role academy quiz</CardTitle>
-        <CardDescription>
-          {alreadyPassed
-            ? `You passed${lastScore != null ? ` with ${lastScore}%` : ""}. You can still review.`
-            : `Pass at ${QUIZ_PASS_PERCENT}% to complete orientation knowledge of the eight positions.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form action={submitAcademyQuiz} className="space-y-8">
-          {academyQuiz.map((q, index) => {
-            const selected = answers[q.id];
-            const showExplain = preview?.wrong.includes(q.id);
-            return (
-              <fieldset key={q.id} className="space-y-3">
-                <legend className="text-sm font-semibold text-ink-900">
-                  {index + 1}. {q.prompt}
-                </legend>
-                <div className="space-y-2">
-                  {q.options.map((option, optionIndex) => (
-                    <label
-                      key={option}
-                      className="flex cursor-pointer items-start gap-2 rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm text-ink-800 hover:border-brand-300"
-                    >
-                      <input
-                        type="radio"
-                        name={q.id}
-                        value={optionIndex}
-                        required
-                        className="mt-1"
-                        onChange={() =>
-                          setAnswers((prev) => ({ ...prev, [q.id]: optionIndex }))
-                        }
-                      />
-                      <span>{option}</span>
-                    </label>
-                  ))}
-                </div>
-                {showExplain ? (
-                  <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                    {selected !== q.correctIndex ? q.explain : null}
-                    {selected === q.correctIndex ? "Correct." : null}
-                  </p>
-                ) : null}
-              </fieldset>
-            );
-          })}
-
-          <div className="flex flex-wrap items-center gap-3">
-            <Button type="button" variant="outline" onClick={previewScore}>
-              Check answers ({answeredCount}/{academyQuiz.length})
-            </Button>
-            <FormSubmitButton pendingLabel="Saving...">Submit quiz</FormSubmitButton>
-            {preview ? (
-              <p className="text-sm text-ink-600">
-                Preview score: <span className="font-mono font-semibold">{preview.score}%</span>
+    <form action={submitAcademyQuiz} className="grid gap-8">
+      <p className="text-[0.875rem] text-ink-2">
+        {alreadyPassed ? "You have passed. You can take it again whenever you like." : `Get ${QUIZ_PASS_PERCENT}% right to pass. You can check your answers first, and try as often as you need.`}
+      </p>
+      {academyQuiz.map((q, i) => {
+        const picked = answers[q.id];
+        const seen = picked !== undefined && checked[q.id] === picked;
+        return (
+          <fieldset key={q.id} className="grid max-w-[46rem] gap-2">
+            <legend className="mb-2 text-sm font-medium">
+              <span className="num mr-2 text-ink-3">{i + 1}</span>
+              {q.prompt}
+            </legend>
+            {q.options.map((option, n) => (
+              <label key={option} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-line-strong px-3.5 py-2 text-sm transition-colors duration-150 hover:border-ink-3 has-checked:border-brand has-checked:bg-brand-tint">
+                <input type="radio" name={q.id} value={n} required className="accent-[var(--brand)]" onChange={() => setAnswers((a) => ({ ...a, [q.id]: n }))} />
+                {option}
+              </label>
+            ))}
+            {seen ? (
+              <p role="status" className={picked === q.correctIndex ? "text-[0.8125rem] text-pos" : "rounded-control bg-warn-soft px-3.5 py-2.5 text-[0.8125rem] text-ink"}>
+                {picked === q.correctIndex ? "That's right." : q.explain}
               </p>
             ) : null}
-          </div>
-        </form>
-      </CardContent>
-    </Card>
+          </fieldset>
+        );
+      })}
+      <div className="flex flex-wrap items-center gap-3">
+        <FormSubmitButton pendingLabel="Sending...">Finish the quiz</FormSubmitButton>
+        <WButton type="button" variant="secondary" disabled={!done} onClick={() => setChecked(answers)}>
+          Check my answers
+        </WButton>
+        <p role="status" className="text-[0.8125rem] text-ink-3">
+          {Object.keys(checked).length ? `${right} right so far` : `${done} of ${academyQuiz.length} answered`}
+        </p>
+      </div>
+    </form>
   );
 }

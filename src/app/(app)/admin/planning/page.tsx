@@ -1,131 +1,92 @@
-import Link from "next/link";
+import { Target } from "lucide-react";
 import { createPlanningItem, updatePlanningItemStatus } from "@/actions/planning";
+import { PlanBoard, type PlanItem } from "@/components/planning/plan-board";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { getPlanningItems } from "@/lib/data";
+import { EmptyState, PageHeader, Section } from "@/components/workspace";
+import { getCommitteeMembers, getPlanningItems } from "@/lib/data";
+import { PLAN_LABEL, PLAN_STATUS } from "@/lib/plan-status";
 
-type PlanningPageProps = {
-  searchParams: Promise<{ message?: string }>;
-};
+export const metadata = { title: "Manage plans | SCOS" };
 
-const statusOptions = ["idea", "planned", "scheduled", "active", "completed", "archived"] as const;
-
-export default async function AdminPlanningPage({ searchParams }: PlanningPageProps) {
-  const [items, params] = await Promise.all([getPlanningItems(), searchParams]);
-
+export default async function ManagePlansPage({ searchParams }: PageProps<"/admin/planning">) {
+  const [items, members, params] = await Promise.all([getPlanningItems(), getCommitteeMembers(), searchParams]);
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Planning Board</h1>
-        <p className="text-sm text-slate-600">
-          Plan SC activities. Items can be pulled into meeting agendas and created from published minutes.
-        </p>
-      </div>
-      {params.message ? <Alert variant="success">{params.message}</Alert> : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Create Plan Item</CardTitle>
-          <CardDescription>Use this for Awareness Month, booths, info sessions, webinars, and calling tasks.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form action={createPlanningItem} className="grid gap-3 md:grid-cols-2">
-            <div className="md:col-span-2">
-              <Label htmlFor="title">Title</Label>
-              <Input id="title" name="title" required />
-            </div>
-            <div>
-              <Label htmlFor="category">Category</Label>
-              <Select id="category" name="category" defaultValue="Outreach">
-                <option>Outreach</option>
-                <option>Awareness Month</option>
-                <option>Meeting</option>
-                <option>Webinar</option>
-                <option>Social Media</option>
-                <option>Calling Task</option>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="status">Status</Label>
-              <Select id="status" name="status" defaultValue="planned">
-                {statusOptions.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
+    <>
+      <PageHeader title="Manage plans" description="Add a plan, give it an owner and a date, and move it along. The owner is reminded the day before it is due." />
+      {typeof params.message === "string" ? <Alert className="mt-4">{params.message}</Alert> : null}
+      <details className="group mt-4 rounded-panel bg-panel p-1.5" open={!items.length}>
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-card px-4 py-3 text-[1.0625rem] font-medium">
+          Add a plan
+          <span className="text-[1.375rem] leading-none font-light text-ink-3 transition-transform duration-200 group-open:rotate-45" aria-hidden>+</span>
+        </summary>
+        <form action={createPlanningItem} className="grid gap-4 rounded-card bg-surface p-5 shadow-card md:grid-cols-3">
+          <Field id="title" label="What is the plan?" className="md:col-span-3">
+            <Input id="title" name="title" required minLength={3} placeholder="Careers talk at the senior high school" />
+          </Field>
+          <Field id="description" label="What needs doing" className="md:col-span-3">
+            <Textarea id="description" name="description" required minLength={5} rows={3} />
+          </Field>
+          <Field id="ownerId" label="Who looks after it">
+            <Select id="ownerId" name="ownerId" defaultValue="">
+              <option value="">Me</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>{m.full_name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="targetDate" label="By when">
+            <Input id="targetDate" name="targetDate" type="date" />
+          </Field>
+          <Field id="category" label="Kind">
+            <Select id="category" name="category" defaultValue="Outreach">
+              {["Outreach", "Awareness Month", "Meeting", "Webinar", "Social Media", "Calling Task"].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="location" label="Where">
+            <Input id="location" name="location" />
+          </Field>
+          <Field id="expectedMinutes" label="Expected minutes">
+            <Input id="expectedMinutes" name="expectedMinutes" type="number" min={0} />
+          </Field>
+          <Field id="status" label="Where it has got to">
+            <Select id="status" name="status" defaultValue="planned">
+              {PLAN_STATUS.map((s) => (
+                <option key={s} value={s}>{PLAN_LABEL[s]!.label}</option>
+              ))}
+            </Select>
+          </Field>
+          <div className="md:col-span-3">
+            <FormSubmitButton pendingLabel="Adding...">Add plan</FormSubmitButton>
+          </div>
+        </form>
+      </details>
+      {items.length ? (
+        <PlanBoard
+          items={items as unknown as PlanItem[]}
+          actions={(item) => (
+            <form action={updatePlanningItemStatus} className="flex items-center gap-2 border-t border-line pt-3">
+              <input type="hidden" name="itemId" value={item.id} />
+              <Select name="status" defaultValue={item.status} aria-label={`Move ${item.title}`} className="h-8 text-[0.8125rem]">
+                {PLAN_STATUS.map((s) => (
+                  <option key={s} value={s}>{PLAN_LABEL[s]!.label}</option>
                 ))}
               </Select>
-            </div>
-            <div>
-              <Label htmlFor="targetDate">Target Date</Label>
-              <Input id="targetDate" name="targetDate" type="date" />
-            </div>
-            <div>
-              <Label htmlFor="location">Location</Label>
-              <Input id="location" name="location" />
-            </div>
-            <div>
-              <Label htmlFor="expectedMinutes">Expected Minutes</Label>
-              <Input id="expectedMinutes" name="expectedMinutes" type="number" min={0} />
-            </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea id="description" name="description" required />
-            </div>
-            <div className="md:col-span-2">
-              <FormSubmitButton pendingLabel="Creating...">Create Plan Item</FormSubmitButton>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {items.length === 0 ? (
-        <EmptyState title="No planned work" description="Add the next committee activity to start building the operations board." />
+              <FormSubmitButton size="sm" variant="outline" pendingLabel="...">Move</FormSubmitButton>
+            </form>
+          )}
+        />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {items.map((item) => (
-            <Card key={item.id}>
-              <CardHeader>
-                <CardTitle>{item.title}</CardTitle>
-                <CardDescription>
-                  {item.category}
-                  {item.synced_from_minutes_at ? " / from minutes" : ""}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-slate-600">
-                <p>{item.description}</p>
-                <p>{item.target_date ?? "No date"} / {item.location ?? "No location"}</p>
-                {item.source_meeting_id ? (
-                  <Link href={`/meetings/${item.source_meeting_id}`} className="font-medium text-blue-800 hover:underline">
-                    View source meeting
-                  </Link>
-                ) : null}
-                <form action={updatePlanningItemStatus} className="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="itemId" value={item.id} />
-                  <div className="min-w-[140px]">
-                    <Label htmlFor={`status-${item.id}`}>Status</Label>
-                    <Select id={`status-${item.id}`} name="status" defaultValue={item.status}>
-                      {statusOptions.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </Select>
-                  </div>
-                  <FormSubmitButton variant="outline" pendingLabel="Updating...">
-                    Update
-                  </FormSubmitButton>
-                </form>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <Section title="Board">
+          <EmptyState icon={<Target />} title="No plans yet">Add the first one above. Actions agreed in meetings arrive here too.</EmptyState>
+        </Section>
       )}
-    </div>
+    </>
   );
 }

@@ -1,0 +1,121 @@
+import { daysTo, dayTime, plural, shortDate, whenText } from "@/lib/dates";
+
+/**
+ * "Needs you": what is waiting on one person, most urgent first. Pure rules over
+ * facts loaded in lib/home.ts, so the order can be tested and explained.
+ */
+export type NeedIcon = "checkin" | "meeting" | "log" | "evidence" | "minutes" | "people" | "awareness" | "money" | "plan" | "learn" | "committee";
+
+export interface Need {
+  id: string;
+  icon: NeedIcon;
+  tone: "neg" | "warn" | "brand" | "pos" | "neutral";
+  title: string;
+  reason: string;
+  pill?: string;
+  due?: { label: string; overdue?: boolean };
+  href: string;
+  action: string;
+  /** Higher first; ties go to the earlier date. */
+  weight: number;
+  at?: string | null;
+}
+
+export interface AttentionFacts {
+  openMeetings: { id: string; title: string }[];
+  invites: { id: string; title: string; at: string }[];
+  myLogsWithoutEvidence: number;
+  plans: { id: string; title: string; due: string }[];
+  orientationPending: boolean;
+  quizPending: boolean;
+  awareness: { title: string; deadline: string | null; myEntries: number } | null;
+  admin: null | {
+    requests: number;
+    logsToSend: number;
+    minutesOwed: { id: string; title: string; at: string }[];
+    minutesToSign: { id: string; title: string }[];
+    report: { status: "none" | "draft" | "submitted" | "returned" | "accepted"; deadline: string | null } | null;
+  };
+  finance: null | { withoutReceipt: number };
+  officer: null | { waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[] };
+}
+
+const names = (list: string[]) => (list.length <= 2 ? list.join(" and ") : `${list.slice(0, 2).join(", ")} and ${list.length - 2} more`);
+
+export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
+  const out: Need[] = [];
+
+  for (const m of f.openMeetings)
+    out.push({ id: `checkin:${m.id}`, icon: "checkin", tone: "pos", title: m.title, reason: "Check-in is open. This is what counts as attendance.", pill: "Happening now", href: "/meetings/live", action: "Check in", weight: 100 });
+
+  if (f.officer) {
+    for (const r of f.officer.waiting)
+      out.push({ id: `report:${r.id}`, icon: "awareness", tone: "brand", title: `${r.committee}: Awareness report`, reason: "Submitted and waiting for your decision.", pill: "To review", due: r.at ? { label: `Sent ${shortDate(r.at)}` } : undefined, href: `/officer/awareness/${r.id}`, action: "Review", weight: 90, at: r.at });
+    if (f.officer.late.length)
+      out.push({ id: "late", icon: "awareness", tone: "neg", title: `${plural(f.officer.late.length, "Awareness report")} overdue`, reason: names(f.officer.late), pill: "Late", href: "/officer/awareness", action: "Remind", weight: 80 });
+    if (f.officer.quiet.length)
+      out.push({ id: "quiet", icon: "committee", tone: "warn", title: `${plural(f.officer.quiet.length, "committee has", "committees have")} gone quiet`, reason: names(f.officer.quiet), pill: "Quiet", href: "/officer/committees", action: "See why", weight: 60 });
+  }
+
+  if (f.admin) {
+    const { report } = f.admin;
+    if (report && report.status !== "submitted" && report.status !== "accepted") {
+      const left = report.deadline ? daysTo(report.deadline, now) : null;
+      const returned = report.status === "returned";
+      if (returned || (left !== null && left <= 21))
+        out.push({
+          id: "awareness-report",
+          icon: "awareness",
+          tone: returned || (left ?? 0) < 0 ? "neg" : (left ?? 99) <= 7 ? "warn" : "brand",
+          title: "Our Awareness Month report",
+          reason: returned ? "The officer sent it back with notes. Make the changes and submit again." : report.status === "none" ? "Not started yet. Everyone's evidence feeds into it." : "Still being put together.",
+          pill: returned ? "Sent back" : (left ?? 0) < 0 ? "Overdue" : "Due soon",
+          due: report.deadline ? { label: shortDate(report.deadline), overdue: (left ?? 0) < 0 } : undefined,
+          href: "/awareness/report",
+          action: "Open",
+          weight: returned ? 88 : (left ?? 0) < 0 ? 86 : 70,
+          at: report.deadline,
+        });
+    }
+    for (const m of f.admin.minutesToSign)
+      out.push({ id: `sign:${m.id}`, icon: "minutes", tone: "brand", title: `Minutes: ${m.title}`, reason: "Written up and waiting for your sign-off.", pill: "To sign", href: `/admin/meetings/${m.id}/minutes`, action: "Read", weight: 78 });
+    for (const m of f.admin.minutesOwed) {
+      const age = -daysTo(m.at, now);
+      out.push({ id: `minutes:${m.id}`, icon: "minutes", tone: age > 7 ? "neg" : "warn", title: `Minutes: ${m.title}`, reason: `Held ${whenText(m.at, now)}. Members can't see decisions until the minutes are out.`, pill: age > 7 ? "Overdue" : "To write", href: `/admin/meetings/${m.id}/minutes`, action: "Write", weight: age > 7 ? 76 : 55, at: m.at });
+    }
+    if (f.admin.requests)
+      out.push({ id: "requests", icon: "people", tone: "brand", title: `${plural(f.admin.requests, "person wants", "people want")} to join`, reason: "Read their note and give them an answer.", pill: "To answer", href: "/admin/intake", action: "Answer", weight: 74 });
+    if (f.admin.logsToSend)
+      out.push({ id: "logs", icon: "log", tone: "neutral", title: `${plural(f.admin.logsToSend, "log")} not yet sent to IOU`, reason: "Check the evidence, then export and mark them as sent.", pill: "To send", href: "/admin/activities", action: "Check", weight: 50 });
+  }
+
+  if (f.finance?.withoutReceipt)
+    out.push({ id: "receipts", icon: "money", tone: "warn", title: `${plural(f.finance.withoutReceipt, "expense")} without a receipt`, reason: "Add a photo of each receipt so the ledger can be checked.", pill: "Receipt missing", href: "/finance?show=missing", action: "Add", weight: 66 });
+
+  for (const p of f.plans) {
+    const left = daysTo(p.due, now);
+    if (left > 7) continue;
+    out.push({ id: `plan:${p.id}`, icon: "plan", tone: left < 0 ? "neg" : "warn", title: p.title, reason: "You are down as the owner of this.", pill: left < 0 ? "Overdue" : "Due soon", due: { label: shortDate(p.due), overdue: left < 0 }, href: "/planning", action: "Open", weight: left < 0 ? 72 : 52, at: p.due });
+  }
+
+  if (f.invites.length === 1) {
+    const m = f.invites[0]!;
+    out.push({ id: `invite:${m.id}`, icon: "meeting", tone: "brand", title: m.title, reason: "Can you come? Let the organisers know.", pill: "To answer", due: { label: dayTime(m.at) }, href: `/meetings/${m.id}`, action: "Answer", weight: 58, at: m.at });
+  } else if (f.invites.length) {
+    const next = f.invites[0]!;
+    out.push({ id: "invites", icon: "meeting", tone: "brand", title: `${f.invites.length} meeting invitations`, reason: `Starting with ${next.title}, ${dayTime(next.at)}.`, pill: "To answer", href: "/meetings", action: "Answer", weight: 58, at: next.at });
+  }
+
+  if (f.awareness?.deadline && f.awareness.myEntries === 0) {
+    const left = daysTo(f.awareness.deadline, now);
+    if (left >= 0) out.push({ id: "awareness-mine", icon: "awareness", tone: left <= 7 ? "warn" : "neutral", title: `Add your part to ${f.awareness.title}`, reason: "A photo and a sentence is enough to be counted.", pill: "Your evidence", due: { label: `By ${shortDate(f.awareness.deadline)}` }, href: "/awareness", action: "Add", weight: left <= 7 ? 64 : 35, at: f.awareness.deadline });
+  }
+  if (f.myLogsWithoutEvidence)
+    out.push({ id: "evidence", icon: "evidence", tone: "warn", title: `${plural(f.myLogsWithoutEvidence, "log")} without evidence`, reason: "IOU asks for a photo or file with every activity.", pill: "Evidence missing", href: "/activities?show=missing", action: "See", weight: 54 });
+  if (f.orientationPending)
+    out.push({ id: "orientation", icon: "learn", tone: "brand", title: "Do your orientation", reason: "Ten minutes on what the committee does and what is expected of you.", pill: "Start here", href: "/orientation", action: "Start", weight: 62 });
+  else if (f.quizPending)
+    out.push({ id: "quiz", icon: "learn", tone: "neutral", title: "Take the role quiz", reason: "A few questions on who does what in a committee.", href: "/academy", action: "Start", weight: 20 });
+
+  return out.sort((a, b) => b.weight - a.weight || (a.at ?? "9").localeCompare(b.at ?? "9"));
+}

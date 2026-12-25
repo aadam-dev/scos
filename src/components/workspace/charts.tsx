@@ -9,6 +9,11 @@ import { cn } from "@/lib/utils";
 
 export const CHART_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
 
+/** Drawn at three widths and chosen by the room the chart has, so its labels stay the same size everywhere. */
+const WIDE = "hidden @3xl:block print:hidden";
+const MEDIUM = "hidden @lg:block @3xl:hidden print:block";
+const NARROW = "@lg:hidden print:hidden";
+
 function Numbers({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
   return (
     <details className="mt-3 print:hidden">
@@ -57,16 +62,17 @@ export function ColumnChart({
   const max = Math.max(1, ...values);
   const min = Math.min(0, ...values);
   const span = max - min;
-  const W = 720;
   const padX = 8;
-  const groupW = (W - padX * 2) / Math.max(groups.length, 1);
-  const barW = Math.min(34, (groupW - 12) / series.length);
   const y = (v: number) => ((max - v) / span) * (height - 28);
   const zero = y(0);
 
-  return (
-    <figure className="grid gap-2">
-      <svg viewBox={`0 0 ${W} ${height}`} className="w-full" role="img" aria-label={`${series.map((s) => s.label).join(" and ")} by period`} preserveAspectRatio="xMidYMid meet">
+  const draw = (W: number, shown: string) => {
+    const groupW = (W - padX * 2) / Math.max(groups.length, 1);
+    const barW = Math.min(34, (groupW - 12) / series.length);
+    // Long names step down a line in turn when they would run into each other.
+    const crowded = groups.some((g) => g.label.length * 6 > groupW);
+    return (
+      <svg viewBox={`0 0 ${W} ${height + (crowded ? 12 : 0)}`} className={cn("w-full", shown)} role="img" aria-label={`${series.map((s) => s.label).join(" and ")} by period`} preserveAspectRatio="xMidYMid meet">
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <line key={t} x1={0} x2={W} y1={t * (height - 28)} y2={t * (height - 28)} stroke="var(--chart-grid)" strokeWidth={1} />
         ))}
@@ -86,13 +92,21 @@ export function ColumnChart({
               const h = Math.max(1, Math.abs(zero - y(v)));
               return <rect key={s.key} x={x + 1} y={top} width={barW - 2} height={h} rx={2} fill={s.color ?? CHART_COLORS[si % CHART_COLORS.length]} />;
             })}
-            <text x={padX + gi * groupW + groupW / 2} y={height - 8} textAnchor="middle" className="fill-ink-3 text-[11px]">
+            <text x={padX + gi * groupW + groupW / 2} y={height - 8 + (crowded && gi % 2 ? 13 : 0)} textAnchor="middle" className="fill-ink-3 text-[11px]">
               {g.label}
             </text>
           </g>
         ))}
         <line x1={0} x2={W} y1={zero} y2={zero} stroke="var(--line-strong)" strokeWidth={1} />
       </svg>
+    );
+  };
+
+  return (
+    <figure className="@container grid gap-2">
+      {draw(900, WIDE)}
+      {draw(600, MEDIUM)}
+      {draw(360, NARROW)}
       <figcaption className="flex flex-wrap items-center gap-4 text-xs text-ink-2">
         {series.map((s, i) => (
           <span key={s.key} className="inline-flex items-center gap-1.5">
@@ -154,7 +168,7 @@ export function Bullet({ label, value, max, target, format = (n) => n.toFixed(1)
         <span className="text-ink-2">{label}</span>
         <span className="num text-ink">
           {format(value)}
-          <span className="text-ink-3"> / {format(max)}</span>
+          <span className="text-ink-3">{target !== undefined ? `, ${format(target)} needed` : ` of ${format(max)}`}</span>
         </span>
       </div>
       <div className="relative h-2.5 rounded-full bg-surface-2" role="img" aria-label={`${label}: ${format(value)} of ${format(max)}${target !== undefined ? `, target ${format(target)}` : ""}`}>
@@ -219,7 +233,6 @@ export function AreaChart({
   if (points.length < 2) {
     return <p className="text-[0.8125rem] text-ink-3">Not enough history to draw yet.</p>;
   }
-  const W = 640;
   const H = height;
   const padL = 44;
   const padR = 24;
@@ -235,18 +248,8 @@ export function AreaChart({
   const span = hi - lo;
   lo -= span * 0.12;
   hi += span * 0.12;
-  const x = (i: number) => padL + (i * (W - padL - padR)) / (points.length - 1);
   const y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
 
-  // A gentle monotone curve through the points.
-  const xs = points.map((_, i) => x(i));
-  const ys = points.map((p) => y(p.value));
-  let d = `M${xs[0]},${ys[0]}`;
-  for (let i = 1; i < points.length; i++) {
-    const cx = (xs[i - 1] + xs[i]) / 2;
-    d += ` C${cx},${ys[i - 1]} ${cx},${ys[i]} ${xs[i]},${ys[i]}`;
-  }
-  const area = `${d} L${xs[xs.length - 1]},${H - padB} L${xs[0]},${H - padB} Z`;
   // Round tick steps (1, 2 or 5 times a power of ten), so the axis reads 5, 10, 15 rather than 7.396.
   const raw = (hi - lo) / 3;
   const mag = 10 ** Math.floor(Math.log10(raw || 1));
@@ -255,15 +258,25 @@ export function AreaChart({
   for (let v = Math.ceil(lo / step) * step; v <= hi && grid.length < 6; v += step) grid.push(Number(v.toPrecision(12)));
   const tickEvery = Math.max(1, Math.ceil(points.length / 5));
   const last = points[points.length - 1];
-  const lx = xs[xs.length - 1];
-  const ly = ys[ys.length - 1];
-  const id = defId(label);
   const callout = format(last.value);
   const cw = Math.max(36, callout.length * 7 + 16);
 
-  return (
-    <figure className={cn("grid gap-1", className)}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full overflow-visible" role="img" aria-label={`${label}: latest ${callout} (${last.label})`}>
+  const draw = (W: number, shown: string) => {
+    const x = (i: number) => padL + (i * (W - padL - padR)) / (points.length - 1);
+    // A gentle monotone curve through the points.
+    const xs = points.map((_, i) => x(i));
+    const ys = points.map((p) => y(p.value));
+    let d = `M${xs[0]},${ys[0]}`;
+    for (let i = 1; i < points.length; i++) {
+      const cx = (xs[i - 1] + xs[i]) / 2;
+      d += ` C${cx},${ys[i - 1]} ${cx},${ys[i]} ${xs[i]},${ys[i]}`;
+    }
+    const area = `${d} L${xs[xs.length - 1]},${H - padB} L${xs[0]},${H - padB} Z`;
+    const lx = xs[xs.length - 1];
+    const ly = ys[ys.length - 1];
+    const id = `${defId(label)}-${W}`;
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} className={cn("h-auto w-full overflow-visible", shown)} role="img" aria-label={`${label}: latest ${callout} (${last.label})`}>
         <defs>
           <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
             <stop offset="0%" stopColor="var(--area-top)" />
@@ -303,6 +316,14 @@ export function AreaChart({
           <circle cx={lx} cy={ly} r={5} fill="var(--surface)" stroke="var(--ink)" strokeWidth={1.5} />
         </g>
       </svg>
+    );
+  };
+
+  return (
+    <figure className={cn("@container grid gap-1", className)}>
+      {draw(900, WIDE)}
+      {draw(600, MEDIUM)}
+      {draw(360, NARROW)}
       <Numbers head={["Period", label]} rows={points.map((p) => [p.label, format(p.value)])} />
     </figure>
   );

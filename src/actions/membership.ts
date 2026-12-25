@@ -137,7 +137,7 @@ export async function reviewMembershipRequest(formData: FormData) {
   const decision = String(formData.get("decision") || "");
 
   if (!z.string().uuid().safeParse(requestId).success || !["approved", "rejected"].includes(decision)) {
-    return redirect("/admin/members?message=Invalid review action.");
+    return redirect("/admin/intake?message=Invalid review action.");
   }
 
   const supabase = await createClient();
@@ -152,7 +152,7 @@ export async function reviewMembershipRequest(formData: FormData) {
   // The database checks who may decide, that the request is still open, and records it.
   const { error } = await supabase.rpc("decide_membership_request", { p_request: requestId, p_approve: decision === "approved" });
   if (error || !request) {
-    return redirect(`/admin/members?message=${encodeURIComponent(guardMessage(error, "The request couldn't be decided. Try again."))}`);
+    return redirect(`/admin/intake?message=${encodeURIComponent(guardMessage(error, "The request couldn't be decided. Try again."))}`);
   }
 
   await notify(supabase, {
@@ -170,8 +170,10 @@ export async function reviewMembershipRequest(formData: FormData) {
     subjectId: request.user_id,
   });
   revalidatePath("/admin/members");
+  revalidatePath("/admin/intake");
+  revalidatePath("/dashboard");
   revalidatePath("/membership");
-  return redirect(`/admin/members?message=Request ${decision}.`);
+  return redirect(`/admin/intake?message=Request ${decision}.`);
 }
 
 const statusSchema = z.object({

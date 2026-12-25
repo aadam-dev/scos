@@ -164,5 +164,6 @@ export async function completeOrientationChecklist(formData: FormData) {
     .update({ orientation_completed_at: new Date().toISOString() })
     .eq("id", profile.id);
 
+  if (profile.full_name && profile.joined_date) return redirect("/dashboard");
   return redirect("/onboarding?message=Orientation complete. Finish your profile next.");
 }

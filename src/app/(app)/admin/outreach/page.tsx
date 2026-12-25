@@ -1,90 +1,65 @@
-import { requireAdminProfile } from "@/lib/profile";
-import { createClient } from "@/lib/supabase/server";
+import { HeartHandshake } from "lucide-react";
 import { upsertOutreachOpportunity } from "@/actions/public-tools";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ButtonLink, EmptyState, PageHeader, Section, StatusChip, TwoColumn } from "@/components/workspace";
+import { shortDate } from "@/lib/dates";
+import { requireAdminProfile } from "@/lib/profile";
+import { createClient } from "@/lib/supabase/server";
 
-type Props = { searchParams: Promise<{ message?: string }> };
+export const metadata = { title: "Outreach | SCOS" };
 
-export default async function AdminOutreachPage({ searchParams }: Props) {
+export default async function OutreachPage({ searchParams }: PageProps<"/admin/outreach">) {
   await requireAdminProfile();
-  const { message } = await searchParams;
-  const supabase = await createClient();
-  const { data: opportunities } = await supabase
-    .from("outreach_opportunities")
-    .select("*")
-    .order("created_at", { ascending: false });
-
+  const [params, supabase] = await Promise.all([searchParams, createClient()]);
+  const { data } = await supabase.from("outreach_opportunities").select("*").order("created_at", { ascending: false });
+  const list = data ?? [];
   return (
-    <div className="space-y-6 animate-in">
-      <div>
-        <h1 className="heading-3 text-ink-900">Outreach listings</h1>
-        <p className="body-small mt-1 text-ink-600">
-          Publish shifts that appear on the public outreach page.
-        </p>
-      </div>
-
-      {message ? <Alert variant="success">{message}</Alert> : null}
-
-      <Card className="border-ink-200">
-        <CardHeader>
-          <CardTitle>New opportunity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form action={upsertOutreachOpportunity} className="grid gap-3 md:grid-cols-2">
-            <div className="md:col-span-2">
-              <Label htmlFor="title">Title</Label>
-              <Input id="title" name="title" required />
-            </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="summary">Summary</Label>
-              <Textarea id="summary" name="summary" required rows={3} />
-            </div>
-            <div>
-              <Label htmlFor="location">Location</Label>
-              <Input id="location" name="location" />
-            </div>
-            <div>
-              <Label htmlFor="hoursEstimate">Hours estimate</Label>
-              <Input id="hoursEstimate" name="hoursEstimate" type="number" step="0.25" />
-            </div>
-            <div>
-              <Label htmlFor="startsOn">Starts on</Label>
-              <Input id="startsOn" name="startsOn" type="date" />
-            </div>
-            <div>
-              <Label htmlFor="endsOn">Ends on</Label>
-              <Input id="endsOn" name="endsOn" type="date" />
-            </div>
-            <label className="flex items-center gap-2 text-sm md:col-span-2">
-              <input type="checkbox" name="published" />
-              Publish on public outreach page
-            </label>
-            <div className="md:col-span-2">
-              <FormSubmitButton pendingLabel="Saving...">Save opportunity</FormSubmitButton>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <div className="space-y-3">
-        {(opportunities ?? []).map((op) => (
-          <Card key={op.id} className="border-ink-200">
-            <CardContent className="flex flex-wrap items-start justify-between gap-3 py-5">
-              <div>
-                <p className="font-semibold text-ink-900">{op.title}</p>
-                <p className="mt-1 text-sm text-ink-600">{op.summary}</p>
+    <>
+      <PageHeader title="Outreach" description="Shifts people can sign up for on the public site." actions={<ButtonLink href="/admin/intake#outreach" variant="secondary">Who signed up</ButtonLink>} />
+      {typeof params.message === "string" ? <Alert className="mt-4">{params.message}</Alert> : null}
+      <TwoColumn
+        main={
+          <Section id="listings" title="Listings">
+            {list.length ? (
+              <ul role="list" className="grid divide-y divide-line">
+                {list.map((o) => (
+                  <li key={o.id} className="grid gap-1 py-4 first:pt-0 last:pb-0">
+                    <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                      {o.title} <StatusChip label={o.published ? "On the public site" : "Draft"} tone={o.published ? "pos" : "neutral"} />
+                    </p>
+                    <p className="max-w-[65ch] text-[0.875rem] text-ink-2">{o.summary}</p>
+                    <p className="text-xs text-ink-3">{[o.starts_on && shortDate(o.starts_on), o.location, o.hours_estimate && `about ${o.hours_estimate} hours`].filter(Boolean).join(", ")}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState icon={<HeartHandshake />} title="No listings yet">Add a shift and publish it to let people sign up.</EmptyState>
+            )}
+          </Section>
+        }
+        side={
+          <Section id="new" title="Add a shift">
+            <form action={upsertOutreachOpportunity} className="grid gap-4">
+              <Field id="title" label="What is it?"><Input id="title" name="title" required /></Field>
+              <Field id="summary" label="What people will do"><Textarea id="summary" name="summary" required rows={3} /></Field>
+              <Field id="location" label="Where"><Input id="location" name="location" /></Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field id="startsOn" label="Starts"><Input id="startsOn" name="startsOn" type="date" /></Field>
+                <Field id="endsOn" label="Ends"><Input id="endsOn" name="endsOn" type="date" /></Field>
               </div>
-              <Badge variant="outline">{op.published ? "published" : "draft"}</Badge>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-    </div>
+              <Field id="hoursEstimate" label="Hours, roughly"><Input id="hoursEstimate" name="hoursEstimate" type="number" step="0.25" min={0} /></Field>
+              <label className="flex items-center gap-2.5 text-sm">
+                <input type="checkbox" name="published" className="size-4 accent-[var(--brand)]" /> Show it on the public site
+              </label>
+              <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Save shift</FormSubmitButton>
+            </form>
+          </Section>
+        }
+      />
+    </>
   );
 }

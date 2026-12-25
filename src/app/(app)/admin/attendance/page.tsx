@@ -1,77 +1,80 @@
+import { CalendarCheck } from "lucide-react";
 import { updateAttendanceStatus } from "@/actions/meetings";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { DataTable, EmptyState, PageHeader, Section, TwoColumn } from "@/components/workspace";
 import { getCommitteeMembers, getMeetings } from "@/lib/data";
+import { shortDate } from "@/lib/dates";
+import { pct } from "@/lib/standing";
+import { createClient } from "@/lib/supabase/server";
 
-type AdminAttendancePageProps = {
-  searchParams: Promise<{ message?: string }>;
-};
+export const metadata = { title: "Attendance | SCOS" };
 
-export default async function AdminAttendancePage({ searchParams }: AdminAttendancePageProps) {
-  const [members, meetings, params] = await Promise.all([
-    getCommitteeMembers(),
-    getMeetings(),
-    searchParams,
-  ]);
+export default async function AttendancePage({ searchParams }: PageProps<"/admin/attendance">) {
+  const [members, meetings, params, supabase] = await Promise.all([getCommitteeMembers(), getMeetings(), searchParams, createClient()]);
+  // Attendance is only meaningful once a meeting has been held.
+  const held = meetings.filter((m) => m.closed_at);
+  const { data: marks } = held.length ? await supabase.from("attendance").select("meeting_id, status").in("meeting_id", held.map((m) => m.id)) : { data: [] };
+  const count = (id: string, status: string) => (marks ?? []).filter((a) => a.meeting_id === id && a.status === status).length;
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">Attendance Review</h1>
-        <p className="text-sm text-slate-600">Record present, absent, or excused status for members.</p>
-      </div>
-      {params.message ? <Alert variant="success">{params.message}</Alert> : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Update Attendance</CardTitle>
-          <CardDescription>Use this for corrections and excused absences.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form action={updateAttendanceStatus} className="grid gap-3 md:grid-cols-3">
-            <div>
-              <Label htmlFor="meetingId">Meeting</Label>
-              <Select id="meetingId" name="meetingId" required>
-                {meetings.map((meeting) => (
-                  <option key={meeting.id} value={meeting.id}>
-                    {meeting.title}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="memberId">Member</Label>
-              <Select id="memberId" name="memberId" required>
-                {members.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.full_name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="status">Status</Label>
-              <Select id="status" name="status" defaultValue="present">
-                <option value="present">Present</option>
-                <option value="absent">Absent</option>
-                <option value="excused">Excused</option>
-              </Select>
-            </div>
-            <div className="md:col-span-3">
-              <Label htmlFor="reason">Reason (needed when changing a recorded attendance)</Label>
-              <Input id="reason" name="reason" maxLength={300} placeholder="e.g. Checked in late, phone had no data" />
-              <p className="mt-1 text-xs text-slate-500">Each meeting also has its own register, linked from the meeting&apos;s page.</p>
-            </div>
-            <div className="md:col-span-3">
-              <FormSubmitButton pendingLabel="Updating...">Update Attendance</FormSubmitButton>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <>
+      <PageHeader title="Attendance" description="Who came to each meeting. Correct a mark here when someone was missed." />
+      {typeof params.message === "string" ? <Alert className="mt-4">{params.message}</Alert> : null}
+      <TwoColumn
+        main={
+          <Section id="register" title="Meetings held">
+            {held.length ? (
+              <DataTable
+                caption="Attendance at each meeting"
+                minWidth="30rem"
+                columns={[{ label: "Meeting" }, { label: "Date" }, { label: "Present", align: "right" }, { label: "Excused", align: "right" }, { label: "Rate", align: "right" }]}
+                rows={held.map((m) => {
+                  const present = count(m.id, "present");
+                  const all = present + count(m.id, "absent");
+                  return { key: m.id, href: `/meetings/${m.id}`, cells: [m.title, shortDate(m.scheduled_at), present, count(m.id, "excused"), all ? `${pct(present, all)}%` : "—"] };
+                })}
+              />
+            ) : (
+              <EmptyState icon={<CalendarCheck />} title="No meetings held yet">Once a meeting is closed, its attendance shows here.</EmptyState>
+            )}
+          </Section>
+        }
+        side={
+          <Section id="correct" title="Correct a mark" description="The reason is kept on the record.">
+            <form action={updateAttendanceStatus} className="grid gap-4">
+              <Field id="meetingId" label="Meeting">
+                <Select id="meetingId" name="meetingId" required>
+                  {meetings.map((m) => (
+                    <option key={m.id} value={m.id}>{m.title}, {shortDate(m.scheduled_at)}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="memberId" label="Member">
+                <Select id="memberId" name="memberId" required>
+                  {members.map((m) => (
+                    <option key={m.id} value={m.id}>{m.full_name}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="status" label="Mark as">
+                <Select id="status" name="status" defaultValue="present">
+                  <option value="present">Present</option>
+                  <option value="absent">Absent</option>
+                  <option value="excused">Excused</option>
+                </Select>
+              </Field>
+              <Field id="reason" label="Reason" hint="Needed when changing a mark already made.">
+                <Input id="reason" name="reason" maxLength={300} placeholder="Came late, phone had no data" />
+              </Field>
+              <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Save mark</FormSubmitButton>
+            </form>
+          </Section>
+        }
+      />
+    </>
   );
 }

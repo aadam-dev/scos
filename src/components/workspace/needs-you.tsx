@@ -64,7 +64,7 @@ export function NeedsYouList({
   }
   return (
     <div className={cn("grid gap-1", className)}>
-      <ul role="list" aria-label={label} className="data-row-body grid divide-y divide-line">
+      <ul role="list" aria-label={label} className="data-row-body soft-rows grid">
         {shown.map((it) => (
           <li key={it.id} className="group relative flex items-start gap-3.5 rounded-[12px] px-2 py-3 transition-colors duration-150 hover:bg-surface-2 focus-within:bg-surface-2">
             <span className={cn("mt-0.5 grid size-9 shrink-0 place-items-center rounded-[12px] [&_svg]:size-4", tile[it.tone ?? "neutral"])} aria-hidden>

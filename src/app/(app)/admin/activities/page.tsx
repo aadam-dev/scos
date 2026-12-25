@@ -1,62 +1,78 @@
-import { markActivitySubmittedToIou } from "@/actions/activities";
-import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { FormSubmitButton } from "@/components/ui/form-submit-button";
+import { ClipboardList, Download } from "lucide-react";
+import { LogBatch, type BatchLog } from "@/components/activities/log-batch";
+import { ButtonLink, EmptyState, PageHeader, Section, Segmented } from "@/components/workspace";
 import { getCommitteeActivityLogs } from "@/lib/data";
+import { hours, plural, shortDate } from "@/lib/dates";
+import { evidencedLogs } from "@/lib/home";
+import { STAGE } from "@/lib/log-stages";
 
-type AdminActivitiesPageProps = {
-  searchParams: Promise<{ message?: string }>;
-};
+export const metadata = { title: "Review logs | SCOS" };
 
-export default async function AdminActivitiesPage({ searchParams }: AdminActivitiesPageProps) {
+const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v) ?? null;
+const SHOW = [
+  { key: "send", label: "To send" },
+  { key: "missing", label: "No evidence" },
+  { key: "sent", label: "Sent" },
+  { key: "all", label: "All" },
+];
+
+export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin/activities">) {
   const [rows, params] = await Promise.all([getCommitteeActivityLogs(), searchParams]);
+  const show = SHOW.find((s) => s.key === params.show)?.key ?? "send";
+  const withEvidence = await evidencedLogs(rows.flatMap((r) => one(r.activities)?.id ?? []));
+
+  // One line per log: a team activity lists everyone who took part.
+  const logs = new Map<string, BatchLog & { minutes: number; date: string }>();
+  for (const r of rows) {
+    const a = one(r.activities);
+    if (!a) continue;
+    const who = one(r.profiles)?.full_name ?? "Member";
+    const minutes = Number(r.claimed_minutes ?? r.submitted_minutes ?? 0);
+    const seen = logs.get(a.id);
+    const stage = a.lifecycle_status ?? "logged";
+    logs.set(a.id, {
+      id: a.id,
+      title: a.title,
+      date: a.date,
+      who: seen ? `${seen.who}, ${who}` : who,
+      minutes: (seen?.minutes ?? 0) + minutes,
+      hours: hours((seen?.minutes ?? 0) + minutes),
+      meta: `${shortDate(a.date)}, ${a.category}`,
+      stage: STAGE[stage]?.label ?? "Logged",
+      tone: STAGE[stage]?.tone ?? "neutral",
+      evidence: withEvidence.has(a.id),
+      open: stage === "logged" || stage === "exported",
+    });
+  }
+  const all = [...logs.values()].sort((a, b) => b.date.localeCompare(a.date));
+  const inView = (l: BatchLog, key: string) => (key === "send" ? l.open : key === "missing" ? l.open && !l.evidence : key === "sent" ? !l.open : true);
+  const list = all.filter((l) => inView(l, show));
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">General SC Logs</h1>
-        <p className="text-sm text-slate-600">Review committee activity logs and mark exports submitted to IOU.</p>
-      </div>
-      <a
-        href="/api/exports/committee-logbook"
-        className="inline-flex h-10 items-center justify-center rounded-md bg-blue-900 px-4 text-sm font-medium text-white hover:bg-blue-800"
+    <>
+      <PageHeader
+        title="Review logs"
+        description="Check that each log has its evidence, download the logbook for IOU, then mark what you sent. IOU decides on the hours."
+        actions={
+          <ButtonLink href="/api/exports/committee-logbook" variant="secondary" prefetch={false}>
+            <Download className="size-4" aria-hidden /> Logbook for IOU
+          </ButtonLink>
+        }
+      />
+      <Section
+        id="logs"
+        title={SHOW.find((s) => s.key === show)!.label}
+        description={`${plural(list.length, "log")}, ${hours(list.reduce((n, l) => n + l.minutes, 0))} hours`}
+        actions={<Segmented label="Show" items={SHOW.map((s) => ({ href: s.key === "send" ? "/admin/activities" : `/admin/activities?show=${s.key}`, label: s.label, current: s.key === show }))} />}
       >
-        Download Committee Excel Logbook
-      </a>
-      {params.message ? <Alert variant="success">{params.message}</Alert> : null}
-
-      {rows.length === 0 ? (
-        <EmptyState title="No activity logs" description="General SC logs will appear here after members or admins record activity." />
-      ) : (
-        <div className="grid gap-4">
-          {rows.map((row) => {
-            const activity = Array.isArray(row.activities) ? row.activities[0] : row.activities;
-            const member = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
-            return (
-              <Card key={`${activity?.id}-${row.member_id}`}>
-                <CardHeader>
-                  <CardTitle>{activity?.title ?? "Activity"}</CardTitle>
-                  <CardDescription>
-                    {member?.full_name ?? "Member"} claimed {Number(row.claimed_minutes ?? row.submitted_minutes ?? 0) / 60}h / {activity?.lifecycle_status ?? "logged"}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <p className="text-sm text-slate-600">
-                    {activity?.date} / {activity?.category} / {activity?.location}
-                  </p>
-                  <form action={markActivitySubmittedToIou}>
-                    <input type="hidden" name="activityId" value={activity?.id ?? ""} />
-                    <FormSubmitButton variant="outline" pendingLabel="Marking...">
-                      Mark Submitted to IOU
-                    </FormSubmitButton>
-                  </form>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-    </div>
+        {list.length ? (
+          <LogBatch key={show} logs={list} />
+        ) : (
+          <EmptyState icon={<ClipboardList />} title={show === "missing" ? "Every log has its evidence" : show === "sent" ? "Nothing sent yet" : "Nothing waiting to be sent"}>
+            New logs from members appear here as they write them.
+          </EmptyState>
+        )}
+      </Section>
+    </>
   );
 }

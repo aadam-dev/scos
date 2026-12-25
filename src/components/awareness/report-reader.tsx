@@ -28,15 +28,15 @@ export function ReportReader({
     <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
       <nav aria-label="Contents" className="rounded-panel bg-panel p-1.5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
         <p className="px-3 pt-2 pb-1.5 text-sm font-semibold text-ink">Contents</p>
-        <ol className="grid gap-0.5 rounded-card bg-surface p-2 text-[0.8125rem] shadow-card">
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-0.5 rounded-card bg-surface p-2 text-[0.8125rem] shadow-card">
           {model.toc.map((t) => (
-            <li key={t.anchor}>
+            <li key={t.anchor} className="min-w-0">
               <a href={`#${t.anchor}`} className="flex gap-2 rounded-[6px] px-2 py-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink">
                 <span className="num w-5 shrink-0 text-ink-3">{t.number}</span>
                 <span className="min-w-0">{t.title}</span>
               </a>
               {t.children.length ? (
-                <ol className="mb-1 ml-9 grid gap-0.5 border-l border-line pl-2">
+                <ol className="mb-1 ml-9 grid grid-cols-[minmax(0,1fr)] gap-0.5 border-l border-line pl-2">
                   {t.children.slice(0, 15).map((c) => (
                     <li key={c.anchor}>
                       <a href={`#${c.anchor}`} className="block truncate py-0.5 text-ink-3 hover:text-ink">

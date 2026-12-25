@@ -4,15 +4,31 @@ import { PoweredByAadam } from "@/components/layout/powered-by-aadam";
 import { LiveRefresh } from "@/components/notifications/live-refresh";
 import { isDemoPersonaEmail } from "@/lib/demo-personas";
 import { getRequestLocale } from "@/lib/i18n/locale";
+import { buildGuide } from "@/lib/guide";
 import { getShellData } from "@/lib/shell";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const [{ profile, apps, card, badges }, locale] = await Promise.all([getShellData(), getRequestLocale()]);
 
+  const demo = isDemoPersonaEmail(profile?.email);
+  const guide =
+    profile?.orientation_completed_at && profile.full_name && profile.joined_date && card
+      ? {
+          userId: profile.id,
+          firstName: (profile.full_name ?? "").replace(/^(Sister|Brother|Demo) /, "").split(/\s+/)[0] ?? "",
+          roleLabel: card.title,
+          demo,
+          tours: buildGuide(apps, card.title),
+          finishedOnAccount: Object.entries((profile.tour_progress ?? {}) as Record<string, { event?: string }>)
+            .filter(([, v]) => v?.event === "completed")
+            .map(([slug]) => slug),
+        }
+      : null;
+
   return (
     <>
-      {isDemoPersonaEmail(profile?.email) ? <DemoBanner /> : null}
-      <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} locale={locale} footer={<PoweredByAadam />}>
+      {demo ? <DemoBanner /> : null}
+      <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} locale={locale} guide={guide} footer={<PoweredByAadam />}>
         {children}
       </AppShell>
       {profile?.id ? <LiveRefresh userId={profile.id} /> : null}

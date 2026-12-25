@@ -5,7 +5,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireFinanceProfile } from "@/lib/profile";
+import { storeDocument } from "@/lib/documents";
 import { dbFailure } from "@/lib/ops";
+import { checkUpload } from "@/lib/security/uploads";
 import type { ActionResult } from "@/lib/types";
 
 const financeSchema = z.object({
@@ -33,9 +35,18 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the entry fields." };
   }
 
+  const receipt = formData.get("receipt");
+  const hasReceipt = receipt instanceof File && receipt.size > 0;
+  if (hasReceipt) {
+    // Check before posting, so a wrong file never leaves a half-finished entry.
+    const checked = checkUpload(receipt, "evidence");
+    if (!checked.ok) return { ok: false, message: checked.message };
+  }
+
+  let receiptProblem: string | null = null;
   try {
     const supabase = await createClient();
-    const { error } = await supabase.from("finance_entries").insert({
+    const { data: entry, error } = await supabase.from("finance_entries").insert({
       committee_id: profile.committee_id,
       campaign: parsed.data.campaign,
       entry_type: parsed.data.entryType,
@@ -43,8 +54,12 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
       currency: parsed.data.currency,
       note: parsed.data.note ?? null,
       created_by: profile.id,
-    });
-    if (error) return dbFailure(error, "Could not add the entry.");
+    }).select("id").single();
+    if (error || !entry) return dbFailure(error, "Could not add the entry.");
+    if (hasReceipt) {
+      const stored = await storeDocument({ supabase, ownerId: profile.id, committeeId: profile.committee_id, entityType: "finance_entry", entityId: entry.id, file: receipt, uploadKind: "evidence", docKind: "evidence" });
+      if (!stored.ok) receiptProblem = stored.message;
+    }
     await notify(supabase, {
       kind: "finance.posted",
       committeeId: profile.committee_id,
@@ -56,5 +71,24 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
   }
 
   revalidatePath("/finance");
-  return { ok: true, message: "Entry added to the ledger." };
+  revalidatePath("/dashboard");
+  return { ok: true, message: receiptProblem ? `Entry added, but not its receipt: ${receiptProblem}` : "Entry added to the ledger." };
+}
+
+/** Attach a receipt to an entry already in the ledger. */
+export async function addReceipt(formData: FormData): Promise<ActionResult> {
+  const profile = await requireFinanceProfile();
+  const entryId = String(formData.get("entryId") || "");
+  const file = formData.get("file");
+  if (!z.uuid().safeParse(entryId).success || !(file instanceof File) || !file.size) return { ok: false, message: "Choose a photo or PDF of the receipt first." };
+
+  const supabase = await createClient();
+  const { data: entry } = await supabase.from("finance_entries").select("id").eq("id", entryId).eq("committee_id", profile.committee_id).maybeSingle();
+  if (!entry) return { ok: false, message: "That entry isn't in your committee's ledger." };
+
+  const stored = await storeDocument({ supabase, ownerId: profile.id, committeeId: profile.committee_id, entityType: "finance_entry", entityId: entry.id, file, uploadKind: "evidence", docKind: "evidence" });
+  if (!stored.ok) return stored;
+  revalidatePath("/finance");
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Receipt added." };
 }

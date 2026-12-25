@@ -10,14 +10,14 @@ export function Alert({ children, variant = "info", className }: AlertProps) {
   return (
     <div
       className={cn(
-        "relative w-full rounded-lg border px-4 py-3 text-sm",
-        variant === "info" && "border-blue-200 bg-blue-50 text-blue-950",
-        variant === "warning" && "border-amber-200 bg-amber-50 text-amber-950",
-        variant === "success" && "border-green-200 bg-green-50 text-green-950",
-        variant === "error" && "border-red-200 bg-red-50 text-red-950",
+        "relative w-full rounded-card px-4 py-3 text-sm text-ink",
+        variant === "info" && "bg-brand-soft",
+        variant === "warning" && "bg-warn-soft",
+        variant === "success" && "bg-pos-soft",
+        variant === "error" && "bg-neg-soft",
         className,
       )}
-      role="alert"
+      role={variant === "error" ? "alert" : "status"}
     >
       {children}
     </div>

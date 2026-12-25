@@ -13,6 +13,7 @@ import { loadReportContext, personName, toReportInput, type CycleRow } from "@/l
 import { diffVersions, type VersionSnapshot } from "@/lib/awareness/versions";
 import { requireOfficerProfile } from "@/lib/officer";
 import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Review Awareness report - Officer console" };
 
@@ -57,6 +58,9 @@ export default async function OfficerAwarenessReviewPage({ params }: PageProps<"
       }));
   const people = ctx.members.filter((m) => ["chair", "secretary"].includes(m.role)).map((m) => ({ id: m.id, name: m.full_name }));
 
+  // With nothing to show beside it, the decision takes the full width.
+  const besides = Boolean(diff || r.officer_notes);
+
   return (
     <>
       <PageHeader
@@ -78,8 +82,9 @@ export default async function OfficerAwarenessReviewPage({ params }: PageProps<"
         }
       />
 
-      <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="grid gap-3">
+      <div className={cn("mt-4 grid gap-3", besides && "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
+        {besides ? (
+        <div className="grid content-start gap-3">
           {diff ? (
             <div className="rounded-panel bg-panel p-1.5">
               <p className="px-3 pt-2 pb-2 text-sm font-semibold text-ink">Changed since version {versions[1].version}</p>
@@ -101,9 +106,10 @@ export default async function OfficerAwarenessReviewPage({ params }: PageProps<"
             </div>
           ) : null}
         </div>
+        ) : null}
 
         <aside className="rounded-panel bg-panel p-1.5" aria-label="Review">
-          <div className="grid gap-3 rounded-card bg-surface p-4 shadow-card">
+          <div className={cn("grid gap-3 rounded-card bg-surface p-4 shadow-card", !besides && "lg:grid-cols-[minmax(0,1fr)_16rem] lg:gap-6")}>
             {r.status === "submitted" && isOfficer ? (
               <ActionForm action={reviewAwarenessReport} className="grid gap-2">
                 <input type="hidden" name="reportId" value={r.id} />
@@ -124,7 +130,7 @@ export default async function OfficerAwarenessReviewPage({ params }: PageProps<"
                 {r.status === "accepted" ? "Accepted." : r.status === "returned" ? "Returned to the committee. It comes back here when they resubmit." : "Not submitted yet."}
               </p>
             )}
-            <div className="grid gap-1 border-t border-line pt-3 text-[0.8125rem]">
+            <div className={cn("grid content-start gap-1 border-t border-line pt-3 text-[0.8125rem]", !besides && "lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6")}>
               <p className="font-medium text-ink">History</p>
               {versions.length ? (
                 <ul className="grid gap-0.5 text-ink-3">

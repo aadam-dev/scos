@@ -1,104 +1,74 @@
 import { createActivity } from "@/actions/activities";
 import { Alert } from "@/components/ui/alert";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { PageHeader, Section } from "@/components/workspace";
 import { openCycleFor } from "@/lib/awareness/from-activity";
 import { requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
-type NewActivityPageProps = {
-  searchParams: Promise<{ message?: string }>;
-};
+export const metadata = { title: "Log an activity | SCOS" };
 
-export default async function NewActivityPage({ searchParams }: NewActivityPageProps) {
-  const { message } = await searchParams;
-  const profile = await requireProfile();
-  const cycle = await openCycleFor(await createClient(), profile.committee_id);
+const today = () => new Date().toISOString().slice(0, 10);
 
+export default async function NewActivityPage({ searchParams }: PageProps<"/activities/new">) {
+  const [{ message }, profile, supabase] = await Promise.all([searchParams, requireProfile(), createClient()]);
+  const cycle = await openCycleFor(supabase, profile.committee_id);
   return (
-    <div className="space-y-4">
-      {message ? <Alert variant="warning">{message}</Alert> : null}
-      <Card>
-        <CardHeader>
-          <CardTitle>Activity Submission</CardTitle>
-          <CardDescription>
-            Submit activity details and evidence. Hours are credited after chair or secretary review.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form action={createActivity} className="grid gap-3 md:grid-cols-2">
-            <div className="md:col-span-2">
-              <Label htmlFor="title">Title</Label>
-              <Input id="title" name="title" required />
-            </div>
-            <div>
-              <Label htmlFor="date">Date</Label>
-              <Input id="date" name="date" type="date" required />
-            </div>
-            <div>
-              <Label htmlFor="category">Category</Label>
-              <Select id="category" name="category" defaultValue="Outreach">
-                <option>Outreach</option>
-                <option>Webinar</option>
-                <option>Mentorship</option>
-                <option>Community Visit</option>
-                <option>Administration</option>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="durationMinutes">Duration (minutes)</Label>
-              <Input id="durationMinutes" name="durationMinutes" type="number" min={1} required />
-            </div>
-            <div>
-              <Label htmlFor="location">Location</Label>
-              <Input id="location" name="location" required />
-            </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="participationType">Participation Type</Label>
-              <Select id="participationType" name="participationType" defaultValue="on_ground">
-                <option value="on_ground">On-ground</option>
-                <option value="virtual">Virtual</option>
-              </Select>
-            </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="description">Description</Label>
-              <Textarea id="description" name="description" required />
-            </div>
-            <div className="md:col-span-2">
-              <Label htmlFor="file">Evidence (optional)</Label>
-              <Input id="file" name="file" type="file" accept="image/*,.pdf" />
-              <p className="mt-1 text-xs text-slate-500">
-                Upload a photo or PDF that helps verify participation.
-              </p>
-            </div>
-            {cycle ? (
-              <fieldset className="grid gap-2 rounded-md border border-line p-3 md:col-span-2">
-                <legend className="px-1 text-sm font-medium">{cycle.title}</legend>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="countForAwareness" className="size-4" />
-                  Count this for Awareness Month too
+    <>
+      <PageHeader title="Log an activity" description="Write it down while you remember it. It goes in your logbook straight away; IOU decides on the hours later." back={{ href: "/activities", label: "My logs" }} />
+      {typeof message === "string" ? <Alert variant="warning" className="mt-4">{message}</Alert> : null}
+      <Section id="log" title="What did you do?" className="max-w-3xl">
+        <form action={createActivity} className="grid gap-5 sm:grid-cols-2">
+          <Field id="title" label="In a few words" className="sm:col-span-2">
+            <Input id="title" name="title" required placeholder="Info booth at the Friday prayer" />
+          </Field>
+          <Field id="date" label="Date"><Input id="date" name="date" type="date" required max={today()} defaultValue={today()} /></Field>
+          <Field id="durationMinutes" label="How long, in minutes" hint="Two hours is 120."><Input id="durationMinutes" name="durationMinutes" type="number" inputMode="numeric" min={1} required placeholder="120" /></Field>
+          <Field id="location" label="Where"><Input id="location" name="location" required /></Field>
+          <Field id="category" label="Kind">
+            <Select id="category" name="category" defaultValue="Outreach">
+              {["Outreach", "Webinar", "Mentorship", "Community Visit", "Administration"].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </Select>
+          </Field>
+          <fieldset className="grid gap-2 sm:col-span-2">
+            <legend className="mb-1.5 text-[0.8125rem] font-medium text-ink-2">How did you take part?</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[["on_ground", "In person"], ["virtual", "Online"]].map(([value, label], i) => (
+                <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control border border-line-strong px-3 text-sm transition-colors has-checked:border-brand has-checked:bg-brand-tint">
+                  <input type="radio" name="participationType" value={value} defaultChecked={i === 0} className="accent-[var(--brand)]" /> {label}
                 </label>
-                {cycle.allow_individual ? (
-                  <Select name="awarenessKind" defaultValue="team_activity" aria-label="Awareness evidence type">
-                    <option value="team_activity">As a team activity</option>
-                    <option value="individual_outreach">As my individual outreach</option>
-                  </Select>
-                ) : null}
-                <p className="text-xs text-slate-500">
-                  It goes into your Awareness evidence as a draft with the photo above, so you don&apos;t enter it twice.
-                </p>
-              </fieldset>
-            ) : null}
-            <div className="md:col-span-2">
-              <FormSubmitButton pendingLabel="Submitting...">Submit for Review</FormSubmitButton>
+              ))}
             </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+          </fieldset>
+          <Field id="description" label="What happened" className="sm:col-span-2"><Textarea id="description" name="description" required rows={4} /></Field>
+          <Field id="file" label="Photo or file" hint="IOU asks for proof. You can add it later from My logs." className="sm:col-span-2"><Input id="file" name="file" type="file" accept="image/*,.pdf" /></Field>
+          {cycle ? (
+            <fieldset className="grid gap-3 rounded-[16px] bg-brand-tint p-4 sm:col-span-2">
+              <legend className="sr-only">{cycle.title}</legend>
+              <label className="flex items-start gap-2.5 text-sm">
+                <input type="checkbox" name="countForAwareness" className="mt-0.5 size-4 accent-[var(--brand)]" />
+                <span className="grid">
+                  <span className="font-medium">Use this for {cycle.title} too</span>
+                  <span className="text-[0.8125rem] text-ink-2">It is added to your evidence with the photo, so you write it once.</span>
+                </span>
+              </label>
+              {cycle.allow_individual ? (
+                <Select name="awarenessKind" defaultValue="team_activity" aria-label="Kind of evidence">
+                  <option value="team_activity">Something we did as a team</option>
+                  <option value="individual_outreach">My own outreach</option>
+                </Select>
+              ) : null}
+            </fieldset>
+          ) : null}
+          <div className="sm:col-span-2"><FormSubmitButton pendingLabel="Saving...">Save to my logbook</FormSubmitButton></div>
+        </form>
+      </Section>
+    </>
   );
 }

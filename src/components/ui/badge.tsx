@@ -10,10 +10,10 @@ export function Badge({ children, variant = "active", className }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium",
-        variant === "active" && "bg-green-100 text-green-800",
-        variant === "inactive" && "bg-amber-100 text-amber-800",
-        variant === "outline" && "border border-ink-200 bg-white text-ink-700",
+        "inline-flex items-center rounded-full h-6 px-2.5 text-xs font-medium",
+        variant === "active" && "bg-pos-soft text-ink",
+        variant === "inactive" && "bg-warn-soft text-ink",
+        variant === "outline" && "bg-surface-2 text-ink-2",
         className,
       )}
     >

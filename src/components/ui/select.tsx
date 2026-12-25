@@ -8,7 +8,7 @@ const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      "flex h-10 w-full rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 ring-offset-background placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+      "h-10 w-full rounded-control border border-line-strong bg-surface px-3 text-sm text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-ink-3 hover:border-ink-3 focus:border-brand focus:outline-none focus:ring-3 focus:ring-[var(--brand-soft)] disabled:cursor-not-allowed disabled:opacity-50",
       className,
     )}
     {...props}
@@ -24,7 +24,7 @@ const SelectTrigger = React.forwardRef<
   <button
     ref={ref}
     className={cn(
-      "flex h-10 w-full items-center justify-between rounded-md border border-ink-300 bg-white px-3 py-2 text-sm text-ink-900 ring-offset-background placeholder:text-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+      "flex h-10 w-full items-center justify-between rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink ring-offset-background placeholder:text-ink-3 focus:outline-none focus:ring-2 focus:ring-[var(--focus)] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
       className,
     )}
     {...props}
@@ -55,7 +55,7 @@ const SelectValue = React.forwardRef<
 >(({ className, children, placeholder, ...props }, ref) => (
   <span
     ref={ref}
-    className={cn("text-sm", !children && "text-ink-500", className)}
+    className={cn("text-sm", !children && "text-ink-3", className)}
     {...props}
   >
     {children || placeholder}
@@ -71,7 +71,7 @@ const SelectContent = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "relative z-50 min-w-[8rem] overflow-hidden rounded-md border border-ink-200 bg-white text-ink-950 shadow-md",
+      "relative z-50 min-w-[8rem] overflow-hidden rounded-md border border-line bg-surface text-ink shadow-md",
       className,
     )}
     {...props}
@@ -89,7 +89,7 @@ const SelectItem = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-pointer select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none hover:bg-ink-100 focus:bg-ink-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex w-full cursor-pointer select-none items-center rounded-sm py-1.5 pl-8 pr-2 text-sm outline-none hover:bg-surface-2 focus:bg-surface-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className,
     )}
     {...props}

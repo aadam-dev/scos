@@ -1,136 +1,91 @@
-import Link from "next/link";
-import { requireAdminProfile } from "@/lib/profile";
-import { createClient } from "@/lib/supabase/server";
 import { updateIntakeStatus } from "@/actions/public-tools";
+import { JoinRequests } from "@/components/members/join-requests";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Select } from "@/components/ui/select";
+import { ButtonLink, PageHeader, Section, StatusChip, type StatusTone } from "@/components/workspace";
+import { getPendingMembershipRequests } from "@/lib/data";
+import { requireAdminProfile } from "@/lib/profile";
+import { createClient } from "@/lib/supabase/server";
 
-type Props = { searchParams: Promise<{ message?: string }> };
+export const metadata = { title: "Join requests | SCOS" };
 
-export default async function AdminIntakePage({ searchParams }: Props) {
+const STATUS: Record<string, { label: string; tone: StatusTone }> = {
+  new: { label: "New", tone: "brand" },
+  contacted: { label: "Contacted", tone: "warn" },
+  accepted: { label: "Accepted", tone: "pos" },
+  declined: { label: "Declined", tone: "neutral" },
+};
+
+interface Enquiry {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string | null;
+  status: string;
+  about: string;
+  note: string | null;
+}
+
+function Enquiries({ kind, rows, empty }: { kind: "internship" | "outreach"; rows: Enquiry[]; empty: string }) {
+  if (!rows.length) return <p className="text-[0.8125rem] text-ink-3">{empty}</p>;
+  return (
+    <ul role="list" className="grid divide-y divide-line">
+      {rows.map((r) => (
+        <li key={r.id} className="grid gap-3 py-4 first:pt-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-6">
+          <div className="grid gap-1">
+            <p className="flex flex-wrap items-center gap-2 font-medium">
+              {r.full_name} <StatusChip label={STATUS[r.status]?.label ?? r.status} tone={STATUS[r.status]?.tone ?? "neutral"} />
+            </p>
+            <p className="text-xs text-ink-3">{[r.about, r.email, r.phone].filter(Boolean).join(", ")}</p>
+            {r.note ? <p className="mt-1 max-w-[65ch] text-[0.875rem] text-ink-2">{r.note}</p> : null}
+          </div>
+          <form action={updateIntakeStatus} className="flex items-center gap-2">
+            <input type="hidden" name="kind" value={kind} />
+            <input type="hidden" name="id" value={r.id} />
+            <Select name="status" defaultValue={r.status} aria-label={`Status for ${r.full_name}`} className="h-8 w-32 text-[0.8125rem]">
+              {Object.entries(STATUS).map(([v, s]) => (
+                <option key={v} value={v}>{s.label}</option>
+              ))}
+            </Select>
+            <FormSubmitButton size="sm" variant="outline" pendingLabel="...">Save</FormSubmitButton>
+          </form>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default async function JoinRequestsPage({ searchParams }: PageProps<"/admin/intake">) {
   await requireAdminProfile();
-  const { message } = await searchParams;
-  const supabase = await createClient();
-
+  const [params, requests, supabase] = await Promise.all([searchParams, getPendingMembershipRequests(), createClient()]);
   const [{ data: internships }, { data: signups }] = await Promise.all([
-    supabase
-      .from("internship_applications")
-      .select("*")
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("outreach_signups")
-      .select("*, outreach_opportunities(title)")
-      .order("created_at", { ascending: false }),
+    supabase.from("internship_applications").select("*").order("created_at", { ascending: false }),
+    supabase.from("outreach_signups").select("*, outreach_opportunities(title)").order("created_at", { ascending: false }),
   ]);
 
   return (
-    <div className="space-y-6 animate-in">
-      <div>
-        <h1 className="heading-3 text-ink-900">Intake inbox</h1>
-        <p className="body-small mt-1 text-ink-600">
-          Internship interest and outreach signups from the public site.
-        </p>
+    <>
+      <PageHeader title="Join requests" description="People who want to join the committee, and those who wrote in from the public site." actions={<ButtonLink href="/admin/members" variant="secondary">Members</ButtonLink>} />
+      {typeof params.message === "string" ? <Alert className="mt-4">{params.message}</Alert> : null}
+      <Section id="requests" title="Waiting for an answer" description="Accepting gives them access straight away. Either way, they are told.">
+        <JoinRequests requests={requests} />
+      </Section>
+      <div className="grid gap-x-4 xl:grid-cols-2">
+        <Section id="outreach" title="Outreach sign-ups" description="From the outreach page" actions={<ButtonLink href="/admin/outreach" variant="secondary" size="sm">Listings</ButtonLink>}>
+          <Enquiries
+            kind="outreach"
+            empty="Nobody has signed up yet."
+            rows={(signups ?? []).map((r) => {
+              const o = Array.isArray(r.outreach_opportunities) ? r.outreach_opportunities[0] : r.outreach_opportunities;
+              return { ...r, about: o?.title ?? "Outreach", note: r.note };
+            })}
+          />
+        </Section>
+        <Section id="internships" title="Internship applications" description="From the internships page">
+          <Enquiries kind="internship" empty="No applications yet." rows={(internships ?? []).map((r) => ({ ...r, about: [r.track, r.school_program].filter(Boolean).join(", "), note: r.motivation }))} />
+        </Section>
       </div>
-
-      {message ? <Alert variant="success">{message}</Alert> : null}
-
-      <Card className="border-ink-200">
-        <CardHeader>
-          <CardTitle>Internship applications</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {(internships ?? []).length === 0 ? (
-            <p className="text-sm text-ink-500">No applications yet.</p>
-          ) : (
-            (internships ?? []).map((row) => (
-              <div key={row.id} className="rounded-xl border border-ink-200 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-semibold text-ink-900">{row.full_name}</p>
-                    <p className="text-sm text-ink-600">
-                      {row.email}
-                      {row.phone ? ` · ${row.phone}` : ""}
-                    </p>
-                    <p className="mt-1 text-xs text-ink-500">
-                      {row.track} · {row.school_program || "No school listed"}
-                    </p>
-                  </div>
-                  <Badge variant="outline">{row.status}</Badge>
-                </div>
-                <p className="mt-3 text-sm text-ink-700">{row.motivation}</p>
-                <form action={updateIntakeStatus} className="mt-3 flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="kind" value="internship" />
-                  <input type="hidden" name="id" value={row.id} />
-                  <Select name="status" defaultValue={row.status} className="w-40">
-                    <option value="new">new</option>
-                    <option value="contacted">contacted</option>
-                    <option value="accepted">accepted</option>
-                    <option value="declined">declined</option>
-                  </Select>
-                  <FormSubmitButton pendingLabel="Saving...">Update</FormSubmitButton>
-                </form>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
-
-      <Card className="border-ink-200">
-        <CardHeader>
-          <CardTitle>Outreach signups</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {(signups ?? []).length === 0 ? (
-            <p className="text-sm text-ink-500">No signups yet.</p>
-          ) : (
-            (signups ?? []).map((row) => {
-              const opportunity = Array.isArray(row.outreach_opportunities)
-                ? row.outreach_opportunities[0]
-                : row.outreach_opportunities;
-              return (
-                <div key={row.id} className="rounded-xl border border-ink-200 p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold text-ink-900">{row.full_name}</p>
-                      <p className="text-sm text-ink-600">
-                        {row.email}
-                        {row.phone ? ` · ${row.phone}` : ""}
-                      </p>
-                      <p className="mt-1 text-xs text-ink-500">
-                        For: {opportunity?.title ?? "Outreach opportunity"}
-                      </p>
-                    </div>
-                    <Badge variant="outline">{row.status}</Badge>
-                  </div>
-                  {row.note ? <p className="mt-3 text-sm text-ink-700">{row.note}</p> : null}
-                  <form action={updateIntakeStatus} className="mt-3 flex flex-wrap items-end gap-2">
-                    <input type="hidden" name="kind" value="outreach" />
-                    <input type="hidden" name="id" value={row.id} />
-                    <Select name="status" defaultValue={row.status} className="w-40">
-                      <option value="new">new</option>
-                      <option value="contacted">contacted</option>
-                      <option value="accepted">accepted</option>
-                      <option value="declined">declined</option>
-                    </Select>
-                    <FormSubmitButton pendingLabel="Saving...">Update</FormSubmitButton>
-                  </form>
-                </div>
-              );
-            })
-          )}
-        </CardContent>
-      </Card>
-
-      <p className="text-sm text-ink-500">
-        Manage published outreach listings on{" "}
-        <Link href="/admin/outreach" className="text-brand-700 underline">
-          Admin Outreach
-        </Link>
-        .
-      </p>
-    </div>
+    </>
   );
 }
