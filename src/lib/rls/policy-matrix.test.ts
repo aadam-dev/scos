@@ -107,7 +107,10 @@ const RULES: Rule[] = [
   { table: "committee_invites", op: "insert", allow: MANAGERS },
 
   // audit_log
-  { table: "audit_log", op: "select", allow: ["officer"], note: "policy 'audit log read'" },
+  { table: "audit_log", op: "select", allow: MANAGERS, note: "policy 'audit log read'; no one may update or delete" },
+  { table: "audit_log", op: "select", when: "ledger entry or its receipt", allow: LEDGER_READERS },
+  { table: "audit_log", op: "select", when: "about yourself", allow: SIGNED_IN },
+  { table: "audit_log", op: "insert", when: "own action", allow: SIGNED_IN },
 ];
 
 function key(rule: Rule): string {

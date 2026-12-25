@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { FileDown } from "lucide-react";
 import { reviewAwarenessReport } from "@/actions/awareness";
+import { HistorySection } from "@/components/audit/history-section";
 import { CommentThread, type ThreadComment } from "@/components/awareness/comment-thread";
 import { ReportReader } from "@/components/awareness/report-reader";
 import { RichText } from "@/components/awareness/rich-text";
@@ -131,7 +132,7 @@ export default async function OfficerAwarenessReviewPage({ params }: PageProps<"
               </p>
             )}
             <div className={cn("grid content-start gap-1 border-t border-line pt-3 text-[0.8125rem]", !besides && "lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6")}>
-              <p className="font-medium text-ink">History</p>
+              <p className="font-medium text-ink">Filed copies</p>
               {versions.length ? (
                 <ul className="grid gap-0.5 text-ink-3">
                   {versions.map((v) => (
@@ -160,6 +161,7 @@ export default async function OfficerAwarenessReviewPage({ params }: PageProps<"
           )}
         />
       </div>
+      <HistorySection id={r.id} title={cycle.title} />
     </>
   );
 }

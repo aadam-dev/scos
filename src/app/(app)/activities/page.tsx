@@ -3,6 +3,7 @@ import { ClipboardList, Download, Plus } from "lucide-react";
 import { uploadActivityMedia } from "@/actions/activities";
 import { Alert } from "@/components/ui/alert";
 import { AttachFile } from "@/components/ui/attach-file";
+import { HistoryButton } from "@/components/audit/history-button";
 import { Bullet, ButtonLink, DataList, DataRow, EmptyState, PageHeader, Section, Segmented, StatusChip } from "@/components/workspace";
 import { getMySemesterStats } from "@/lib/data";
 import { hours, monthName, plural, shortDate } from "@/lib/dates";
@@ -89,7 +90,12 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
                     columns={[{ label: "Hours" }]}
                     metrics={[{ value: `${hours(l.minutes)} h` }]}
                     status={<StatusChip label={STAGE[l.stage]?.label ?? "Logged"} tone={STAGE[l.stage]?.tone ?? "neutral"} />}
-                    trailing={!l.hasEvidence && canAdd(l.stage) ? <AttachFile action={uploadActivityMedia} name="activityId" value={l.id} label="Add evidence" describe={`to ${l.title}`} /> : null}
+                    trailing={
+                      <>
+                        {!l.hasEvidence && canAdd(l.stage) ? <AttachFile action={uploadActivityMedia} name="activityId" value={l.id} label="Add evidence" describe={`to ${l.title}`} /> : null}
+                        <HistoryButton id={l.id} title={l.title} />
+                      </>
+                    }
                   />
                 ))}
               </DataList>

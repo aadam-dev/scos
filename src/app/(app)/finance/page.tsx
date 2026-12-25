@@ -1,5 +1,6 @@
 import { ReceiptText } from "lucide-react";
 import { addFinanceEntry, addReceipt } from "@/actions/finance";
+import { HistoryButton } from "@/components/audit/history-button";
 import { ActionForm } from "@/components/ui/action-form";
 import { AttachFile } from "@/components/ui/attach-file";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
@@ -95,13 +96,16 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
                       columns={[{ label: "Amount" }]}
                       metrics={[{ value: `${e.entry_type === "out" ? "−" : "+"}${amount(Number(e.amount))}`, sub: e.currency }]}
                       trailing={
-                        missing(e) ? (
+                        <>
+                        {missing(e) ? (
                           <AttachFile action={addReceipt} name="entryId" value={e.id} label="Add receipt" describe={`for ${e.note ?? e.campaign ?? "this expense"}`} />
                         ) : receiptOf.has(e.id) ? (
                           <a href={`/api/documents/${receiptOf.get(e.id)}`} target="_blank" className="inline-flex items-center gap-1.5 text-[0.8125rem] text-ink-2 hover:text-ink">
                             <ReceiptText className="size-4" aria-hidden /> Receipt
                           </a>
-                        ) : null
+                        ) : null}
+                        <HistoryButton id={e.id} title={e.note || (e.entry_type === "in" ? "Income" : "Expense")} />
+                        </>
                       }
                     />
                   ))}

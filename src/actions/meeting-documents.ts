@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { recordAudit } from "@/lib/audit";
 import { DOCUMENTS_BUCKET, sha256Hex } from "@/lib/documents";
 import { requireProfile } from "@/lib/profile";
 import { checkUpload } from "@/lib/security/uploads";
@@ -104,7 +103,6 @@ export async function recordMeetingDocument(input: z.input<typeof recordSchema>)
     await admin.storage.from(DOCUMENTS_BUCKET).remove([path]);
     return { ok: false, message: "The file uploaded but couldn't be recorded. Try again." };
   }
-  await recordAudit({ actorId: profile.id, action: "document.upload", entityType: "meeting", entityId: meetingId, committeeId: ctx.meeting.committee_id, meta: { documentId: docId, name } });
   revalidatePath(`/meetings/${meetingId}`);
   return { ok: true, message: `${name} added.` };
 }
@@ -113,9 +111,10 @@ export async function removeMeetingDocument(formData: FormData): Promise<ActionR
   const meetingId = z.string().uuid().safeParse(formData.get("meetingId"));
   const docId = z.string().uuid().safeParse(formData.get("documentId"));
   if (!meetingId.success || !docId.success) return { ok: false, message: "Invalid document." };
-  const profile = await requireProfile();
+  await requireProfile();
   const ctx = await managedMeeting(meetingId.data);
   if (!ctx) return { ok: false, message: "Only the meeting's organisers can remove documents." };
+  // The database records this, and the upload, in the meeting's history.
   // Soft delete: the file is kept for the record and can be restored by an administrator.
   const { data, error } = await ctx.supabase
     .from("documents")
@@ -125,7 +124,6 @@ export async function removeMeetingDocument(formData: FormData): Promise<ActionR
     .eq("entity_id", meetingId.data)
     .select("id");
   if (error || !data?.length) return { ok: false, message: "That document couldn't be removed." };
-  await recordAudit({ actorId: profile.id, action: "document.delete", entityType: "meeting", entityId: meetingId.data, committeeId: ctx.meeting.committee_id, meta: { documentId: docId.data } });
   revalidatePath(`/meetings/${meetingId.data}`);
   return { ok: true, message: "Removed from the meeting." };
 }

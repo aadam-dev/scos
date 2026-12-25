@@ -70,6 +70,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   "/officer": "All committees on one desk: what needs a decision, how each committee is doing and why.",
   "/officer/committees": "Compare committees on members, hours, meetings and Awareness Month. Sort by any column.",
   "/officer/trends": "How the programme moves over time: service hours, meetings and attendance, month by month.",
+  "/officer/audit": "Who changed what, and when, in every committee. Find a person, a committee or a period, then export what you see to Excel.",
 };
 
 export function buildGuide(apps: ShellApp[], roleLabel: string): GuideTour[] {

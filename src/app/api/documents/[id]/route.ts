@@ -42,6 +42,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/documents/[i
       entityType: "document",
       entityId: doc.id,
       committeeId: doc.committee_id,
+      parent: doc.entity_id ? { type: doc.entity_type, id: doc.entity_id } : null,
       meta: { name: doc.name, entity_type: doc.entity_type, entity_id: doc.entity_id },
     });
   }

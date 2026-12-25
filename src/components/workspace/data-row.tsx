@@ -169,7 +169,7 @@ export function DataRow({
           </div>
         );
       })}
-      <div className={cn("relative z-10 flex items-center gap-2", status || trailing ? "sm:pl-6" : null)}>
+      <div className={cn("relative z-10 flex items-center gap-2", status || trailing ? "sm:pl-6" : null, trailing && "sm:justify-end")}>
         {status}
         {trailing}
       </div>

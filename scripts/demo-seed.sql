@@ -38,6 +38,9 @@ begin
     execute format('delete from public.%I where id::text like ''d3e0%%''', t);
   end loop;
   delete from public.awareness_report_sections where report_id::text like 'd3e0%';
+  delete from public.audit_log where id::text like 'd3e0%';
+  -- What the migrations themselves did to the demo committees is not part of the story.
+  delete from public.audit_log where entity_type = 'committees' and actor_id is null;
 end $$;
 
 -- ── Committees ───────────────────────────────────────────────────────────────
@@ -263,6 +266,46 @@ from (values
   (6, 'sister.noor@demo.scos.app', 'awareness.submitted', 'Dakar submitted its Awareness report', 'Ready for your decision.', '/officer/awareness', 'awareness', 22),
   (7, 'sister.noor@demo.scos.app', 'awareness.submitted', 'Lagos submitted its Awareness report', 'Ready for your decision.', '/officer/awareness', 'awareness', 47),
   (8, 'fatima.diallo@demo.scos.app', 'finance.posted', 'Hall deposit posted', 'Open day, GHS 600.00', '/finance', 'finance', 30)) v(k, who, t, title, body, href, cat, ago);
+
+-- ── The audit trail these records would have left ────────────────────────────
+-- The seed writes with triggers off, so it says here what people did and when.
+create function pg_temp.audit(key text, at timestamptz, actor uuid, committee uuid, act text, typ text, ent uuid, subject uuid, meta jsonb, ptype text default null, parent uuid default null) returns void language sql as
+$$ insert into public.audit_log (id, created_at, actor_id, committee_id, action, entity_type, entity_id, subject_id, source, meta, parent_type, parent_id)
+   values (pg_temp.did('audit:' || key), at, actor, committee, act, typ, ent, subject, 'db', meta, ptype, parent) on conflict (id) do nothing $$;
+create function pg_temp.ch(k text, a jsonb, b jsonb) returns jsonb language sql immutable as $$ select jsonb_build_object(k, jsonb_build_object('from', a, 'to', b)) $$;
+
+do $$ begin
+  perform pg_temp.audit('log:' || a.id, a.created_at, a.created_by, a.committee_id, 'create', 'activities', a.id, a.created_by, jsonb_build_object('title', a.title)) from public.activities a where a.id::text like 'd3e0%';
+  perform pg_temp.audit('media:' || x.id, x.uploaded_at, x.uploaded_by, a.committee_id, 'create', 'activity_media', x.id, x.uploaded_by, jsonb_build_object('title', a.title), 'activity', a.id)
+    from public.activity_media x join public.activities a on a.id = x.activity_id where x.id::text like 'd3e0%';
+  perform pg_temp.audit('sent:' || a.id, a.submitted_to_iou_at + interval '10 hours', ch.id, a.committee_id, 'update', 'activities', a.id, a.created_by, jsonb_build_object('title', a.title, 'changes', pg_temp.ch('lifecycle_status', '"logged"', '"submitted_to_iou"')))
+    from public.activities a join p ch on ch.committee = a.committee_id and ch.role = 'chair' where a.id::text like 'd3e0%' and a.submitted_to_iou_at is not null;
+  perform pg_temp.audit('reviewed:' || a.id, a.submitted_to_iou_at + interval '12 days 11 hours', ch.id, a.committee_id, 'update', 'activities', a.id, a.created_by, jsonb_build_object('title', a.title, 'changes', pg_temp.ch('lifecycle_status', '"submitted_to_iou"', '"iou_reviewed"')))
+    from public.activities a join p ch on ch.committee = a.committee_id and ch.role = 'chair' where a.id::text like 'd3e0%' and a.lifecycle_status = 'iou_reviewed';
+  -- A few people corrected their hours the day after.
+  perform pg_temp.audit('hours:' || a.id, a.created_at + interval '20 hours', a.created_by, a.committee_id, 'update', 'activities', a.id, a.created_by, jsonb_build_object('title', a.title, 'changes', pg_temp.ch('duration_minutes', to_jsonb(a.duration_minutes + 30), to_jsonb(a.duration_minutes))))
+    from public.activities a where a.id::text like 'd3e0%' and pg_temp.r('fix' || a.id) < 0.12;
+  perform pg_temp.audit('meet:' || x.id, least(x.scheduled_at - interval '10 days', now() - interval '3 hours' - make_interval(mins => abs(hashtext(x.id::text)) % 2880)), x.created_by, x.committee_id, 'create', 'meetings', x.id, x.created_by, jsonb_build_object('title', x.title)) from public.meetings x where x.id::text like 'd3e0%';
+  perform pg_temp.audit('invite:' || i.id, least(x.scheduled_at - interval '10 days', now() - interval '3 hours' - make_interval(mins => abs(hashtext(x.id::text)) % 2880)), x.created_by, x.committee_id, 'create', 'meeting_participants', i.id, i.profile_id, jsonb_build_object('title', x.title), 'meeting', x.id)
+    from public.meeting_participants i join public.meetings x on x.id = i.meeting_id where i.id::text like 'd3e0%';
+  perform pg_temp.audit('open:' || x.id, x.opened_at, x.created_by, x.committee_id, 'status:open', 'meetings', x.id, x.created_by, jsonb_build_object('title', x.title, 'changes', pg_temp.ch('status', '"scheduled"', '"open"'))) from public.meetings x where x.id::text like 'd3e0%' and x.opened_at is not null;
+  perform pg_temp.audit('close:' || x.id, x.closed_at, x.created_by, x.committee_id, 'status:completed', 'meetings', x.id, x.created_by, jsonb_build_object('title', x.title, 'changes', pg_temp.ch('status', '"open"', '"completed"'))) from public.meetings x where x.id::text like 'd3e0%' and x.closed_at is not null;
+  perform pg_temp.audit('minsent:' || n.id, n.submitted_at, n.prepared_by, x.committee_id, 'status:submitted', 'meeting_minutes', n.id, n.created_by, jsonb_build_object('title', x.title, 'changes', pg_temp.ch('status', '"draft"', '"submitted"')), 'meeting', x.id)
+    from public.meeting_minutes n join public.meetings x on x.id = n.meeting_id where n.id::text like 'd3e0%' and n.submitted_at is not null;
+  perform pg_temp.audit('minout:' || n.id, n.approved_at, n.approved_by, x.committee_id, 'status:published', 'meeting_minutes', n.id, n.created_by, jsonb_build_object('title', x.title, 'changes', pg_temp.ch('status', '"submitted"', '"published"')), 'meeting', x.id)
+    from public.meeting_minutes n join public.meetings x on x.id = n.meeting_id where n.id::text like 'd3e0%' and n.approved_at is not null;
+  perform pg_temp.audit('fin:' || f.id, f.created_at, f.created_by, f.committee_id, 'create', 'finance_entries', f.id, f.created_by, jsonb_build_object('title', f.note, 'amount', f.amount, 'currency', f.currency, 'entry_type', f.entry_type)) from public.finance_entries f where f.id::text like 'd3e0%';
+  perform pg_temp.audit('finfix:' || f.id, f.created_at + interval '1 day', f.created_by, f.committee_id, 'update', 'finance_entries', f.id, f.created_by, jsonb_build_object('title', f.note, 'changes', pg_temp.ch('amount', to_jsonb(f.amount + 40), to_jsonb(f.amount))))
+    from public.finance_entries f where f.id = pg_temp.did('fin:8');
+  perform pg_temp.audit('cycle', y.starts_on::timestamptz - interval '14 days', y.opened_by, null, 'create', 'awareness_cycles', y.id, null, jsonb_build_object('title', y.title)) from public.awareness_cycles y where y.id = pg_temp.did('cycle');
+  perform pg_temp.audit('rep:' || r.id, y.starts_on::timestamptz + interval '9 hours', r.prepared_by, r.committee_id, 'create', 'awareness_reports', r.id, null, jsonb_build_object('title', y.title)) from public.awareness_reports r join public.awareness_cycles y on y.id = r.cycle_id where r.id::text like 'd3e0%';
+  perform pg_temp.audit('repsent:' || r.id, r.submitted_at, ch.id, r.committee_id, 'status:submitted', 'awareness_reports', r.id, null, jsonb_build_object('title', y.title, 'changes', pg_temp.ch('status', '"draft"', '"submitted"')))
+    from public.awareness_reports r join public.awareness_cycles y on y.id = r.cycle_id join p ch on ch.committee = r.committee_id and ch.role = 'chair' where r.id::text like 'd3e0%' and r.submitted_at is not null;
+  perform pg_temp.audit('repdone:' || r.id, r.reviewed_at, r.reviewed_by, r.committee_id, 'status:' || r.status, 'awareness_reports', r.id, null, jsonb_build_object('title', y.title, 'changes', pg_temp.ch('status', '"submitted"', to_jsonb(r.status::text)) || pg_temp.ch('officer_notes', 'null', to_jsonb(r.officer_notes))))
+    from public.awareness_reports r join public.awareness_cycles y on y.id = r.cycle_id where r.id::text like 'd3e0%' and r.reviewed_at is not null;
+  perform pg_temp.audit('ann:' || n.id, n.published_at, n.created_by, n.committee_id, 'create', 'announcements', n.id, n.created_by, jsonb_build_object('title', n.title)) from public.announcements n where n.id::text like 'd3e0%';
+  perform pg_temp.audit('req:' || q.id, q.created_at, q.user_id, q.committee_id, 'create', 'membership_requests', q.id, q.user_id, '{}'::jsonb) from public.membership_requests q where q.id::text like 'd3e0%';
+end $$;
 
 commit;
 

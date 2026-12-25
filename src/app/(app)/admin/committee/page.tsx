@@ -1,11 +1,12 @@
 import { ButtonLink, PageHeader, Section } from "@/components/workspace";
 import { getCommitteeSettings } from "@/lib/data";
 import { longDate } from "@/lib/dates";
+import { requireAdminProfile } from "@/lib/profile";
 
 export const metadata = { title: "Committee profile | SCOS" };
 
 export default async function CommitteeProfilePage() {
-  const c = await getCommitteeSettings();
+  const [profile, c] = await Promise.all([requireAdminProfile(), getCommitteeSettings()]);
   const facts: [string, string | null | undefined][] = [
     ["Name", c?.name],
     ["Where we are", c?.location],
@@ -16,7 +17,7 @@ export default async function CommitteeProfilePage() {
   ];
   return (
     <>
-      <PageHeader title="Committee profile" description="These details are printed on every report and certificate." actions={<ButtonLink href="/admin/handover" variant="secondary">Hand over</ButtonLink>} />
+      <PageHeader title="Committee profile" description="These details are printed on every report and certificate." actions={<>{profile.role === "chair" ? <ButtonLink href="/officer/audit" variant="secondary">Audit trail</ButtonLink> : null}<ButtonLink href="/admin/handover" variant="secondary">Hand over</ButtonLink></>} />
       <Section id="details" title="On our reports" description="Your IOU officer changes these." className="max-w-3xl">
         <dl className="grid divide-y divide-line">
           {facts.map(([label, value]) => (

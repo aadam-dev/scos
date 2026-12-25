@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { markLogsSent } from "@/actions/activities";
+import { HistoryButton } from "@/components/audit/history-button";
 import { StatusChip, WButton, type StatusTone } from "@/components/workspace";
 import type { ActionResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -51,8 +52,8 @@ export function LogBatch({ logs }: { logs: BatchLog[] }) {
       ) : null}
       <ul role="list" aria-label="Committee logs" className="soft-rows grid">
         {logs.map((l) => (
-          <li key={l.id} className="relative min-w-0">
-            <label className={cn("flex min-w-0 items-center gap-3 rounded-[12px] px-3 py-3 transition-colors duration-150", l.open && "cursor-pointer hover:bg-surface-2 has-checked:bg-brand-tint")}>
+          <li key={l.id} className="relative flex min-w-0 items-center gap-1">
+            <label className={cn("flex min-w-0 flex-1 items-center gap-3 rounded-[12px] px-3 py-3 transition-colors duration-150", l.open && "cursor-pointer hover:bg-surface-2 has-checked:bg-brand-tint")}>
               <input type="checkbox" name="activityId" value={l.id} disabled={!l.open} checked={picked.has(l.id)} onChange={() => toggle(l.id)} className={cn("size-4 shrink-0 accent-[var(--brand)]", !l.open && "invisible")} />
               <span className="grid min-w-0 flex-1">
                 <span className="truncate text-sm font-medium">{l.title}</span>
@@ -65,6 +66,7 @@ export function LogBatch({ logs }: { logs: BatchLog[] }) {
               <StatusChip label={l.stage} tone={l.tone} className="max-sm:!hidden" />
               <span className="num w-12 shrink-0 text-right text-sm">{l.hours} h</span>
             </label>
+            <HistoryButton id={l.id} title={l.title} />
           </li>
         ))}
       </ul>

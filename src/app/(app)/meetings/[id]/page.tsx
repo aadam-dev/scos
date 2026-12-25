@@ -8,6 +8,7 @@ import {
   publishDraftMeeting,
   rescheduleMeeting,
 } from "@/actions/meeting-schedule";
+import { HistorySection } from "@/components/audit/history-section";
 import { MeetingWhere, RsvpButtons } from "@/components/meetings/meeting-bits";
 import { MeetingDocumentUpload } from "@/components/meetings/document-upload";
 import { MinutesView } from "@/components/meetings/minutes-view";
@@ -26,6 +27,7 @@ import { asMinutesStatus, isFinal, MINUTES_STATUS, RSVP_LABEL, STATUS_LABEL, typ
 import { MEETING_COLUMNS, toMeeting, type ParticipantRow } from "@/lib/meetings/load";
 import { formatMeetingTime, utcToLocalInput } from "@/lib/meetings/time";
 import { requireProfile } from "@/lib/profile";
+import { isCommitteeAdmin } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function MeetingDetailPage({ params, searchParams }: PageProps<"/meetings/[id]">) {
@@ -364,6 +366,8 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
           <p className="text-[0.875rem] text-ink-3">Minutes are not published yet. They appear here once the chair signs them off.</p>
         )}
       </Section>
+
+      {isCommitteeAdmin(profile.role) || profile.platform_role === "officer" ? <HistorySection id={meeting.id} title={meeting.title} /> : null}
     </>
   );
 }

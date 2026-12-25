@@ -43,6 +43,8 @@ export async function recordAudit(entry: {
   entityId?: string | null;
   committeeId?: string | null;
   subjectId?: string | null;
+  /** The record this belongs to, so it shows in that record's history. */
+  parent?: { type: string; id: string } | null;
   meta?: Record<string, unknown>;
 }): Promise<boolean> {
   try {
@@ -54,6 +56,7 @@ export async function recordAudit(entry: {
       entity_id: entry.entityId ?? null,
       committee_id: entry.committeeId ?? null,
       subject_id: entry.subjectId ?? null,
+      ...(entry.parent ? { parent_type: entry.parent.type, parent_id: entry.parent.id } : {}),
       source: "app",
       meta: entry.meta ?? {},
     });

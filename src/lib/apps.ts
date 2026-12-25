@@ -260,6 +260,7 @@ export const APPS: AppDef[] = [
       { href: "/officer", label: "Officer desk", exact: true, keywords: ["programme"] },
       { href: "/officer/committees", label: "Committees", keywords: ["compare"] },
       { href: "/officer/trends", label: "Trends", keywords: ["charts", "semester"] },
+      { href: "/officer/audit", label: "Audit trail", keywords: ["history", "changes", "who", "export"] },
     ],
   },
 ];
