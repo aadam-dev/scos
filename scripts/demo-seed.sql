@@ -19,9 +19,10 @@ end $$;
 -- Triggers off while history is written: they would notify people about it.
 set local session_replication_role = replica;
 
--- A stable id per thing: d3e0, then a hash of its name.
+-- A stable id per thing: d3e0, then a hash of its name. The 4 and the 8 make it a
+-- standard (version 4) id; SCOS turns away any other kind when a form is sent.
 create function pg_temp.did(name text) returns uuid language sql immutable as
-$$ select ('d3e0' || substr(md5(name), 5))::uuid $$;
+$$ select ('d3e0' || substr(md5(name), 5, 8) || '4' || substr(md5(name), 14, 3) || '8' || substr(md5(name), 18))::uuid $$;
 -- A stable 0..1 "random" number, so every run tells the same story.
 create function pg_temp.r(name text) returns float8 language sql immutable as
 $$ select ('x' || substr(md5(name || '#'), 1, 7))::bit(28)::int / 268435455.0 $$;
@@ -36,6 +37,7 @@ begin
   loop
     execute format('delete from public.%I where id::text like ''d3e0%%''', t);
   end loop;
+  delete from public.awareness_report_sections where report_id::text like 'd3e0%';
 end $$;
 
 -- ── Committees ───────────────────────────────────────────────────────────────
@@ -237,7 +239,8 @@ from public.awareness_reports r join c on c.id = r.committee_id, (values
   (6, 'funds', 'Funds', 'funds', false, 'Money raised and spent for the campaign, with a short note on how it was used.', null),
   (7, 'lessons', 'Challenges and lessons', 'narrative', true, 'What was hard, what you would do differently, and what worked well.', 'Permission from the schools took longer than we planned. Starting earlier made the biggest difference, and next year we will write to them a month ahead.'),
   (8, 'recommendations', 'Recommendations', 'narrative', false, 'What the SC officers or next year''s committee should do.', 'A shared letter to schools from the university would save every committee a week.'),
-  (9, 'credits', 'Contributors', 'credits', false, 'Everyone who added evidence or was tagged in it.', null)) s(pos, key, title, source, required, hint, words);
+  (9, 'credits', 'Contributors', 'credits', false, 'Everyone who added evidence or was tagged in it.', null)) s(pos, key, title, source, required, hint, words)
+where r.id::text like 'd3e0%';
 
 -- ── People asking to join, and what the inbox holds ──────────────────────────
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data, confirmation_token, recovery_token, email_change, email_change_token_new)

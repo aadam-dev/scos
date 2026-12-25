@@ -55,9 +55,8 @@ test("chair approves a join request and the applicant really becomes a member", 
   expect(requestError?.message).toBeUndefined();
 
   const chair = await persona(browser, "Kwame Boateng");
-  await chair.goto("/admin/members");
-  const request = chair.locator("div").filter({ hasText: "Test Applicant" }).filter({ has: chair.getByRole("button", { name: /approve/i }) }).last();
-  await request.getByRole("button", { name: /approve/i }).click();
+  await chair.goto("/admin/intake");
+  await chair.getByRole("button", { name: "Accept Test Applicant" }).click();
   await expect(chair.getByText("Request approved.")).toBeVisible({ timeout: 15_000 });
   const { data: after } = await admin.from("profiles").select("membership_status, committee_id").eq("id", applicantId).single();
   expect(after).toMatchObject({ membership_status: "active", committee_id: committeeId });
@@ -82,7 +81,7 @@ test("a suspended member loses access at once and sees why; reinstating restores
 
   await amina.goto("/meetings");
   await amina.waitForURL(/\/membership/);
-  await expect(amina.getByText("Your membership is suspended")).toBeVisible();
+  await expect(amina.getByText("Your membership is paused")).toBeVisible();
   await expect(amina.getByText("Missed three meetings without notice")).toBeVisible();
 
   item = await openMember(chair, "Amina Mensah");

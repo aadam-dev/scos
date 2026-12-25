@@ -91,6 +91,7 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
   const panelRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const finishedBefore = finishedOnAccount.length > 0;
+  const atHome = pathname === "/dashboard";
 
   useEffect(() => {
     try {
@@ -103,10 +104,11 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
     }
   }, [tours, userId]);
 
-  // New people are welcomed once. In the demo it is once per visit, so each
+  // New people are welcomed once, on Home only: never over a page someone is
+  // working on. In the demo it is once per visit, so each
   // person the workspace is shown to gets it.
   useEffect(() => {
-    if (!tours.length || (!demo && finishedBefore)) return;
+    if (!atHome || !tours.length || (!demo && finishedBefore)) return;
     try {
       if (localStorage.getItem(WELCOME_OFF_KEY) === "off") return;
       const store = demo ? sessionStorage : localStorage;
@@ -117,7 +119,7 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage is only readable after mount
     setWelcoming(true);
-  }, [demo, finishedBefore, tours.length, userId]);
+  }, [atHome, demo, finishedBefore, tours.length, userId]);
 
   useEffect(() => {
     if (!open && !welcoming) return;
@@ -275,7 +277,7 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
         </div>
       ) : null}
 
-      {welcoming ? (
+      {welcoming && atHome ? (
         <div className="veil-in fixed inset-0 z-[72] grid place-items-center bg-[color-mix(in_oklab,var(--ink)_50%,transparent)] p-4 print:hidden">
           <div role="dialog" aria-modal="true" aria-labelledby="guide-welcome-title" className="panel-in w-full max-w-md overflow-hidden rounded-panel bg-surface shadow-pop">
             <div className="feature-card grid gap-3 px-6 pt-7 pb-6">

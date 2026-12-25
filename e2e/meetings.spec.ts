@@ -144,8 +144,8 @@ test("member checks in although they said they couldn't come", async ({ browser 
   const { count: before } = await admin.from("attendance").select("id", { count: "exact", head: true }).eq("meeting_id", ids[0]);
   expect(before).toBe(0); // the RSVP alone recorded no attendance
   await page.goto("/meetings/live");
-  const card = page.locator("div", { has: page.getByText(title, { exact: true }) }).filter({ has: page.getByRole("button", { name: "Mark Present" }) }).last();
-  await card.getByRole("button", { name: "Mark Present" }).click();
+  const card = page.locator("section", { has: page.getByText(title, { exact: true }) }).filter({ has: page.getByRole("button", { name: "I'm here" }) }).last();
+  await card.getByRole("button", { name: "I'm here" }).click();
   await expect
     .poll(async () => (await admin.from("attendance").select("status").eq("meeting_id", ids[0]).eq("member_id", aminaId).maybeSingle()).data?.status, { timeout: 15_000 })
     .toBe("present");
@@ -218,7 +218,7 @@ test("chair sends the minutes back, then signs off the corrected version", async
   const sec = await signIn(browser, "secretary");
   await sec.goto(`/admin/meetings/${ids[0]}/minutes`);
   await sec.waitForLoadState("networkidle");
-  await expect(sec.getByRole("alert").filter({ hasText: "Sent back by Kwame Boateng: Say who seconded the budget" })).toBeVisible();
+  await expect(sec.getByRole("status").filter({ hasText: "Sent back by Kwame Boateng: Say who seconded the budget" })).toBeVisible();
   await sec.locator("#discussion-1").fill("The treasurer presented the visit budget. Seconded by Amina.");
   await sec.getByRole("button", { name: "Send to the chair for sign-off" }).click();
   await expect(sec.getByText("Sent for sign-off. The chair has been told.")).toBeVisible({ timeout: 15_000 });
