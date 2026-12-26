@@ -569,3 +569,8 @@ export async function notify(supabase: SupabaseClient, event: NotifyEvent): Prom
 
   return { ok: true, delivered: result.delivered ?? 0 };
 }
+
+/** Tell a list of people, a few at a time, so inviting a whole committee doesn't keep the sender waiting on each one. */
+export async function notifyAll(supabase: SupabaseClient, events: NotifyEvent[]): Promise<void> {
+  for (let i = 0; i < events.length; i += 6) await Promise.all(events.slice(i, i + 6).map((event) => notify(supabase, event)));
+}

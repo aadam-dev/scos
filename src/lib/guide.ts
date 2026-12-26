@@ -70,6 +70,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   "/officer": "All committees on one desk: what needs a decision, how each committee is doing and why.",
   "/officer/committees": "Compare committees on members, hours, meetings and Awareness Month. Sort by any column.",
   "/officer/trends": "How the programme moves over time: service hours, meetings and attendance, month by month.",
+  "/officer/report": "The whole semester in one document: every committee's hours, attendance, standing and Awareness Month. Check it here, then download the PDF or the spreadsheet.",
   "/officer/audit": "Who changed what, and when, in every committee. Find a person, a committee or a period, then export what you see to Excel.",
 };
 

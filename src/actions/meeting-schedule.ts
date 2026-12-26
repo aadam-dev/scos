@@ -9,7 +9,7 @@ import { asCategory, MEETING_CATEGORIES } from "@/lib/meetings/categories";
 import { asStatus, canMove } from "@/lib/meetings/lifecycle";
 import { expandRepeat, type Repeat } from "@/lib/meetings/recurrence";
 import { DEFAULT_TIMEZONE, formatMeetingTime, localInputToUtc } from "@/lib/meetings/time";
-import { notify } from "@/lib/notify";
+import { notify, notifyAll } from "@/lib/notify";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import { hashMeetingCode } from "@/lib/security/compare";
 import { createClient } from "@/lib/supabase/server";
@@ -155,18 +155,12 @@ export async function scheduleMeeting(formData: FormData) {
     const when =
       formatMeetingTime(first.scheduled_at, first.ends_at, v.timezone) +
       (rows.length > 1 ? `, then ${v.repeat} (${rows.length} meetings)` : "");
-    for (const pid of invited) {
-      if (pid === profile.id) continue;
-      await notify(supabase, {
-        kind: "meeting.invited",
-        committeeId: profile.committee_id,
-        memberId: pid,
-        meetingId: first.id,
-        title: v.title,
-        when,
-        byName: profile.full_name,
-      });
-    }
+    await notifyAll(
+      supabase,
+      invited
+        .filter((pid) => pid !== profile.id)
+        .map((memberId) => ({ kind: "meeting.invited", committeeId: profile.committee_id, memberId, meetingId: first.id, title: v.title, when, byName: profile.full_name })),
+    );
   }
 
   revalidatePath("/meetings", "layout");
@@ -198,18 +192,12 @@ async function tellParticipants(
     .select("profile_id, rsvp")
     .eq("meeting_id", meeting.id)
     .neq("rsvp", "declined");
-  for (const p of data ?? []) {
-    if (p.profile_id === except) continue;
-    await notify(supabase, {
-      kind: "meeting.changed",
-      committeeId: meeting.committee_id,
-      memberId: p.profile_id,
-      meetingId: meeting.id,
-      title: meeting.title,
-      change,
-      detail,
-    });
-  }
+  await notifyAll(
+    supabase,
+    (data ?? [])
+      .filter((p) => p.profile_id !== except)
+      .map((p) => ({ kind: "meeting.changed", committeeId: meeting.committee_id, memberId: p.profile_id, meetingId: meeting.id, title: meeting.title, change, detail })),
+  );
 }
 
 /** Move a meeting. Everyone still coming is told, and answers are reset to "not yet". */
@@ -262,10 +250,12 @@ export async function publishDraftMeeting(formData: FormData): Promise<ActionRes
   if (error) return { ok: false, message: "It couldn't be published. Try again." };
   const { data } = await supabase.from("meeting_participants").select("profile_id").eq("meeting_id", meeting.id);
   const when = formatMeetingTime(meeting.scheduled_at, meeting.ends_at, meeting.timezone);
-  for (const p of data ?? []) {
-    if (p.profile_id === profile.id) continue;
-    await notify(supabase, { kind: "meeting.invited", committeeId: meeting.committee_id, memberId: p.profile_id, meetingId: meeting.id, title: meeting.title, when, byName: profile.full_name });
-  }
+  await notifyAll(
+    supabase,
+    (data ?? [])
+      .filter((p) => p.profile_id !== profile.id)
+      .map((p) => ({ kind: "meeting.invited", committeeId: meeting.committee_id, memberId: p.profile_id, meetingId: meeting.id, title: meeting.title, when, byName: profile.full_name })),
+  );
   revalidatePath("/meetings", "layout");
   return { ok: true, message: "Published and invitations sent." };
 }
@@ -288,9 +278,10 @@ export async function inviteToMeeting(formData: FormData): Promise<ActionResult>
   if (error) return { ok: false, message: "The invitations couldn't be saved. Try again." };
   if (meeting.status !== "draft") {
     const when = formatMeetingTime(meeting.scheduled_at, meeting.ends_at, meeting.timezone);
-    for (const id of fresh) {
-      await notify(supabase, { kind: "meeting.invited", committeeId: meeting.committee_id, memberId: id, meetingId: meeting.id, title: meeting.title, when, byName: profile.full_name });
-    }
+    await notifyAll(
+      supabase,
+      fresh.map((memberId) => ({ kind: "meeting.invited", committeeId: meeting.committee_id, memberId, meetingId: meeting.id, title: meeting.title, when, byName: profile.full_name })),
+    );
   }
   revalidatePath(`/meetings/${meeting.id}`);
   return { ok: true, message: `${fresh.length} invited.` };

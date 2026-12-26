@@ -57,7 +57,7 @@ export const AREAS = {
   documents: { label: "Documents", types: ["documents", "document", "committee_assets"] },
   plans: { label: "Events and plans", types: ["events", "announcements", "planning_items"] },
   committee: { label: "Committee", types: ["committees", "committee"] },
-  audit: { label: "Audit trail", types: ["audit"] },
+  audit: { label: "Exports", types: ["audit", "report_pack"] },
   notices: { label: "Notices sent", types: ["notification"] },
 } as const;
 export type AreaKey = keyof typeof AREAS;
@@ -273,6 +273,10 @@ const APP: Record<string, (c: Ctx) => Said> = {
   "export.awareness_report": ({ row }) => ({ did: row.entity_type === "awareness_programme" ? "exported the Awareness summary for every committee" : "downloaded the Awareness report" }),
   "export.meeting_attendance": () => ({ did: "exported the attendance register" }),
   "export.audit": ({ row }) => ({ did: "exported the audit trail", details: typeof row.meta?.rows === "number" ? [plural(row.meta.rows, "entry", "entries")] : [] }),
+  "export.report_pack": ({ row }) => ({
+    did: `made the report pack ${row.meta?.format === "xlsx" ? "spreadsheet" : "PDF"}`,
+    details: row.meta?.from && row.meta?.to ? [`For ${show("date", row.meta.from, new Map())} to ${show("date", row.meta.to, new Map())}`] : [],
+  }),
   "meeting.rescheduled": ({ row }) => ({ did: "moved the meeting", details: [`Starts: ${show("time", row.meta?.from, new Map())} → ${show("time", row.meta?.to, new Map())}`], tone: "warn" }),
   "member.approved": ({ who }) => ({ did: "accepted as a member:", record: who, tone: "pos" }),
   "member.rejected": ({ who }) => ({ did: "declined the request to join from", record: who, tone: "neg" }),

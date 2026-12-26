@@ -16,10 +16,13 @@ const MUTED = "#555d6e";
 const LINE = "#e3e6ec";
 
 const s = StyleSheet.create({
-  page: { paddingTop: 48, paddingBottom: 56, paddingHorizontal: 48, fontSize: 10.5, lineHeight: 1.45, color: INK, fontFamily: "Helvetica" },
+  // No lineHeight here: on a page it makes react-pdf drop everything pinned to the bottom, so `body` sets it.
+  page: { paddingTop: 48, paddingBottom: 56, paddingHorizontal: 48, fontSize: 10.5, color: INK, fontFamily: "Helvetica" },
+  // lineHeight is worked out from this box's own fontSize and handed down, so both are needed.
+  body: { fontSize: 10.5, lineHeight: 1.45 },
   header: { position: "absolute", top: 22, left: 48, right: 48, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
   footer: { position: "absolute", bottom: 26, left: 48, right: 48, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
-  cover: { flex: 1, justifyContent: "space-between", paddingVertical: 40 },
+  cover: { flex: 1, fontSize: 10.5, lineHeight: 1.45, justifyContent: "space-between", paddingVertical: 40 },
   coverKicker: { fontSize: 10, color: BLUE, letterSpacing: 1.5, textTransform: "uppercase" },
   coverTitle: { fontSize: 30, fontFamily: "Helvetica-Bold", marginTop: 14, lineHeight: 1.15 },
   coverSub: { fontSize: 14, color: MUTED, marginTop: 10 },
@@ -37,7 +40,7 @@ const s = StyleSheet.create({
   figGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4, marginTop: 4 },
   figCard: { width: "33.33%", padding: 4 },
   figInner: { border: `1 solid ${LINE}`, borderRadius: 4, padding: 8 },
-  figValue: { fontSize: 18, fontFamily: "Helvetica-Bold", color: BLUE },
+  figValue: { fontSize: 18, lineHeight: 1.2, fontFamily: "Helvetica-Bold", color: BLUE },
   figLabel: { fontSize: 8.5, color: MUTED },
   entry: { marginTop: 12, paddingTop: 10, borderTop: `1 solid ${LINE}` },
   photos: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4, marginTop: 6 },
@@ -342,29 +345,31 @@ function ReportDocument({ input, pages, record }: { input: AwarenessPdfInput; pa
       </Page>
 
       <Page size="A4" style={s.page}>
-        <Text style={s.h1}>Contents</Text>
-        {toc.map((t) => (
-          <View key={t.anchor} wrap={false}>
-            <Link src={`#${t.anchor}`} style={{ color: INK, textDecoration: "none" }}>
-              <View style={s.tocRow}>
-                <Text>
-                  {numberOf.get(t.anchor)}. {t.title}
-                </Text>
-                <Text>{pages.get(t.anchor) ?? ""}</Text>
-              </View>
-            </Link>
-            {t.children.slice(0, 12).map((c) => (
-              <View key={c.anchor} style={s.tocChild}>
-                <Text>{c.title}</Text>
-              </View>
-            ))}
-            {t.children.length > 12 ? (
-              <View style={s.tocChild}>
-                <Text>and {t.children.length - 12} more</Text>
-              </View>
-            ) : null}
-          </View>
-        ))}
+        <View style={s.body}>
+          <Text style={s.h1}>Contents</Text>
+          {toc.map((t) => (
+            <View key={t.anchor} wrap={false}>
+              <Link src={`#${t.anchor}`} style={{ color: INK, textDecoration: "none" }}>
+                <View style={s.tocRow}>
+                  <Text>
+                    {numberOf.get(t.anchor)}. {t.title}
+                  </Text>
+                  <Text>{pages.get(t.anchor) ?? ""}</Text>
+                </View>
+              </Link>
+              {t.children.slice(0, 12).map((c) => (
+                <View key={c.anchor} style={s.tocChild}>
+                  <Text>{c.title}</Text>
+                </View>
+              ))}
+              {t.children.length > 12 ? (
+                <View style={s.tocChild}>
+                  <Text>and {t.children.length - 12} more</Text>
+                </View>
+              ) : null}
+            </View>
+          ))}
+        </View>
       </Page>
 
       {printable.map((sec) => (
@@ -373,7 +378,9 @@ function ReportDocument({ input, pages, record }: { input: AwarenessPdfInput; pa
             <Text>{model.committeeName}</Text>
             <Text>{model.cycleTitle}</Text>
           </View>
-          <SectionBlock section={sec} number={numberOf.get(sec.anchor)!} model={model} images={input.images} />
+          <View style={s.body}>
+            <SectionBlock section={sec} number={numberOf.get(sec.anchor)!} model={model} images={input.images} />
+          </View>
           <View style={s.footer} fixed>
             <Text>SCOS · Awareness Month report</Text>
             {/* Fixed elements render on every page with its real number, so the first call is where the section starts. */}

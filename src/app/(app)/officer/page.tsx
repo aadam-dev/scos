@@ -36,6 +36,7 @@ export default async function OfficerDeskPage() {
         }
         actions={
           <>
+            {officer.platform_role === "officer" ? <ButtonLink href="/officer/report" variant="secondary">Report pack</ButtonLink> : null}
             <ButtonLink href="/officer/trends" variant="secondary">Trends</ButtonLink>
             <ButtonLink href="/officer/awareness">{toDecide.length ? `Decide ${plural(toDecide.length, "report")}` : "Awareness Month"}</ButtonLink>
           </>

@@ -1,9 +1,8 @@
 import ExcelJS from "exceljs";
 import { NextResponse } from "next/server";
 import { recordAudit } from "@/lib/audit";
-import { composeReport } from "@/lib/awareness/compose";
-import { isLateReport, reportStage } from "@/lib/awareness/labels";
-import { loadReportContext, toReportInput, type CycleRow } from "@/lib/awareness/load";
+import type { CycleRow } from "@/lib/awareness/load";
+import { awarenessOutcomes } from "@/lib/awareness/programme";
 import { ENTRY_KINDS } from "@/lib/awareness/template";
 import { createClient } from "@/lib/supabase/server";
 
@@ -28,9 +27,13 @@ export async function GET(request: Request) {
   const { data: cycle } = await supabase.from("awareness_cycles").select("*").eq("id", cycleId).maybeSingle();
   if (!cycle) return NextResponse.json({ message: "Cycle not found." }, { status: 404 });
 
-  const { data: progress } = await supabase.rpc("awareness_progress", { p_cycle: cycleId });
-  type Row = { committee_id: string; committee_name: string; status: string; internal_status: string | null; entries: number; submitted_at: string | null; deadline: string | null };
-  const rows = (progress ?? []) as Row[];
+  let rows: Awaited<ReturnType<typeof awarenessOutcomes>>;
+  try {
+    rows = await awarenessOutcomes(supabase, cycle as CycleRow);
+  } catch (error) {
+    console.error("[awareness programme]", error);
+    return NextResponse.json({ message: "The reports could not be read. Try again." }, { status: 500 });
+  }
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "SCOS";
@@ -63,36 +66,28 @@ export async function GET(request: Request) {
   ];
 
   const totals = { team: 0, individual: 0, promo: 0, reach: 0, photos: 0 };
-  for (const r of rows) {
-    const stage = reportStage(r.status, r.internal_status, r.entries);
-    const late = isLateReport(r);
-    const reached = ["submitted", "returned", "accepted"].includes(r.status);
-    let figures: ReturnType<typeof composeReport>["figures"] | null = null;
-    if (reached) {
-      const ctx = await loadReportContext(supabase, cycle as CycleRow, r.committee_id);
-      if (ctx) {
-        const model = composeReport(toReportInput(ctx));
-        figures = model.figures;
-        for (const s of model.sections) {
-          for (const e of s.entries) {
-            activities.addRow({
-              committee: r.committee_name,
-              kind: ENTRY_KINDS[e.kind].label,
-              title: e.title,
-              date: e.happenedOn ?? "",
-              where: e.place ?? e.platform ?? "",
-              reach: e.reachEstimate ?? "",
-              people: e.people.map((p) => p.name).join(", "),
-              photos: e.images.length,
-            });
-          }
+  for (const { row: r, stage, late, model } of rows) {
+    const figures = model?.figures ?? null;
+    if (model && figures) {
+      for (const s of model.sections) {
+        for (const e of s.entries) {
+          activities.addRow({
+            committee: r.committee_name,
+            kind: ENTRY_KINDS[e.kind].label,
+            title: e.title,
+            date: e.happenedOn ?? "",
+            where: e.place ?? e.platform ?? "",
+            reach: e.reachEstimate ?? "",
+            people: e.people.map((p) => p.name).join(", "),
+            photos: e.images.length,
+          });
         }
-        totals.team += figures.teamActivities;
-        totals.individual += figures.individualOutreach;
-        totals.promo += figures.promoPosts;
-        totals.reach += figures.estimatedReach;
-        totals.photos += figures.images;
       }
+      totals.team += figures.teamActivities;
+      totals.individual += figures.individualOutreach;
+      totals.promo += figures.promoPosts;
+      totals.reach += figures.estimatedReach;
+      totals.photos += figures.images;
     }
     summary.addRow({
       committee: r.committee_name,
