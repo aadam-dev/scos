@@ -1,3 +1,4 @@
+import { OPEN_STATUSES } from "@/lib/outreach";
 import "server-only";
 import { attentionFrom, type AttentionFacts, type Need } from "@/lib/attention";
 import type { AppSignal } from "@/components/layout/launcher";
@@ -93,7 +94,7 @@ export async function loadHome() {
 
   type Meeting = { id: string; title: string; scheduled_at: string; status: string };
   type Invite = { rsvp: string; meetings: Meeting | null };
-  const [stats, committee, logs, open, came, invites, plans, cycle, rsvps, held, minutes, requests, toSend, receipts, standing, months] = await Promise.all([
+  const [stats, committee, logs, open, came, invites, plans, cycle, rsvps, held, minutes, requests, toSend, receipts, standing, months, follow] = await Promise.all([
     rows<MemberSemesterStats>(supabase.from("member_semester_stats").select("*").eq("committee_id", committeeId)),
     rows<{ name: string; semester_start: string; semester_end: string }>(supabase.from("committees").select("name, semester_start, semester_end").eq("id", committeeId).limit(1)),
     viewer.officer ? none : myLogs(profile.id),
@@ -110,6 +111,7 @@ export async function loadHome() {
     viewer.admin || viewer.treasurer ? rows<{ id: string; entry_type: string; amount: number; currency: string; receipt_path: string | null }>(supabase.from("finance_entries").select("id, entry_type, amount, currency, receipt_path").eq("committee_id", committeeId)) : none,
     viewer.admin || viewer.officer ? standings() : none,
     viewer.officer ? monthsFor(null) : committeeId ? monthsFor(committeeId) : none,
+    viewer.active ? rows<{ next_on: string }>(supabase.from("outreach_contacts").select("next_on").eq("assigned_to", profile.id).in("status", OPEN_STATUSES).lte("next_on", now.slice(0, 10))) : none,
   ]);
 
   const receiptIds = receipts.filter((r) => r.entry_type === "out" && !r.receipt_path).map((r) => r.id);
@@ -139,6 +141,7 @@ export async function loadHome() {
     invites: viewer.officer ? [] : invites.flatMap((i) => (i.rsvp === "pending" && i.meetings ? [{ id: i.meetings.id, title: i.meetings.title, at: i.meetings.scheduled_at }] : [])).sort((a, b) => a.at.localeCompare(b.at)),
     myLogsWithoutEvidence: logs.filter((l) => !l.hasEvidence && ["draft", "logged"].includes(l.stage)).length,
     plans: plans.map((p) => ({ id: p.id, title: p.title, due: p.target_date })),
+    followUps: { due: follow.length, overdue: follow.filter((p) => p.next_on < now.slice(0, 10)).length },
     orientationPending: !viewer.officer && !profile.orientation_completed_at,
     quizPending: !viewer.officer && !profile.academy_quiz_passed_at,
     awareness: cycle && !viewer.officer ? { title: cycle.title, deadline: cycle.deadline, myEntries: myEntries.length } : null,

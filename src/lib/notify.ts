@@ -47,6 +47,8 @@ export type NotifyEvent =
   | { kind: "minutes.overdue"; committeeId: string; meetingId: string; title: string }
   | { kind: "task.due"; committeeId: string; memberId: string; tasks: { title: string; due: string }[]; overdue: number }
   | { kind: "task.overdue_digest"; committeeId: string; count: number; examples: string[] }
+  | { kind: "outreach.assigned"; committeeId: string; memberId: string; personId: string }
+  | { kind: "outreach.due"; committeeId: string; memberId: string; count: number }
   | { kind: "event.published"; committeeId: string | null; eventId: string; title: string; when: string }
   | { kind: "event.cancelled"; committeeId: string | null; eventId: string; title: string }
   | { kind: "semester.closed"; committeeId: string; name: string }
@@ -159,6 +161,11 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         memberId: event.memberId,
         priority: "high",
       };
+    // Neither names the person: a notice may go out by email, and their details stay in SCOS.
+    case "outreach.assigned":
+      return { ...base, audience: "member", category: "tasks", type: event.kind, title: "Someone to follow up", body: "You have been asked to follow up with a person met on a visit.", href: `/visits/people/${event.personId}`, committeeId: event.committeeId, memberId: event.memberId };
+    case "outreach.due":
+      return { ...base, audience: "member", category: "tasks", type: event.kind, title: event.count === 1 ? "1 person to follow up" : `${event.count} people to follow up`, body: "The day you set to get back to them has come.", href: "/visits/people?show=due", committeeId: event.committeeId, memberId: event.memberId };
     case "task.due": {
       const n = event.tasks.length;
       const first = event.tasks[0];

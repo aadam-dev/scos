@@ -26,6 +26,8 @@ export interface AttentionFacts {
   invites: { id: string; title: string; at: string }[];
   myLogsWithoutEvidence: number;
   plans: { id: string; title: string; due: string }[];
+  /** People met on visits whose follow-up day has come, given to me. */
+  followUps?: { due: number; overdue: number };
   orientationPending: boolean;
   quizPending: boolean;
   awareness: { title: string; deadline: string | null; myEntries: number } | null;
@@ -101,6 +103,9 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     if (left > 7) continue;
     out.push({ id: `plan:${p.id}`, icon: "plan", tone: left < 0 ? "neg" : "warn", title: p.title, reason: "You are down as the owner of this.", pill: left < 0 ? "Overdue" : "Due soon", due: { label: shortDate(p.due), overdue: left < 0 }, href: "/planning", action: "Open", weight: left < 0 ? 72 : 52, at: p.due });
   }
+
+  if (f.followUps?.due)
+    out.push({ id: "follow-ups", icon: "people", tone: f.followUps.overdue ? "warn" : "brand", title: `${plural(f.followUps.due, "person", "people")} to follow up`, reason: "You met them on a visit and said you would be in touch.", pill: f.followUps.overdue ? "Overdue" : "Today", href: "/visits/people?show=due", action: "Open", weight: 68 });
 
   if (f.invites.length === 1) {
     const m = f.invites[0]!;

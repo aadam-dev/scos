@@ -3,6 +3,7 @@
 import { takeReturnPath } from "@/lib/return-to";
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
+import { allowRequest, clientIp } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { personaByKey, personaSignInEnabled, type DemoPersona } from "@/lib/demo-personas";
@@ -78,6 +79,8 @@ export async function signInAsPersona(formData: FormData) {
   const persona = personaByKey(String(formData.get("persona") || ""));
   if (!persona) redirect("/login?message=That demo role is not available.");
 
+  if (!(await allowRequest(`demo:ip:${await clientIp()}`, 120, 600))) redirect("/login?message=Too many tries. Wait a few minutes, then try again.");
+
   const supabase = await createClient();
   let href: string | null = null;
   // Asking for a token cancels the one before it, so two people opening the same
@@ -88,8 +91,8 @@ export async function signInAsPersona(formData: FormData) {
     try {
       session = await ensurePersona(persona);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : "Could not prepare the demo account.";
-      redirect(`/login?message=${encodeURIComponent(detail)}`);
+      console.error("[demo sign-in]", error);
+      redirect("/login?message=Demo sign-in did not complete. Try again.");
     }
     const { error } = await supabase.auth.verifyOtp({ type: "magiclink", token_hash: session.token });
     if (!error) href = session.href;

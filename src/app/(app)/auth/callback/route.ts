@@ -9,12 +9,12 @@ export async function GET(request: Request) {
 
   if (authError) {
     return NextResponse.redirect(
-      new URL(`/login?message=${encodeURIComponent(authError)}`, request.url),
+      new URL("/login?message=Sign-in was cancelled or refused. Try again.", request.url),
     );
   }
 
   if (!code) {
-    return NextResponse.redirect(new URL("/login?message=Missing auth code.", request.url));
+    return NextResponse.redirect(new URL("/login?message=Could not complete sign-in.", request.url));
   }
 
   const supabase = await createClient();

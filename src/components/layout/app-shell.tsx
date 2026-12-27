@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
@@ -187,7 +188,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
               </>
             ) : null}
             <Link href={app?.href ?? home} className="flex min-w-0 flex-1 items-center gap-2 px-1 text-sm font-semibold">
-              {app ? null : <BrandLogo href={home} size="sm" showWordmark={false} />}
+              {app ? null : <Image src="/brand/iou-logo.png" alt="" width={32} height={32} className="shrink-0" />}
               <span className="truncate">{destination && app && destination.label !== app.label ? `${app.label} · ${destination.label}` : (app?.label ?? "SCOS")}</span>
             </Link>
             {apps.length ? (

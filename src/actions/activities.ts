@@ -14,12 +14,12 @@ import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/types";
 
 const activitySchema = z.object({
-  title: z.string().trim().min(3, "Give it a name of at least three letters."),
+  title: z.string().trim().min(3, "Give it a name of at least three letters.").max(200),
   date: z.iso.date("Choose the day it happened."),
-  category: z.string().trim().min(2, "Choose what kind of activity it was."),
-  description: z.string().trim().min(10, "Say a little more about what happened."),
+  category: z.string().trim().min(2, "Choose what kind of activity it was.").max(80),
+  description: z.string().trim().min(10, "Say a little more about what happened.").max(5000),
   durationMinutes: z.coerce.number().int().min(1, "Say how long it took.").max(1440, "One log covers a single day, so up to 24 hours."),
-  location: z.string().trim().min(2, "Say where it was."),
+  location: z.string().trim().min(2, "Say where it was.").max(300),
   participationType: z.enum(["on_ground", "virtual"]),
 });
 

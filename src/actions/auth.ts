@@ -4,22 +4,23 @@ import { takeReturnPath } from "@/lib/return-to";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { allowRequest, clientIp } from "@/lib/security/rate-limit";
 import { getAuthProfileState, isActiveMember } from "@/lib/profile";
 
 const emailSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(6),
+  email: z.email().max(254),
+  password: z.string().min(1).max(200),
 });
 
 const profileSchema = z.object({
-  fullName: z.string().min(2),
-  bio: z.string().optional(),
-  joinedDate: z.string().min(1),
-  programType: z.string().optional(),
-  targetHours: z.coerce.number().min(0).optional(),
-  location: z.string().optional(),
-  phone: z.string().optional(),
-  preferredPositions: z.string().optional(),
+  fullName: z.string().trim().min(2).max(120),
+  bio: z.string().max(2000).optional(),
+  joinedDate: z.iso.date(),
+  programType: z.string().max(120).optional(),
+  targetHours: z.coerce.number().min(0).max(1000).optional(),
+  location: z.string().max(160).optional(),
+  phone: z.string().max(40).optional(),
+  preferredPositions: z.string().max(300).optional(),
 });
 
 function siteUrl() {
@@ -55,6 +56,14 @@ export async function signIn(formData: FormData) {
     return redirect("/login?message=Enter a valid email and password.");
   }
 
+  // Slows password guessing. Counted per person and place, so nobody can lock somebody else out.
+  const ip = await clientIp();
+  const [byBoth, byIp] = await Promise.all([
+    allowRequest(`signin:${ip}:${parsed.data.email.toLowerCase()}`, 8, 900),
+    allowRequest(`signin:ip:${ip}`, 60, 900),
+  ]);
+  if (!byBoth || !byIp) return redirect("/login?message=Too many tries. Wait a few minutes, then try again.");
+
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
 
@@ -63,36 +72,6 @@ export async function signIn(formData: FormData) {
   }
 
   return redirect((await takeReturnPath()) ?? "/");
-}
-
-/** Legacy email signup. Prefer Google sign-in after roster invite. */
-export async function signUp(formData: FormData) {
-  const parsed = emailSchema.safeParse({
-    email: formData.get("email"),
-    password: formData.get("password"),
-  });
-
-  if (!parsed.success) {
-    return redirect("/login?message=Use a valid email and a password with 6 or more characters.");
-  }
-
-  const fullName = String(formData.get("fullName") || "");
-  const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: {
-        full_name: fullName,
-      },
-    },
-  });
-
-  if (error) {
-    return redirect("/login?message=Could not create account.");
-  }
-
-  return redirect("/membership?message=Account created. Complete membership verification next.");
 }
 
 export async function signOut() {

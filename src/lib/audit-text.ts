@@ -56,6 +56,7 @@ export const AREAS = {
   money: { label: "Money", types: ["finance_entries"] },
   documents: { label: "Documents", types: ["documents", "document", "committee_assets"] },
   plans: { label: "Events and plans", types: ["events", "announcements", "planning_items"] },
+  outreach: { label: "Outreach", types: ["outreach_visits", "outreach_contacts", "outreach"] },
   committee: { label: "Committee", types: ["committees", "committee", "committee_semesters"] },
   audit: { label: "Exports", types: ["audit", "report_pack"] },
   notices: { label: "Notices sent", types: ["notification"] },
@@ -94,6 +95,11 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
   chair_review_note: ["Chair's note", "text"],
   correction_reason: ["Reason", "text"],
   withdrawn_reason: ["Reason", "text"],
+  visited_on: ["Day of the visit", "date"],
+  place: ["Place", "text"],
+  follow_up: ["Follow-up", "word"],
+  next_on: ["Next step", "date"],
+  assigned_to: ["Following up", "person"],
   amount: ["Amount", "number"],
   currency: ["Currency", "text"],
   entry_type: ["Money", "word"],
@@ -122,7 +128,7 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
 const QUIET = new Set([
   "status", "membership_status", "internal_status", "approved_at", "approved_by", "submitted_at", "published_at", "prepared_by", "version", "reviewed_at", "reviewed_by", "submitted_to_iou_at", "exported_at", "opened_at",
   "closed_at", "session_expires_at", "cancelled_at", "chair_approved_by", "chair_approved_at", "pdf_document_id", "accepted_at", "claimed_at", "claimed_by", "marked_at", "marked_via", "source", "recorded_by", "corrected_at",
-  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by",
+  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by", "details",
 ]);
 
 const REMINDERS = new Set(["reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on"]);
@@ -239,6 +245,8 @@ const CREATE: Record<string, (c: Ctx) => Said> = {
   events: ({ title }) => ({ did: "created an event:", record: title }),
   announcements: ({ title }) => ({ did: "posted an announcement:", record: title }),
   planning_items: ({ title }) => ({ did: "added a plan:", record: title }),
+  outreach_visits: ({ title }) => ({ did: "recorded a visit:", record: title }),
+  outreach_contacts: ({ title }) => ({ did: "added a person met at", record: title }),
   committees: ({ title }) => ({ did: "added a committee:", record: title }),
   committee_semesters: ({ title }) => ({ did: "closed the semester", record: title, tone: "warn" }),
 };
@@ -248,7 +256,7 @@ const THING: Record<string, string> = {
   activities: "a log:", activity_participants: "someone's part in a log:", activity_media: "evidence on", attendance: "attendance for", meetings: "a meeting:", meeting_participants: "the invitation for",
   meeting_minutes: "the minutes for", meeting_resolutions: "a decision from", finance_entries: "a ledger entry:", awareness_reports: "the report for", awareness_report_versions: "a filed copy of", awareness_cycles: "an Awareness Month:",
   awareness_entries: "Awareness evidence:", awareness_entry_members: "the people credited in", membership_requests: "a request to join from", committee_roster: "the member list:", committee_invites: "an invitation:", officer_invites: "an officer invitation:",
-  documents: "a file:", committee_assets: "an archive item:", events: "an event:", announcements: "an announcement:", planning_items: "a plan:", committees: "committee details:", committee_semesters: "a semester:", profiles: "the account of",
+  documents: "a file:", committee_assets: "an archive item:", events: "an event:", announcements: "an announcement:", planning_items: "a plan:", committees: "committee details:", committee_semesters: "a semester:", outreach_visits: "a visit:", outreach_contacts: "the details of a person met at", profiles: "the account of",
 };
 /** Tables whose rows are about a person, so the person is the record. */
 const ABOUT_PERSON = new Set(["activity_participants", "attendance", "meeting_participants", "membership_requests", "profiles"]);
@@ -278,6 +286,7 @@ const APP: Record<string, (c: Ctx) => Said> = {
   "document.upload": ({ row }) => ({ did: "added a file:", record: text(row.meta?.name) }),
   "document.delete": () => ({ did: "removed a file", tone: "warn" }),
   "export.awareness_report": ({ row }) => ({ did: row.entity_type === "awareness_programme" ? "exported the Awareness summary for every committee" : "downloaded the Awareness report" }),
+  "export.outreach": ({ row }) => ({ did: "exported the list of people met on visits", details: typeof row.meta?.rows === "number" ? [plural(row.meta.rows, "person", "people")] : [] }),
   "export.meeting_attendance": () => ({ did: "exported the attendance register" }),
   "export.audit": ({ row }) => ({ did: "exported the audit trail", details: typeof row.meta?.rows === "number" ? [plural(row.meta.rows, "entry", "entries")] : [] }),
   "export.report_pack": ({ row }) => ({

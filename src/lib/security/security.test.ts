@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildCsp, securityHeaders } from "./csp";
 import { cronAuthorized, hashMeetingCode, legacyMeetingCodeHash, meetingCodeMatches, safeEqual } from "./compare";
-import { checkUpload } from "./uploads";
+import { checkUpload, looksLike } from "./uploads";
+import { knownMessage } from "@/lib/known-message";
 
 describe("safeEqual", () => {
   it("matches equal strings and rejects others", () => {
@@ -49,6 +50,30 @@ describe("checkUpload", () => {
     expect(checkUpload({ name: "a.png", size: 10, type: "" }, "evidence").ok).toBe(false);
     expect(checkUpload({ name: "a.png", size: 0, type: "image/png" }, "image").ok).toBe(false);
     expect(checkUpload({ name: "a.png", size: 5 * 1024 * 1024, type: "image/png" }, "image").ok).toBe(false);
+  });
+});
+
+describe("looksLike", () => {
+  const bytes = (v: string | number[]) => (typeof v === "string" ? new TextEncoder().encode(v) : new Uint8Array(v));
+  it("accepts real files", () => {
+    expect(looksLike(bytes([0xff, 0xd8, 0xff, 0xe0]), "image/jpeg")).toBe(true);
+    expect(looksLike(bytes("%PDF-1.7"), "application/pdf")).toBe(true);
+    expect(looksLike(bytes("RIFF0000WEBP"), "image/webp")).toBe(true);
+    expect(looksLike(bytes("name,phone\nAma,1"), "text/csv")).toBe(true);
+  });
+  it("refuses a page or program dressed up as a photo or PDF", () => {
+    for (const mime of ["image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf", "application/zip", "application/msword"]) {
+      expect(looksLike(bytes("<html><script>alert(1)</script>"), mime), mime).toBe(false);
+      expect(looksLike(bytes([]), mime), mime).toBe(false);
+    }
+  });
+});
+
+describe("knownMessage", () => {
+  it("shows only sentences SCOS wrote", () => {
+    expect(knownMessage("login", "Could not complete sign-in.")).toBe("Could not complete sign-in.");
+    expect(knownMessage("login", "Your account is locked. Call 555 0100.")).toBeUndefined();
+    expect(knownMessage("login", ["Could not complete sign-in."])).toBeUndefined();
   });
 });
 

@@ -1,3 +1,4 @@
+import { knownMessage } from "@/lib/known-message";
 import type { Metadata } from "next";
 import { Alert } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 type Props = { searchParams: Promise<{ message?: string }> };
 
 export default async function InternshipsPage({ searchParams }: Props) {
-  const { message } = await searchParams;
+  const message = knownMessage("internships", (await searchParams).message);
 
   return (
     <div className="bg-paper">

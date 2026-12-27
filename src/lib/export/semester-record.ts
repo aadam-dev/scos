@@ -6,7 +6,7 @@ import type { SemesterRecordInput } from "@/lib/pdf/semester-record";
 
 const h = (minutes: number) => Math.round((minutes / 60) * 100) / 100;
 /** A cell starting with one of these would run as a formula in some spreadsheets. */
-const text = (v: string | null) => (v && /^[=+\-@\t\r]/.test(v) ? `'${v}` : (v ?? ""));
+export const text = (v: string | null) => (v && /^[=+\-@\t\r]/.test(v) ? `'${v}` : (v ?? ""));
 
 /** The semester record as a spreadsheet: every member, and every log behind the figures. */
 export async function buildSemesterWorkbook(input: SemesterRecordInput) {

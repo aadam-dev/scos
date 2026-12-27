@@ -8,8 +8,8 @@ import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import type { ActionResult } from "@/lib/types";
 
 const eventSchema = z.object({
-  title: z.string().min(3),
-  summary: z.string().min(10),
+  title: z.string().trim().min(3).max(200),
+  summary: z.string().min(10).max(4000),
   eventType: z.enum([
     "webinar",
     "workshop",
@@ -23,8 +23,8 @@ const eventSchema = z.object({
   startsAt: z.string().min(1),
   endsAt: z.string().optional(),
   timezone: z.string().default("Africa/Accra"),
-  location: z.string().optional(),
-  joinUrl: z.string().optional(),
+  location: z.string().max(300).optional(),
+  joinUrl: z.url({ protocol: /^https?$/, error: "The joining link must start with https://" }).max(1000).optional(),
   hoursSuggest: z.coerce.number().optional(),
   publish: z.boolean().optional(),
 });
@@ -49,7 +49,7 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
     hoursSuggest: formData.get("hoursSuggest") || formData.get("hoursCreditMinutes") || undefined,
     publish: formData.get("publish") === "on" || formData.get("publish") === "true",
   });
-  if (!parsed.success) return { ok: false, message: "Check the event form and try again." };
+  if (!parsed.success) return { ok: false, message: parsed.error.issues.some((i) => i.path[0] === "joinUrl") ? "The joining link must be a full address starting with https://." : "Check the event form and try again." };
 
   const supabase = await createClient();
   const { error } = await supabase.from("events").insert({

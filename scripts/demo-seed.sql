@@ -32,7 +32,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['awareness_entries','awareness_report_sections','awareness_reports','awareness_cycles','event_rsvps','events','announcements',
-    'planning_items','meeting_resolutions','meeting_minutes','attendance','meeting_participants','meetings','activity_media','hours_log','activity_participants',
+    'outreach_follow_ups','outreach_contacts','outreach_visits','planning_items','meeting_resolutions','meeting_minutes','attendance','meeting_participants','meetings','activity_media','hours_log','activity_participants',
     'activities','finance_entries','membership_requests','notifications']
   loop
     execute format('delete from public.%I where id::text like ''d3e0%%''', t);
@@ -220,6 +220,31 @@ from (values
   (4, 'Beach clean-up', 'out', 210, 'Gloves and bags', true, 55), (5, 'Food parcels', 'in', 3200, 'Donation from the mosque', true, 40), (6, 'Food parcels', 'out', 2740, 'Rice, oil, tins', true, 36),
   (7, 'Members'' contributions', 'in', 1390, 'November collection', true, 30), (8, 'Awareness Month', 'out', 460, 'Poster printing, first batch', false, 11), (9, 'Awareness Month', 'out', 185, 'Transport to schools', false, 6),
   (10, 'Members'' contributions', 'in', 1510, 'December collection', true, 5), (11, 'Open day', 'out', 600, 'Hall deposit', true, 2)) t(k, camp, kind, amt, note, rec, ago);
+
+-- ── Visits and the people met ────────────────────────────────────────────────
+insert into public.outreach_visits (id, committee_id, title, kind, place, visited_on, notes, created_by)
+select pg_temp.did('visit:' || t.k), (select id from c where city = 'Accra'), t.title, t.kind, t.place, current_date - t.ago, t.notes, (select id from p where email = t.by)
+from (values
+  (1, 'Careers talk at Accra Girls SHS', 'school', 'Shiashie, Accra', 6, 'About 80 students came. Many asked about studying online while working.', 'amina.mensah@demo.scos.app'),
+  (2, 'Friday table at Madina Central Mosque', 'mosque', 'Madina, Accra', 16, 'Good interest from parents. Bring more leaflets next time.', 'kwame.boateng@demo.scos.app'),
+  (3, 'Open day at the University of Ghana', 'university', 'Legon, Accra', 31, null, 'amina.mensah@demo.scos.app')) t(k, title, kind, place, ago, notes, by);
+insert into public.outreach_contacts (id, committee_id, visit_id, full_name, phone, email, kind, interest, status, assigned_to, next_on, last_contacted_at, agreed, under_18, guardian_agreed, collected_by, created_at)
+select pg_temp.did('met:' || t.k), (select id from c where city = 'Accra'), pg_temp.did('visit:' || t.v), t.name, t.phone, t.email, t.kind, t.interest, t.st, w.id, current_date + t.due,
+  case when t.st <> 'new' then now() - interval '2 days' end, true, t.minor, t.minor, w.id, (select visited_on from public.outreach_visits where id = pg_temp.did('visit:' || t.v))::timestamptz + interval '16 hours'
+from (values
+  (1, 1, 'Adwoa Frimpong', '+233 20 555 0101', null, 'student', 'Psychology degree', 'new', 0, true, 'amina.mensah@demo.scos.app'),
+  (2, 1, 'Hafsa Alhassan', '+233 20 555 0102', 'hafsa.alhassan@example.org', 'student', 'Quran and Arabic courses', 'contacted', 3, true, 'amina.mensah@demo.scos.app'),
+  (3, 1, 'Mr. Daniel Owusu', '+233 20 555 0103', 'd.owusu@example.org', 'teacher', 'A second visit next term', 'interested', -2, false, 'amina.mensah@demo.scos.app'),
+  (4, 2, 'Rukaya Sulemana', '+233 20 555 0104', null, 'parent', 'Weekend classes for her children', 'interested', 1, false, 'kwame.boateng@demo.scos.app'),
+  (5, 2, 'Ibrahim Tetteh', '+233 20 555 0105', 'ibrahim.tetteh@example.org', 'community', 'Volunteering with the committee', 'joined', null, false, 'kwame.boateng@demo.scos.app'),
+  (6, 3, 'Nana Yaa Ofori', null, 'nanayaa.ofori@example.org', 'student', 'Joining the student committee', 'joined', null, false, 'amina.mensah@demo.scos.app'),
+  (7, 3, 'Samuel Addo', '+233 20 555 0107', null, 'student', 'Scholarships', 'closed', null, false, 'kwame.boateng@demo.scos.app')) t(k, v, name, phone, email, kind, interest, st, due, minor, by)
+join p w on w.email = t.by;
+insert into public.outreach_follow_ups (id, contact_id, status, note, next_on, created_by, created_at)
+select pg_temp.did('follow:' || t.k), pg_temp.did('met:' || t.m), t.st, t.note, current_date + t.due, k.collected_by, now() - t.ago * interval '1 day'
+from (values (1, 2, 'contacted', 'Sent the course list. She will read it with her mother.', 3, 2), (2, 3, 'contacted', 'Thanked him for the visit.', -2, 5), (3, 3, 'interested', 'He will ask the head about a date in February.', -2, 2),
+  (4, 4, 'interested', 'Wants the timetable once it is out.', 1, 2), (5, 5, 'joined', 'Filled in the join form.', null, 2), (6, 6, 'joined', 'Came to the last general meeting.', null, 12), (7, 7, 'closed', 'Has found a scholarship elsewhere.', null, 2)) t(k, m, st, note, due, ago)
+join public.outreach_contacts k on k.id = pg_temp.did('met:' || t.m);
 
 -- ── Awareness Month ──────────────────────────────────────────────────────────
 insert into public.awareness_cycles (id, title, theme, starts_on, ends_on, deadline, opened_by, created_at)

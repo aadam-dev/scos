@@ -77,8 +77,9 @@ function siteUrl() {
 }
 
 function absolute(href: unknown) {
-  const path = typeof href === "string" && href ? href : "/notifications";
-  return path.startsWith("http") ? path : `${siteUrl()}${path}`;
+  // Only ever a page of SCOS: an email from us must not carry somebody else's link.
+  const path = typeof href === "string" && /^\/(?![/\\])/.test(href) ? href : "/notifications";
+  return `${siteUrl()}${path}`;
 }
 
 const SIGN_OFF = `

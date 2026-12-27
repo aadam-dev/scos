@@ -62,6 +62,17 @@ const SCENES: Record<AppKey, () => ReactNode> = {
       <R x={136} y={82} w={34} h={6} f={ACCENT} {...mv({ sx: 2, origin: "left center" })} />
     </>
   ),
+  // A road between places; the pin comes down on the one being visited.
+  outreach: () => (
+    <>
+      <R x={92} y={84} w={136} h={8} f={FIELD2} />
+      <D x={106} y={88} s={9} f={SOFT} />
+      <D x={214} y={88} s={9} f={SOFT} />
+      <R x={150} y={84} w={20} h={8} />
+      <D x={160} y={44} s={22} {...mv({ dy: 8 })} />
+      <D x={160} y={44} s={9} f={INK} {...mv({ dy: 8 })} />
+    </>
+  ),
   // A table and its seats; people take their places.
   meetings: () => (
     <>

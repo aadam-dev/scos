@@ -89,6 +89,18 @@ export default function PrivacyPage() {
           </section>
 
           <section className="mb-8">
+            <h2 className="heading-3 text-ink-900 mb-3">People we meet on visits</h2>
+            <p className="text-ink-600 leading-relaxed">
+              When a committee visits a school or community, it may write down your name, a
+              phone number or email, and what you are interested in, but only if you agree. For
+              anyone under 18, a parent, guardian or their school must agree too. Only the
+              member you met, whoever is asked to follow up, and the committee&apos;s chair,
+              secretary and outreach lead can see it. Ask any of them, or write to us, and it
+              is deleted.
+            </p>
+          </section>
+
+          <section className="mb-8">
             <h2 className="heading-3 text-ink-900 mb-3">6. Your Rights</h2>
             <p className="text-ink-600 leading-relaxed">
               You have the right to access, correct, or delete your personal information.

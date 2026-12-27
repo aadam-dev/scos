@@ -25,6 +25,7 @@ export type AuditAction =
   | "export.meeting_ics"
   | "export.meeting_attendance"
   | "export.audit"
+  | "export.outreach"
   | "notification.send"
   | "term.rollover"
   | "term.close"

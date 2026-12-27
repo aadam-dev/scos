@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { notify } from "@/lib/notify";
+import { OPEN_STATUSES } from "@/lib/outreach";
 import { dueLabel, dueReminder, localDate } from "@/lib/planning/due";
 import { cronAuthorized } from "@/lib/security/compare";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -84,15 +85,33 @@ export async function GET(request: Request) {
     if (result.ok) sent += 1;
   }
 
+  // People met on visits: a reminder on the day, then each Monday while it is late.
+  const isMondayToday = new Date(`${today}T12:00:00Z`).getUTCDay() === 1;
+  const { data: due } = await supabase
+    .from("outreach_contacts")
+    .select("assigned_to, committee_id, next_on, profiles!outreach_contacts_assigned_to_fkey!inner(membership_status)")
+    .in("status", OPEN_STATUSES)
+    .eq("profiles.membership_status", "active")
+    .lte("next_on", today);
+  const waiting = new Map<string, { committeeId: string; count: number; today: boolean }>();
+  for (const p of (due ?? []) as unknown as { assigned_to: string; committee_id: string; next_on: string }[]) {
+    const w = waiting.get(p.assigned_to) ?? { committeeId: p.committee_id, count: 0, today: false };
+    waiting.set(p.assigned_to, { ...w, count: w.count + 1, today: w.today || p.next_on === today });
+  }
+  let followUps = 0;
+  for (const [memberId, w] of waiting) {
+    if (!w.today && !isMondayToday) continue;
+    if ((await notify(supabase, { kind: "outreach.due", committeeId: w.committeeId, memberId, count: w.count })).ok) followUps += 1;
+  }
+
   // The committee summary goes out on Mondays only, so it doesn't repeat daily.
   let digests = 0;
-  const isMonday = new Date(`${today}T12:00:00Z`).getUTCDay() === 1;
-  if (isMonday) {
+  if (isMondayToday) {
     for (const [committeeId, titles] of overdueByCommittee) {
       const result = await notify(supabase, { kind: "task.overdue_digest", committeeId, count: titles.length, examples: titles.slice(0, 3) });
       if (result.ok) digests += 1;
     }
   }
 
-  return NextResponse.json({ ok: true, today, tasks: tasks.length, claimed, sent, digests });
+  return NextResponse.json({ ok: true, today, tasks: tasks.length, claimed, sent, followUps, digests });
 }

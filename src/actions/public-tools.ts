@@ -8,7 +8,7 @@ import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import { academyQuiz, QUIZ_PASS_PERCENT } from "@/content/academy/quiz";
 import { Resend } from "resend";
 import { allowPublicSubmission } from "@/lib/security/rate-limit";
-import { checkUpload } from "@/lib/security/uploads";
+import { checkUpload, looksLike, WRONG_CONTENT } from "@/lib/security/uploads";
 
 async function notifyCommitteeAdmins(committeeId: string, subject: string, body: string) {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) return;
@@ -30,14 +30,14 @@ async function notifyCommitteeAdmins(committeeId: string, subject: string, body:
 }
 
 const internshipSchema = z.object({
-  fullName: z.string().min(2),
-  email: z.string().email(),
-  phone: z.string().optional(),
-  schoolProgram: z.string().optional(),
+  fullName: z.string().trim().min(2).max(120),
+  email: z.email().max(254),
+  phone: z.string().max(40).optional(),
+  schoolProgram: z.string().max(200).optional(),
   track: z.enum(["local_internship", "volunteer"]),
-  availability: z.string().optional(),
-  motivation: z.string().min(20),
-  website: z.string().optional(), // honeypot
+  availability: z.string().max(500).optional(),
+  motivation: z.string().min(20).max(4000),
+  website: z.string().max(500).optional(), // honeypot
 });
 
 export async function submitInternshipApplication(formData: FormData) {
@@ -107,11 +107,11 @@ Review it in SCOS Admin > Intake.`,
 
 const outreachSignupSchema = z.object({
   opportunityId: z.string().uuid(),
-  fullName: z.string().min(2),
-  email: z.string().email(),
-  phone: z.string().optional(),
-  note: z.string().optional(),
-  website: z.string().optional(),
+  fullName: z.string().trim().min(2).max(120),
+  email: z.email().max(254),
+  phone: z.string().max(40).optional(),
+  note: z.string().max(2000).optional(),
+  website: z.string().max(500).optional(),
 });
 
 export async function submitOutreachSignup(formData: FormData) {
@@ -225,9 +225,9 @@ export async function updateIntakeStatus(formData: FormData) {
 }
 
 const outreachOpportunitySchema = z.object({
-  title: z.string().min(3),
-  summary: z.string().min(10),
-  location: z.string().optional(),
+  title: z.string().trim().min(3).max(200),
+  summary: z.string().min(10).max(4000),
+  location: z.string().max(300).optional(),
   hoursEstimate: z.coerce.number().optional(),
   startsOn: z.string().optional(),
   endsOn: z.string().optional(),
@@ -271,18 +271,21 @@ export async function upsertOutreachOpportunity(formData: FormData) {
   return redirect("/admin/outreach?message=Opportunity saved.");
 }
 
+/** http or https only: a "javascript:" address would run in the reader's browser. */
+const webLink = z.url({ protocol: /^https?$/ }).max(1000);
+
 const webinarSchema = z.object({
-  title: z.string().min(3),
-  summary: z.string().min(10),
-  hostLabel: z.string().optional(),
+  title: z.string().trim().min(3).max(200),
+  summary: z.string().min(10).max(4000),
+  hostLabel: z.string().max(200).optional(),
   startsAt: z.string().min(1),
   endsAt: z.string().optional(),
   timezone: z.string().default("Africa/Accra"),
   format: z.string().default("webinar"),
-  joinUrl: z.string().url(),
-  registrationUrl: z.string().url().optional().or(z.literal("")),
-  location: z.string().optional(),
-  audience: z.string().optional(),
+  joinUrl: webLink,
+  registrationUrl: webLink.optional().or(z.literal("")),
+  location: z.string().max(300).optional(),
+  audience: z.string().max(300).optional(),
   contactEmail: z.string().email().optional().or(z.literal("")),
   published: z.boolean(),
 });
@@ -352,11 +355,11 @@ export async function deleteWebinar(formData: FormData) {
 }
 
 const assetSchema = z.object({
-  title: z.string().min(2),
-  description: z.string().optional(),
+  title: z.string().trim().min(2).max(200),
+  description: z.string().max(2000).optional(),
   category: z.enum(["branding", "template", "project", "photo", "report", "other"]),
   yearTerm: z.string().optional(),
-  tags: z.string().optional(),
+  tags: z.string().max(300).optional(),
 });
 
 export async function uploadCommitteeAsset(formData: FormData) {
@@ -388,6 +391,7 @@ export async function uploadCommitteeAsset(formData: FormData) {
   const ext = checked.ext;
   const path = `${profile.committee_id}/${crypto.randomUUID()}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
+  if (!looksLike(buffer, checked.mime)) return redirect(`/admin/archive?message=${encodeURIComponent(WRONG_CONTENT)}`);
   const { error: uploadError } = await supabase.storage
     .from("committee-assets")
     .upload(path, buffer, { contentType: checked.mime });

@@ -57,3 +57,37 @@ export function checkUpload(file: { name: string; size: number; type: string }, 
   // The extension comes from the checked type, never from the user's file name.
   return { ok: true, ext, mime };
 }
+
+const starts = (b: Uint8Array, sig: number[], at = 0) => sig.every((n, i) => b[at + i] === n);
+const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
+
+/**
+ * Whether the bytes are what the browser said they were. The declared type is
+ * only a claim, so a web page renamed to .jpg stops here.
+ */
+export function looksLike(bytes: Uint8Array, mime: string): boolean {
+  switch (mime) {
+    case "image/jpeg":
+      return starts(bytes, [0xff, 0xd8, 0xff]);
+    case "image/png":
+      return starts(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    case "image/webp":
+      return ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WEBP";
+    case "image/heic":
+    case "image/heif":
+      return ascii(bytes, 4, 8) === "ftyp";
+    case "application/pdf":
+      // Some scanners write a few bytes first; readers accept the marker within the first 1024.
+      return ascii(bytes, 0, 1024).includes("%PDF-");
+    case "application/msword":
+    case "application/vnd.ms-powerpoint":
+      return starts(bytes, [0xd0, 0xcf, 0x11, 0xe0]);
+    case "text/csv":
+      return !bytes.subarray(0, 4096).includes(0);
+    case "application/zip":
+      return starts(bytes, [0x50, 0x4b]);
+    default:
+      return mime.startsWith("application/vnd.openxmlformats-officedocument.") && starts(bytes, [0x50, 0x4b, 0x03, 0x04]);
+  }
+}
+export const WRONG_CONTENT = "That file isn't what its name says it is. Save it again as a photo or PDF, then add it.";

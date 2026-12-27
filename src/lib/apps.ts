@@ -5,6 +5,7 @@ import {
   ClipboardList,
   FolderOpen,
   HeartHandshake,
+  MapPinned,
   Home,
   Megaphone,
   ShieldCheck,
@@ -39,6 +40,7 @@ export type AppKey =
   | "meetings"
   | "planning"
   | "events"
+  | "outreach"
   | "announcements"
   | "awareness"
   | "finance"
@@ -48,7 +50,7 @@ export type AppKey =
   | "officer";
 
 /** Counts the shell shows as badges. Filled by the layout. */
-export type BadgeKey = "toReview" | "unread" | "awareness" | "requests";
+export type BadgeKey = "toReview" | "unread" | "awareness" | "requests" | "followUps";
 
 /** What the registry needs to know about the person, derived once from the profile. */
 export interface Viewer {
@@ -178,7 +180,7 @@ export const APPS: AppDef[] = [
   {
     key: "events",
     label: "Events",
-    description: "Events, webinars and outreach: RSVP, publish and follow up.",
+    description: "Events and webinars: RSVP, publish and see who is coming.",
     icon: CalendarRange,
     hue: 62,
     visible: (v) => v.active || v.officer,
@@ -186,7 +188,20 @@ export const APPS: AppDef[] = [
       { href: "/my-events", label: "My events", visible: member, keywords: ["rsvp", "calendar"] },
       { href: "/admin/events", label: "Manage events", group: "manage", visible: admin, keywords: ["publish event"] },
       { href: "/admin/webinars", label: "Webinars", group: "manage", visible: admin },
-      { href: "/admin/outreach", label: "Outreach", group: "manage", visible: admin },
+    ],
+  },
+  {
+    key: "outreach",
+    label: "Outreach",
+    description: "Visits to schools and communities, the people you met, and following up with them.",
+    icon: MapPinned,
+    hue: 185,
+    visible: member,
+    owns: ["/visits/"],
+    destinations: [
+      { href: "/visits", label: "Visits", exact: true, keywords: ["school", "mosque", "visit", "field", "people met"] },
+      { href: "/visits/people", label: "Follow-ups", badge: "followUps", keywords: ["contacts", "students", "leads", "sheet", "call back", "outreach"] },
+      { href: "/admin/outreach", label: "Volunteer shifts", group: "manage", visible: admin, keywords: ["volunteers", "sign up", "opportunities"] },
     ],
   },
   {

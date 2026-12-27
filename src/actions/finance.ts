@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireFinanceProfile } from "@/lib/profile";
 import { storeDocument } from "@/lib/documents";
 import { dbFailure } from "@/lib/ops";
-import { checkUpload } from "@/lib/security/uploads";
+import { checkUpload, looksLike, WRONG_CONTENT } from "@/lib/security/uploads";
 import type { ActionResult } from "@/lib/types";
 
 const financeSchema = z.object({
@@ -41,6 +41,7 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
     // Check before posting, so a wrong file never leaves a half-finished entry.
     const checked = checkUpload(receipt, "evidence");
     if (!checked.ok) return { ok: false, message: checked.message };
+    if (!looksLike(new Uint8Array(await receipt.arrayBuffer()), checked.mime)) return { ok: false, message: WRONG_CONTENT };
   }
 
   let receiptProblem: string | null = null;

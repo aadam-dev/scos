@@ -73,7 +73,10 @@ export async function updateSession(request: NextRequest) {
   const isAsset =
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
-    pathname.includes(".");
+    pathname.startsWith("/vendor/") ||
+    pathname.startsWith("/brand/") ||
+    pathname.startsWith("/map/") ||
+    /^\/[\w-]+\.(?:js|txt|xml|webmanifest|ico)$/.test(pathname);
   const isApiRoute = pathname.startsWith("/api/");
 
   if (!user && !publicPath && !isAsset && !isApiRoute) {

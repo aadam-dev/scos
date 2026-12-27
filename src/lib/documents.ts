@@ -11,7 +11,7 @@
 import { createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { checkUpload, type UploadKind } from "@/lib/security/uploads";
+import { checkUpload, looksLike, WRONG_CONTENT, type UploadKind } from "@/lib/security/uploads";
 
 export const DOCUMENTS_BUCKET = "documents";
 
@@ -56,6 +56,7 @@ export async function storeDocument(input: StoreDocumentInput): Promise<StoreRes
   if (!checked.ok) return checked;
 
   const bytes = new Uint8Array(await input.file.arrayBuffer());
+  if (!looksLike(bytes, checked.mime)) return { ok: false, message: WRONG_CONTENT };
   const sha256 = sha256Hex(bytes);
   const folder = input.committeeId ?? "global";
   const id = crypto.randomUUID();

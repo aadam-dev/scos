@@ -63,6 +63,14 @@ const RULES: Rule[] = [
   // calendar_feeds: each person's own link, and nobody else's, not even an officer's to see.
   { table: "calendar_feeds", op: "select", when: "own row", allow: SIGNED_IN },
 
+  // Visits: the whole committee sees where it went. The people met are kept to whoever met them, whoever
+  // follows up, and those who run outreach (chair, secretary, outreach lead). Not officers: they have no need of it.
+  { table: "outreach_visits", op: "select", allow: ["member", "chair", "secretary", "treasurer"] },
+  { table: "outreach_contacts", op: "select", when: "someone else's row", allow: ["chair", "secretary"] },
+  { table: "outreach_contacts", op: "update", when: "someone else's row", allow: ["chair", "secretary"] },
+  { table: "outreach_contacts", op: "delete", when: "someone else's row", allow: ["chair", "secretary"] },
+  { table: "outreach_follow_ups", op: "select", when: "someone else's row", allow: ["chair", "secretary"] },
+
   // evidence: officers see it once the log has gone to IOU.
   { table: "activity_media", op: "select", when: "log sent to IOU", allow: MANAGERS },
 
@@ -182,6 +190,9 @@ describe("RLS policy matrix (documented expectations)", () => {
       "committee_semesters",
       "calendar_feeds",
       "activity_media",
+      "outreach_visits",
+      "outreach_contacts",
+      "outreach_follow_ups",
     ]);
     expect(RULES.filter((r) => sensitive.has(r.table) && r.allow.includes("anon"))).toEqual([]);
   });
@@ -247,6 +258,8 @@ describe("RLS policy matrix (documented expectations)", () => {
   it("lets officers into every rule except own-row RSVPs and committee-only ledger writes", () => {
     for (const r of RULES) {
       if (r.table === "finance_entries" && r.op !== "select") {
+        expect(r.allow, key(r)).not.toContain("officer");
+      } else if (r.table.startsWith("outreach_")) {
         expect(r.allow, key(r)).not.toContain("officer");
       } else if (!r.when?.startsWith("own row")) {
         expect(r.allow, key(r)).toContain("officer");

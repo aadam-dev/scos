@@ -1,3 +1,4 @@
+import { OPEN_STATUSES } from "@/lib/outreach";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile, isActiveMember } from "@/lib/profile";
@@ -65,7 +66,7 @@ export const getShellData = cache(async function getShellData(): Promise<{
 
   const supabase = await createClient();
   const committeeId = profile.committee_id;
-  const [committee, unread, toReview, requests, returned] = await Promise.all([
+  const [committee, unread, toReview, requests, returned, followUps] = await Promise.all([
     committeeId
       ? supabase.from("committees").select("name").eq("id", committeeId).maybeSingle().then((r) => (r.data?.name as string | undefined) ?? null)
       : Promise.resolve(null),
@@ -79,9 +80,12 @@ export const getShellData = cache(async function getShellData(): Promise<{
     viewer.admin && committeeId
       ? count(supabase.from("awareness_reports").select("id", { count: "exact", head: true }).eq("committee_id", committeeId).eq("status", "returned"))
       : Promise.resolve(0),
+    active
+      ? count(supabase.from("outreach_contacts").select("id", { count: "exact", head: true }).eq("assigned_to", profile.id).in("status", OPEN_STATUSES).lte("next_on", new Date().toISOString().slice(0, 10)))
+      : Promise.resolve(0),
   ]);
 
-  const badges = { unread, toReview, requests, awareness: returned };
+  const badges = { unread, toReview, requests, awareness: returned, followUps };
   return {
     profile,
     viewer,

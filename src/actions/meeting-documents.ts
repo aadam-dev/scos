@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DOCUMENTS_BUCKET, sha256Hex } from "@/lib/documents";
 import { requireProfile } from "@/lib/profile";
-import { checkUpload } from "@/lib/security/uploads";
+import { checkUpload, looksLike, WRONG_CONTENT } from "@/lib/security/uploads";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/types";
@@ -80,6 +80,10 @@ export async function recordMeetingDocument(input: z.input<typeof recordSchema>)
   if (!sized.ok) {
     await admin.storage.from(DOCUMENTS_BUCKET).remove([path]);
     return sized;
+  }
+  if (!looksLike(bytes, checked.mime)) {
+    await admin.storage.from(DOCUMENTS_BUCKET).remove([path]);
+    return { ok: false, message: WRONG_CONTENT };
   }
 
   const { error } = await ctx.supabase.from("documents").insert({

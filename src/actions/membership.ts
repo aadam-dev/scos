@@ -11,10 +11,10 @@ import { guardMessage } from "@/lib/ops";
 import type { ActionResult } from "@/lib/types";
 
 const rosterSchema = z.object({
-  email: z.string().email(),
-  fullName: z.string().optional(),
+  email: z.email().max(254),
+  fullName: z.string().max(120).optional(),
   suggestedRole: z.enum(["chair", "secretary", "member"]).default("member"),
-  notes: z.string().optional(),
+  notes: z.string().max(1000).optional(),
 });
 
 const requestSchema = z.object({

@@ -5,6 +5,7 @@ import { BrandLogo } from "@/components/layout/brand-logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { knownMessage } from "@/lib/known-message";
 import { personaSignInEnabled } from "@/lib/demo-personas";
 
 type LoginPageProps = {
@@ -14,7 +15,7 @@ type LoginPageProps = {
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const { message } = await searchParams;
+  const message = knownMessage("login", (await searchParams).message);
   const demo = personaSignInEnabled();
 
   return (

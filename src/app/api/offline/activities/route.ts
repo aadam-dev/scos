@@ -5,12 +5,12 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/profile";
 
 const schema = z.object({
-  title: z.string().min(3),
-  date: z.string().min(1),
-  category: z.string().min(2),
-  description: z.string().min(10),
-  durationMinutes: z.coerce.number().min(1),
-  location: z.string().min(2),
+  title: z.string().trim().min(3).max(200),
+  date: z.iso.date(),
+  category: z.string().trim().min(2).max(80),
+  description: z.string().trim().min(10).max(5000),
+  durationMinutes: z.coerce.number().int().min(1).max(1440),
+  location: z.string().trim().min(2).max(300),
   participationType: z.enum(["on_ground", "virtual"]),
 });
 
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error || !activity) {
-    return NextResponse.json({ error: error?.message ?? "Insert failed" }, { status: 500 });
+    return NextResponse.json({ error: "The log could not be saved." }, { status: 500 });
   }
 
   const { error: participantError } = await supabase.from("activity_participants").insert({

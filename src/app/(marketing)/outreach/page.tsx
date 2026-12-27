@@ -1,3 +1,4 @@
+import { knownMessage } from "@/lib/known-message";
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Alert } from "@/components/ui/alert";
@@ -30,7 +31,8 @@ async function getPublishedOutreach() {
 }
 
 export default async function OutreachPage({ searchParams }: Props) {
-  const [{ message }, opportunities] = await Promise.all([searchParams, getPublishedOutreach()]);
+  const [params, opportunities] = await Promise.all([searchParams, getPublishedOutreach()]);
+  const message = knownMessage("outreach", params.message);
 
   return (
     <div className="bg-paper">

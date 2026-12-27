@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "./shadcn.css";
 
 @source "../**/*.{js,ts,jsx,tsx,mdx}";
 
@@ -32,7 +32,7 @@
 
   --pos: oklch(0.5 0.1 155);
   --neg: oklch(0.53 0.16 27);
-  --warn: oklch(0.6 0.12 70);
+  --warn: oklch(0.52 0.11 70);
 
   --rail-active: oklch(0.2 0.016 265); /* near-black selected pill */
   --rail-active-ink: oklch(0.985 0 0);
