@@ -4,13 +4,15 @@
 product (workspace) + brand (public site)
 
 ## Product Purpose
-SCOS is the Student Committee Operating System for International Open University (IOU) Student Committees in Ghana. It replaces scattered WhatsApp threads, spreadsheets and paper logbooks with one governed workspace: planning boards, meetings and attendance, activity logbooks and hours, events, announcements, committee finance, orientation and academy, and PDF/Excel exports of record. A public site shows what Student Committees do, lets visitors discover committees and events, and routes applicants to join.
+SCOS is the Student Committee Operating System for International Open University (IOU) Student Committees. It started in Accra. It replaces scattered WhatsApp threads, spreadsheets and paper logbooks with one governed workspace: planning boards, meetings and attendance, activity logbooks and hours, events, announcements, committee finance, orientation and academy, and PDF/Excel exports of record. A public site shows what Student Committees do, lets visitors discover committees and events, and routes applicants to join.
 
-Success means a committee can run a semester without chasing people for information, every logged hour and approval is traceable, and the IOU SC Officer can see across committees without asking for status reports.
+Success means a committee can run a semester without chasing people for information, every logged hour is traceable, and the IOU SC Officer can see across committees without asking for status reports.
+
+SCOS never approves community service hours. Members claim them, committees check the evidence, and IOU decides. SCOS is independent of the university, and every document it prints says so.
 
 ## Users
 - **Member:** a student volunteer, usually on a phone between classes. Logs activities and hours, checks meetings, marks attendance, reads announcements. Needs fast, forgiving, mobile-first flows.
-- **Chair / secretary:** runs the committee. Approves logs, schedules meetings, manages members and planning, and prepares reports. Needs clear queues of what needs a decision, with owner and next action.
+- **Chair / secretary:** runs the committee. Checks evidence and sends logs to IOU, schedules meetings, manages members and planning, and prepares reports. Needs clear queues of what needs a decision, with owner and next action.
 - **Treasurer:** records and reconciles committee income and expenses. Needs exact figures, currency and units always visible, and an audit trail.
 - **IOU SC Officer:** oversees many committees. Reviews awareness work, committee health and event activity across the programme. Needs comparison, status at a glance and trustworthy roll-ups; reads on laptop.
 - **Public visitor:** prospective members, partners and the wider IOU community, often on mobile data. Wants to understand what Student Committees do, find a committee or event, and apply.
@@ -28,9 +30,9 @@ Quiet institutional. Calm, exact, trustworthy, like a well-kept committee minute
 
 ## Design Principles
 1. **Decide, don't decorate.** Every screen answers "what needs my decision?" first. Status, owner and next action are explicit.
-2. **Numbers are the interface.** Hours, attendance and money use tabular figures with units visible; provenance and approvals are one click away.
+2. **Numbers are the interface.** Hours, attendance and money use tabular figures with units visible; provenance is one click away.
 3. **One record, many lenses.** The same activity or event reads correctly for member, chair, treasurer and officer. Density adapts; the facts stay the same.
-4. **Governed by default.** Approvals, versions and audit trails are visible and calm, never hidden and never alarming.
+4. **Governed by default.** Decisions, versions and audit trails are visible and calm, never hidden and never alarming.
 5. **Respect the phone and the patient reader.** Mobile-first member flows, generous targets, scalable type, low-bandwidth public pages.
 6. **Show only what is yours.** Navigation reveals only the areas a role uses; the workspace stays quiet.
 

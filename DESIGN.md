@@ -3,13 +3,13 @@
 ## Visual Theme
 Quiet institutional operations for Student Committees. A well-kept committee minute book: barely-warm paper ground, near-black ink, and **IOU blue** reserved for action, selection and brand moments. Precision (tabular figures, hairline rules, explicit status) carries the confidence, not ornament. Brass is a rare thread, never a theme.
 
-- **Workspace (product register):** Restrained colour, Source Sans 3, dense but breathable, light by default with an opt-in `.dark` theme. One framed window on a quiet canvas.
+- **Workspace (product register):** Restrained colour, Inter, dense but breathable, light by default with a dark theme people can choose (Light, Dark, Same as device). One framed window on a quiet canvas.
 - **Public site (brand register):** Source Serif 4 display over Archivo body. IOU blue carries more surface (hero bands, CTA blocks), generous whitespace, editorial rhythm. Same tokens as the workspace so it never feels like two products.
 
 Adapted from the Mirepa Ledger system: same structure and motion discipline, but IOU blue (hue 257) replaces Mirepa indigo, and gold appears only as a rare brass highlight.
 
 ## Color Palette (OKLCH)
-Semantic tokens live in `src/app/globals.css`. Use these in new code; the numeric `ink-*` / `brand-*` scales and shadcn variables remain for existing screens.
+Semantic tokens live in `src/app/globals.css`, which is the source of truth if a value here differs. The numeric `ink-*` / `brand-*` scales remain only on public pages.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -29,7 +29,9 @@ Semantic tokens live in `src/app/globals.css`. Use these in new code; the numeri
 | `--pos` | `oklch(0.5 0.1 155)` | `oklch(0.74 0.11 155)` | Approved, on track |
 | `--neg` | `oklch(0.53 0.16 27)` | `oklch(0.72 0.14 27)` | Rejected, overdue, errors |
 | `--warn` | `oklch(0.6 0.12 70)` | `oklch(0.78 0.12 75)` | Pending, needs revision |
-| `--rail-active` | `= --ink` | `= --ink` | Near-black selected rail pill (with `--rail-active-ink`) |
+| `--rail-active` | `#123B86` | `= --brand` | The open app (with `--rail-active-ink`) |
+| `--btn-bg` | `#123B86` | `= --brand` | The one main action (with `--btn-ink`) |
+| `--iou-navy` | `#0D1B3D` | same | Demo bar, check-in screen |
 
 Tailwind utilities exist for each: `bg-surface`, `text-ink-2`, `border-line`, `bg-brand-tint`, `text-pos`, `text-brass`, etc.
 
@@ -37,10 +39,11 @@ Rules:
 - Brass is a highlight, not a fill. At most one brass element per screen; never on buttons or backgrounds.
 - `--gold` (a brighter yellow) survives only inside the public `.kente-divider` and legacy marketing sections.
 - Colour is never the only signal. Status uses `StatusChip`: tone + icon + label.
-- Dark mode applies to tokenised surfaces (`workspace-*`, shadcn components). Legacy screens that hard-code `bg-white` / `ink-*` classes migrate incrementally, so the dark toggle is not yet exposed in the UI.
+- Dark mode covers the whole workspace. It is switched in the side bar and on Profile, kept in `localStorage` as `scos:theme`, and never applied to public pages or print.
+- A tint that lies over the page (`.material`) is mixed in sRGB, not OKLCH: mixing towards transparent in OKLCH shifts the hue.
 
 ## Typography
-- **Workspace UI:** Source Sans 3 (`--font-workspace`, via `next/font/google`) 400/500/600. Scale (rem): 0.75 · 0.8125 · 0.875 (body) · 1 · 1.125 · 1.375 · 1.75. Applied to `.workspace-canvas` and to `body` while the shell is mounted, so portalled menus and dialogs match.
+- **Workspace UI:** Inter (`--font-workspace`, via `next/font`). Page titles 36px regular, primary figure 60px light, supporting figures 32px and 22px, body 14px.
 - **Figures:** `.tabular` (tabular, lining numerals) for hours, counts, dates, IDs and any column of numbers. No monospace for figures. JetBrains Mono is reserved for codes (attendance codes, IDs).
 - **Public display:** Source Serif 4 (`--font-display`, `.font-display`, `.heading-hero`): weight 500, `clamp(2.25rem, 1.4rem + 3.2vw, 4.25rem)`, letter-spacing −0.02em, `text-wrap: balance`.
 - **Public body/UI:** Archivo (`--font-sans`), unchanged.
@@ -48,16 +51,16 @@ Rules:
 
 ## Layout
 - **Workspace window:** one framed window (`.workspace-window`: 28px corners, `--shadow-window`) on the `--canvas` backdrop with 16px outer margin on ≥768px; edge-to-edge on mobile.
-- **Left rail:** 240px, collapsible to 64px (state in `localStorage` key `scos:rail-collapsed`). Selected item is a near-black pill with white text; icons only when collapsed with `title` and `aria-label`. Groups: workspace, administration, IOU SC Officer. Items render only for roles that use them.
-- **Top bar:** 56px, sticky: breadcrumbs left, account menu right.
-- **Content:** max 1440px, 16px padding on mobile, 32px on desktop. Mobile uses a bottom tab bar of the first five member links.
+- **Left rail:** one icon per app, then the open app's own pages beside it. The open app is a filled IOU-blue circle. Everything comes from `src/lib/apps.ts`; nothing else declares a destination.
+- **Phone:** a translucent top bar and a bottom tab bar. The full menu slides in from the side and can be swiped away.
+- **Content:** max 1440px, 16px padding on mobile, 32px on desktop.
 - **Spacing:** 4px base: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 72.
 - **Radius:** 10px controls, 22px cards (`.workspace-card`), 999px chips and rail pills.
 - **Public:** 12-column grid, 1200px measure, 65–72ch prose.
 
 ## Components
 - **Cards:** `.workspace-card`: white surface, 22px corners, faint border, `--shadow-card`, 16px apart.
-- **Buttons:** primary (brand fill), secondary (surface + line), quiet (text), danger. States: hover, focus-visible, active, disabled, loading. Focus ring: 2px offset + 2px brand at 55%.
+- **Buttons:** primary (`--btn-bg`: IOU `#123B86` in light, a lighter blue in dark; one per screen), secondary (surface + line), quiet (text), danger. States: hover, focus-visible, active, disabled, loading. Focus ring: 2px offset + 2px brand at 55%.
 - **Status chips:** `StatusChip` (`src/components/ui/status-chip.tsx`) with tones `pos | neg | warn | brand | brass | neutral`. Always an icon and a visible label.
 - **Tables:** 40px rows, sticky header, numeric columns right-aligned with `.tabular`, row hover `--surface-2`.
 - **Empty states:** one sentence on what appears here and the primary action.
@@ -70,6 +73,8 @@ Motion explains where you are; it never decorates.
 - **Within a page:** state changes take 150–220ms with `cubic-bezier(0.22, 1, 0.36, 1)` (`--ease-out`). The rail width change is 200ms. Content that stays mounted never replays its entrance.
 - **Loading:** skeletons at real size, never a spinner.
 - **`prefers-reduced-motion: reduce`:** `.page-enter-item` animation is removed, and every animation/transition duration and delay collapses globally, so nothing ever waits to appear.
+- **Touch:** controls respond on press (scale .97 in 100ms), panels follow the finger, and things leave the way they came.
+- **`prefers-reduced-transparency` and `prefers-contrast: more`:** translucent bars become solid, and lines get stronger.
 - Motion is CSS-driven so server-rendered HTML is visible on first paint.
 
 ## Do / Don't
