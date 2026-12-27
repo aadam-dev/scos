@@ -222,6 +222,15 @@ export const APPS: AppDef[] = [
     destinations: [{ href: "/finance", label: "Ledger", keywords: ["money", "treasurer", "balance", "receipts"] }],
   },
   {
+    key: "documents",
+    label: "Documents",
+    description: "Every file in one place: evidence, receipts, minutes, reports and the archive.",
+    icon: FolderOpen,
+    hue: 100,
+    visible: (v) => v.active || v.officer,
+    destinations: [{ href: "/documents", label: "All files", keywords: ["library", "download", "pdf", "receipts", "evidence", "files"] }],
+  },
+  {
     key: "committee",
     label: "Committee",
     description: "Members, join requests, roles, handover and the archive.",
@@ -235,7 +244,8 @@ export const APPS: AppDef[] = [
       { href: "/admin/intake", label: "Join requests", group: "manage", badge: "requests", visible: admin, keywords: ["membership", "applications"] },
       { href: "/admin/committee", label: "Committee profile", group: "manage", visible: admin, keywords: ["settings"] },
       { href: "/admin/archive", label: "Archive", group: "manage", visible: admin, keywords: ["photos", "files"] },
-      { href: "/admin/handover", label: "Handover", group: "manage", visible: admin, keywords: ["end of term", "semester"] },
+      { href: "/admin/semester", label: "Semester", group: "manage", visible: admin, keywords: ["close", "start", "dates", "term"] },
+      { href: "/admin/handover", label: "Handover", group: "manage", visible: admin, keywords: ["end of term", "new chair"] },
     ],
   },
   {
@@ -315,7 +325,6 @@ export function appsFor(viewer: Viewer, badges: Partial<Record<BadgeKey, number>
 
 /** Icon lookup by key, for client components that receive serialised apps. */
 export const APP_ICONS: Record<AppKey, LucideIcon> = Object.fromEntries(APPS.map((a) => [a.key, a.icon])) as Record<AppKey, LucideIcon>;
-APP_ICONS.documents = FolderOpen;
 
 const matches = (pathname: string, href: string, exact?: boolean) =>
   exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);

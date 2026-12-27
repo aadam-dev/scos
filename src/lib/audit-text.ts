@@ -56,7 +56,7 @@ export const AREAS = {
   money: { label: "Money", types: ["finance_entries"] },
   documents: { label: "Documents", types: ["documents", "document", "committee_assets"] },
   plans: { label: "Events and plans", types: ["events", "announcements", "planning_items"] },
-  committee: { label: "Committee", types: ["committees", "committee"] },
+  committee: { label: "Committee", types: ["committees", "committee", "committee_semesters"] },
   audit: { label: "Exports", types: ["audit", "report_pack"] },
   notices: { label: "Notices sent", types: ["notification"] },
 } as const;
@@ -78,6 +78,8 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
   duration_minutes: ["Time spent", "minutes"],
   claimed_minutes: ["Hours claimed", "minutes"],
   lifecycle_status: ["Stage", "stage"],
+  sent_without_evidence_reason: ["Why there is no evidence", "text"],
+  reopen_reason: ["Reason", "text"],
   scheduled_at: ["Starts", "time"],
   starts_at: ["Starts", "time"],
   ends_at: ["Ends", "time"],
@@ -238,6 +240,7 @@ const CREATE: Record<string, (c: Ctx) => Said> = {
   announcements: ({ title }) => ({ did: "posted an announcement:", record: title }),
   planning_items: ({ title }) => ({ did: "added a plan:", record: title }),
   committees: ({ title }) => ({ did: "added a committee:", record: title }),
+  committee_semesters: ({ title }) => ({ did: "closed the semester", record: title, tone: "warn" }),
 };
 
 /** What one of each is called, for "changed" and "deleted". */
@@ -245,7 +248,7 @@ const THING: Record<string, string> = {
   activities: "a log:", activity_participants: "someone's part in a log:", activity_media: "evidence on", attendance: "attendance for", meetings: "a meeting:", meeting_participants: "the invitation for",
   meeting_minutes: "the minutes for", meeting_resolutions: "a decision from", finance_entries: "a ledger entry:", awareness_reports: "the report for", awareness_report_versions: "a filed copy of", awareness_cycles: "an Awareness Month:",
   awareness_entries: "Awareness evidence:", awareness_entry_members: "the people credited in", membership_requests: "a request to join from", committee_roster: "the member list:", committee_invites: "an invitation:", officer_invites: "an officer invitation:",
-  documents: "a file:", committee_assets: "an archive item:", events: "an event:", announcements: "an announcement:", planning_items: "a plan:", committees: "committee details:", profiles: "the account of",
+  documents: "a file:", committee_assets: "an archive item:", events: "an event:", announcements: "an announcement:", planning_items: "a plan:", committees: "committee details:", committee_semesters: "a semester:", profiles: "the account of",
 };
 /** Tables whose rows are about a person, so the person is the record. */
 const ABOUT_PERSON = new Set(["activity_participants", "attendance", "meeting_participants", "membership_requests", "profiles"]);
@@ -270,6 +273,8 @@ const STATUS: Record<string, Record<string, [did: string, tone?: AuditTone]>> = 
 
 const APP: Record<string, (c: Ctx) => Said> = {
   "document.download": ({ row }) => ({ did: "downloaded", record: text(row.meta?.name) }),
+  "evidence.request": ({ who, title }) => ({ did: `asked ${who ?? "the member"} for evidence on`, record: title }),
+  "export.semester_record": ({ row }) => ({ did: `made the semester record ${row.meta?.format === "xlsx" ? "spreadsheet" : "PDF"}` }),
   "document.upload": ({ row }) => ({ did: "added a file:", record: text(row.meta?.name) }),
   "document.delete": () => ({ did: "removed a file", tone: "warn" }),
   "export.awareness_report": ({ row }) => ({ did: row.entity_type === "awareness_programme" ? "exported the Awareness summary for every committee" : "downloaded the Awareness report" }),
@@ -320,13 +325,16 @@ function say(row: AuditRow, people: People): Said {
   if (type === "activities" && changes.lifecycle_status) {
     const to = String(changes.lifecycle_status.to);
     const rest = details.filter((d) => !d.startsWith("Stage:"));
+    if (to === "submitted_to_iou" && changes.lifecycle_status.from === "iou_reviewed") return { did: "put back to waiting for IOU:", record, tone: "warn", details: rest };
     if (to === "submitted_to_iou") return { did: "marked as sent to IOU:", record, tone: "brand", details: rest };
     if (to === "iou_reviewed") return { did: "marked as reviewed by IOU:", record, tone: "pos", details: rest };
+    if (to === "logged" && changes.lifecycle_status.from === "submitted_to_iou") return { did: "took back from IOU:", record, tone: "warn", details: rest };
     return { did: "moved on a log:", record, details };
   }
   if (type === "certificates" && changes.withdrawn_at) {
     return changes.withdrawn_at.to ? { did: "withdrew the certificate of", record: ctx.who, tone: "neg", details } : { did: "restored the certificate of", record: ctx.who, tone: "pos", details };
   }
+  if (type === "committee_semesters" && changes.reopened_at?.to) return { did: "reopened the semester", record, tone: "warn", details };
   if (type === "documents" && changes.deleted_at?.to) return { did: "removed a file:", record, tone: "warn", details };
   if (type === "meeting_participants" && changes.rsvp && ctx.self) {
     const answer: Record<string, string> = { accepted: "said they can come to", declined: "said they can't come to", tentative: "said maybe to", pending: "took back their answer to" };

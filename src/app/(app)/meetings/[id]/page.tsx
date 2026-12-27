@@ -278,6 +278,7 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
             ) : null}
             {meeting.status === "open" || meeting.status === "live" ? (
               <div className="rounded-card bg-surface p-4 shadow-card">
+                <ButtonLink href={`/admin/meetings/${meeting.id}/check-in`} variant="secondary" size="sm" className="mb-4">Show the check-in QR code</ButtonLink>
                 <p className="mb-2 text-[0.875rem] font-medium text-ink">End the meeting</p>
                 <p className="mb-2 text-[0.8125rem] text-ink-3">Check-in closes. You can still correct the register afterwards.</p>
                 <ActionForm action={endMeeting}>

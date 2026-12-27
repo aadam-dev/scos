@@ -57,6 +57,15 @@ const RULES: Rule[] = [
   { table: "certificates", op: "select", when: "own row", allow: SIGNED_IN },
   { table: "certificates", op: "select", when: "someone else's row", allow: MANAGERS },
 
+  // committee_semesters: read only. Closing, setting and reopening go through database functions.
+  { table: "committee_semesters", op: "select", allow: COMMITTEE_A_READERS },
+
+  // calendar_feeds: each person's own link, and nobody else's, not even an officer's to see.
+  { table: "calendar_feeds", op: "select", when: "own row", allow: SIGNED_IN },
+
+  // evidence: officers see it once the log has gone to IOU.
+  { table: "activity_media", op: "select", when: "log sent to IOU", allow: MANAGERS },
+
   // events
   { table: "events", op: "select", when: "published", allow: ALL },
   { table: "events", op: "select", when: "draft", allow: MANAGERS, note: "managers see drafts" },
@@ -157,6 +166,11 @@ describe("RLS policy matrix (documented expectations)", () => {
     expect(RULES.filter((r) => r.table === "certificates" && r.op !== "select")).toEqual([]);
   });
 
+  it("lets nobody write a semester or a calendar link directly", () => {
+    const viaFunctions = ["committee_semesters", "calendar_feeds"];
+    expect(RULES.filter((r) => viaFunctions.includes(r.table) && r.op !== "select")).toEqual([]);
+  });
+
   it("never grants anon access to finance, reports, invites or audit tables", () => {
     const sensitive = new Set([
       "finance_entries",
@@ -165,6 +179,9 @@ describe("RLS policy matrix (documented expectations)", () => {
       "committee_invites",
       "audit_log",
       "certificates",
+      "committee_semesters",
+      "calendar_feeds",
+      "activity_media",
     ]);
     expect(RULES.filter((r) => sensitive.has(r.table) && r.allow.includes("anon"))).toEqual([]);
   });

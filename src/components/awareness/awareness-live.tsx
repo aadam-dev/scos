@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { subscribeSignedIn } from "@/lib/supabase/live";
 
 /**
  * Re-renders the page when anything in this Awareness cycle changes (a member adds
@@ -51,14 +52,14 @@ export function AwarenessLive({ cycleId, committeeId }: { cycleId: string; commi
           filter: committeeId ? `committee_id=eq.${committeeId}` : `cycle_id=eq.${cycleId}`,
         },
         schedule,
-      )
-      .subscribe();
+      );
+    const leave = subscribeSignedIn(supabase, channel);
 
     document.addEventListener("focusout", onBlur, true);
     return () => {
       if (timer) clearTimeout(timer);
       document.removeEventListener("focusout", onBlur, true);
-      void supabase.removeChannel(channel);
+      leave();
     };
   }, [router, cycleId, committeeId]);
 

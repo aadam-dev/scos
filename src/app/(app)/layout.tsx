@@ -1,3 +1,6 @@
+import { Suspense } from "react";
+import { FocusRow } from "@/components/layout/focus-row";
+import { WorkspaceTheme } from "@/components/layout/theme";
 import { AppShell } from "@/components/layout/app-shell";
 import { DemoBanner } from "@/components/layout/demo-banner";
 import { PoweredByAadam } from "@/components/layout/powered-by-aadam";
@@ -27,6 +30,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <>
+      <WorkspaceTheme />
+      <Suspense>
+        <FocusRow />
+      </Suspense>
       {demo ? <DemoBanner /> : null}
       <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} locale={locale} guide={guide} footer={<PoweredByAadam />}>
         {children}

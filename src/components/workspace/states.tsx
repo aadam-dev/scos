@@ -17,7 +17,7 @@ export function EmptyState({ icon, title, children, action, className }: { icon?
           {icon}
         </span>
       ) : null}
-      <div className="grid min-w-0 flex-1 gap-1">
+      <div className="grid min-w-0 flex-1 basis-56 gap-1">
         <p className="font-medium text-ink">{title}</p>
         {children ? <p className="max-w-[60ch] text-[0.8125rem] text-ink-3">{children}</p> : null}
       </div>

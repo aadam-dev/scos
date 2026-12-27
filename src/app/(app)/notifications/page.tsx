@@ -124,6 +124,7 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
                     href={n.href ?? undefined}
                     lead={
                       <span
+                        role="img"
                         aria-label={n.read_at ? "Read" : "Unread"}
                         className={cn("block size-2 rounded-full", n.read_at ? "bg-transparent ring-1 ring-line-strong" : n.priority === "high" ? "bg-warn" : "bg-brand")}
                       />

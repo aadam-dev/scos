@@ -1,5 +1,6 @@
 "use server";
 
+import { takeReturnPath } from "@/lib/return-to";
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -95,5 +96,5 @@ export async function signInAsPersona(formData: FormData) {
   }
   if (!href) redirect("/login?message=Demo sign-in did not complete. Try again.");
 
-  redirect(href);
+  redirect((await takeReturnPath()) ?? href);
 }

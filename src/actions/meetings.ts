@@ -95,7 +95,7 @@ export async function openMeetingSession(formData: FormData) {
     title: parsed.data.title,
   });
   revalidatePath("/meetings");
-  return redirect("/admin/meetings?message=Meeting session opened.");
+  return redirect(`/admin/meetings/${data.id}/check-in${parsed.data.attendanceMode === "code" ? `?${new URLSearchParams({ code: code.trim() })}` : ""}`);
 }
 
 export async function markPresent(formData: FormData) {

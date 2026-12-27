@@ -48,7 +48,7 @@ export default async function OfficerDeskPage() {
           <Metric label="Service hours claimed" value={hours(sum("minutes_claimed"))} size="lg" className="col-span-2" context="By members of every active committee" />
           <Metric label="Active committees" value={active.length} context={waiting.length ? `${waiting.length} not started yet` : undefined} />
           <Metric label="Active members" value={sum("members")} context={`${sum("members_on_track")} on course for 10 h`} />
-          <Metric label="Attendance" value={attendance ?? "—"} unit={attendance === null ? undefined : "%"} context={`${plural(sum("meetings_held"), "meeting")} held`} />
+          <Metric label="Attendance" value={attendance} unit={attendance === null ? undefined : "%"} context={`${plural(sum("meetings_held"), "meeting")} held`} />
         </MetricGroup>
       </Section>
 

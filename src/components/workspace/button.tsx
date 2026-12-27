@@ -3,20 +3,20 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Workspace buttons. The one primary action is an ink pill, as in Mirepa;
- * IOU blue marks links, selection and measures, secondary sits on the surface with a hairline, quiet
+ * Workspace buttons. The one primary action is a pill in IOU blue;
+ * lighter blue marks links, selection and measures, secondary sits on the surface with a hairline, quiet
  * is text only, danger is for the irreversible.
  */
 type Variant = "primary" | "secondary" | "quiet" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 select-none [&_svg]:size-3.5";
+  "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-out active:scale-[0.97] active:duration-100 disabled:pointer-events-none disabled:opacity-50 select-none [&_svg]:size-3.5";
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-bg hover:opacity-90 shadow-[0_1px_2px_oklch(0_0_0/0.12)]",
+  primary: "bg-[var(--btn-bg)] text-[var(--btn-ink)] hover:opacity-90 shadow-[0_1px_2px_oklch(0_0_0/0.12)]",
   secondary: "bg-surface text-ink border border-line hover:border-line-strong hover:bg-surface-2",
   quiet: "text-ink-2 hover:text-ink hover:bg-surface-2",
-  danger: "bg-neg text-white hover:opacity-90",
+  danger: "bg-neg text-white dark:text-[var(--primary-foreground)] hover:opacity-90",
 };
 const sizes: Record<Size, string> = {
   sm: "h-8 px-3.5 text-[0.8125rem]",
@@ -42,6 +42,6 @@ export function ButtonLink({ variant = "primary", size = "md", className, childr
 
 /** A small count pill, e.g. beside a section title. */
 export function CountPill({ n, tone = "neutral" }: { n: number; tone?: "neutral" | "warn" | "neg" | "brand" }) {
-  const t = { neutral: "bg-surface-2 text-ink", warn: "bg-warn-soft text-warn", neg: "bg-neg-soft text-neg", brand: "bg-brand-soft text-brand-strong" }[tone];
+  const t = { neutral: "bg-surface-2 text-ink", warn: "bg-warn-soft text-[color-mix(in_oklch,var(--warn)_58%,var(--ink))]", neg: "bg-neg-soft text-neg", brand: "bg-brand-soft text-brand-strong" }[tone];
   return <span className={cn("num inline-flex h-6 min-w-6 items-center justify-center rounded-full px-2 text-xs font-medium", t)}>{n}</span>;
 }

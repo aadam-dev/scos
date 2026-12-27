@@ -1,5 +1,6 @@
 "use server";
 
+import { takeReturnPath } from "@/lib/return-to";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +62,7 @@ export async function signIn(formData: FormData) {
     return redirect("/login?message=Could not sign in. Check your credentials.");
   }
 
-  return redirect("/");
+  return redirect((await takeReturnPath()) ?? "/");
 }
 
 /** Legacy email signup. Prefer Google sign-in after roster invite. */

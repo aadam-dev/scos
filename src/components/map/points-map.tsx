@@ -8,6 +8,8 @@ import {
   createMap,
   isDark,
   prefersReducedMotion,
+  REMOTE_DARK_STYLE_URL,
+  REMOTE_STYLE_URL,
   resolveColor,
   styleFor,
   WORLD,
@@ -283,15 +285,16 @@ export function PointsMap({
       });
       map.on("movestart", () => setHover(null));
 
+      let dark = isDark();
       observer = new MutationObserver(() => {
-        if (usedTiles) {
-          map.setStyle(styleFor(bm, isDark()));
-          map.once("style.load", overlay);
-        }
+        if (isDark() === dark) return;
+        dark = isDark();
+        map.setStyle(usedTiles ? styleFor(bm, dark) : dark ? REMOTE_DARK_STYLE_URL : REMOTE_STYLE_URL);
+        map.once("style.load", overlay);
       });
       observer.observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ["data-theme"],
+        attributeFilter: ["class"],
       });
     })();
     return () => {

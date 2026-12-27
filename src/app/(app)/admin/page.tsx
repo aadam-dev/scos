@@ -44,8 +44,8 @@ export default async function CommitteeOverviewPage() {
           <Section id="semester" title="This semester" description="Service hours claimed each month">
             <MetricGroup>
               <Metric label="Hours claimed" value={hours(Number(ours?.row.minutes_claimed ?? 0))} size="lg" className="col-span-2" />
-              <Metric label="Attendance" value={pct(Number(ours?.row.attendance_present ?? 0), Number(ours?.row.attendance_expected ?? 0)) ?? "—"} unit="%" context="60% needed" />
-              <Metric label="With evidence" value={pct(Number(ours?.row.logs_with_evidence ?? 0), Number(ours?.row.logs ?? 0)) ?? "—"} unit="%" context={plural(Number(ours?.row.logs ?? 0), "log")} />
+              <Metric label="Attendance" value={pct(Number(ours?.row.attendance_present ?? 0), Number(ours?.row.attendance_expected ?? 0))} unit="%" context="60% needed" />
+              <Metric label="With evidence" value={pct(Number(ours?.row.logs_with_evidence ?? 0), Number(ours?.row.logs ?? 0))} unit="%" context={plural(Number(ours?.row.logs ?? 0), "log")} />
             </MetricGroup>
             <AreaChart label="Service hours claimed each month" points={months.map((m) => ({ label: monthName(m.month), value: Math.round(Number(m.minutes_claimed) / 6) / 10 }))} format={(n) => `${n} h`} height={210} />
           </Section>

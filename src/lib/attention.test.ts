@@ -32,6 +32,12 @@ describe("needs you", () => {
   });
 });
 
+it("asks a chair to close a semester that is over, and to start the next", () => {
+  const admin = { requests: 0, logsToSend: 0, minutesOwed: [], minutesToSign: [], report: null };
+  const title = (semester: "over" | "closed" | null) => attentionFrom({ ...none, admin: { ...admin, semester } }, now)[0]?.title;
+  expect([title("over"), title("closed"), title(null)]).toEqual(["Close the semester", "Start the next semester", undefined]);
+});
+
 describe("committee standing", () => {
   const good: StandingRow = { committee_id: "1", name: "A", slug: "a", city: "A", country: "GH", members: 10, members_on_track: 7, minutes_claimed: 6000, logs: 20, logs_with_evidence: 19, attendance_present: 80, attendance_expected: 100, meetings_held: 4, last_meeting_on: "2026-12-15", last_activity_on: "2026-12-20" };
   it("says nothing is wrong when every rule is met", () => expect(standingOf(good, now)).toMatchObject({ key: "well", reasons: [] }));

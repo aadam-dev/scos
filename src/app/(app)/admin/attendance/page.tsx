@@ -35,7 +35,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/admin
                 rows={held.map((m) => {
                   const present = count(m.id, "present");
                   const all = present + count(m.id, "absent");
-                  return { key: m.id, href: `/meetings/${m.id}`, cells: [m.title, shortDate(m.scheduled_at), present, count(m.id, "excused"), all ? `${pct(present, all)}%` : "—"] };
+                  return { key: m.id, href: `/meetings/${m.id}`, cells: [m.title, shortDate(m.scheduled_at), present, count(m.id, "excused"), all ? `${pct(present, all)}%` : "No record"] };
                 })}
               />
             ) : (

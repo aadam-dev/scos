@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { NEXT_COOKIE } from "@/lib/return-to";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLIC_PREFIXES = [
@@ -78,8 +79,13 @@ export async function updateSession(request: NextRequest) {
   if (!user && !publicPath && !isAsset && !isApiRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("redirectedFrom", pathname);
-    return NextResponse.redirect(url);
+    url.search = "";
+    const toLogin = NextResponse.redirect(url);
+    // Remember where they were heading (a QR code, a link in an email) for after they sign in.
+    if (request.method === "GET" && request.headers.get("sec-fetch-dest") === "document" && pathname !== "/dashboard") {
+      toLogin.cookies.set(NEXT_COOKIE, `${pathname}${request.nextUrl.search}`.slice(0, 500), { httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", maxAge: 600, path: "/" });
+    }
+    return toLogin;
   }
 
   if (user && pathname === "/login") {

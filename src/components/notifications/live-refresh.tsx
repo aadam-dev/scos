@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { subscribeSignedIn } from "@/lib/supabase/live";
 
 type Incoming = { id: string; title: string; body: string | null; href: string | null };
 
@@ -45,8 +46,8 @@ export function LiveRefresh({ userId }: { userId: string }) {
           setIncoming({ id: row.id, title: row.title, body: row.body, href: row.href });
           refresh();
         },
-      )
-      .subscribe();
+      );
+    const leave = subscribeSignedIn(supabase, channel);
 
     const onInput = (e: Event) => {
       if ((e.target as HTMLElement | null)?.closest("form")) dirty.current = true;
@@ -69,7 +70,7 @@ export function LiveRefresh({ userId }: { userId: string }) {
     document.addEventListener("reset", onSent, true);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      void supabase.removeChannel(channel);
+      leave();
       document.removeEventListener("input", onInput, true);
       document.removeEventListener("submit", onSent, true);
       document.removeEventListener("reset", onSent, true);

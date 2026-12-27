@@ -1,12 +1,16 @@
 import { Download, FileSpreadsheet } from "lucide-react";
 import { PreferencesForm } from "@/components/notifications/preferences-form";
+import { ThemeSwitcher } from "@/components/layout/theme";
+import { ProfileCalendar } from "@/components/profile-calendar";
 import { PageHeader, Section, Sections, buttonClass } from "@/components/workspace";
 import { getNotificationPreferences } from "@/lib/data";
+import { siteUrl } from "@/lib/site-url";
+import { createClient } from "@/lib/supabase/server";
 import { getShellData, initialsOf, titleFor } from "@/lib/shell";
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="grid gap-0.5">
+    <div className="grid min-w-0 gap-0.5">
       <dt className="text-xs text-ink-3">{label}</dt>
       <dd className="break-words [overflow-wrap:anywhere] text-ink">{value || <span className="text-ink-3">Not set</span>}</dd>
     </div>
@@ -16,6 +20,8 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 export default async function ProfilePage() {
   const [{ profile, committeeName }, prefs] = await Promise.all([getShellData(), getNotificationPreferences()]);
   if (!profile) return null;
+  const supabase = await createClient();
+  const { data: feed } = await supabase.from("calendar_feeds").select("token").eq("user_id", profile.id).maybeSingle();
 
   const joined = profile.joined_date
     ? new Date(profile.joined_date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
@@ -27,11 +33,11 @@ export default async function ProfilePage() {
 
       <Sections>
         <Section id="you" title="You">
-          <div className="flex flex-wrap items-start gap-5 rounded-card bg-surface p-5 shadow-card">
+          <div className="flex flex-col items-start gap-5 rounded-card bg-surface p-5 sm:flex-row shadow-card">
             <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-soft text-lg font-medium text-brand" aria-hidden>
               {initialsOf(profile.full_name || profile.email)}
             </span>
-            <dl className="grid min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-x-6 gap-y-4">
+            <dl className="grid w-full min-w-0 flex-1 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-x-6 gap-y-4">
               <Fact label="Name" value={profile.full_name} />
               <Fact label="Email" value={profile.email} />
               <Fact label="Role" value={titleFor(profile, null)} />
@@ -50,6 +56,14 @@ export default async function ProfilePage() {
           <div className="rounded-card bg-surface py-3 shadow-card">
             <PreferencesForm prefs={prefs} />
           </div>
+        </Section>
+
+        <Section id="calendar" title="Your calendar" description="See committee meetings beside the rest of your week.">
+          <ProfileCalendar url={feed ? siteUrl(`/api/calendar/${feed.token}.ics`) : null} />
+        </Section>
+
+        <Section id="appearance" title="Appearance" description="Light, dark, or the same as this device. Kept on this device only.">
+          <ThemeSwitcher />
         </Section>
 
         <Section id="data" title="Your record" description="Your own logs, as SCOS holds them. Final approval of hours rests with the IOU review.">

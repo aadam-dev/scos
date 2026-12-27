@@ -32,6 +32,8 @@ export interface AttentionFacts {
   admin: null | {
     requests: number;
     logsToSend: number;
+    /** Set once the last day has passed, or the semester is closed with no next one. */
+    semester?: "over" | "closed" | null;
     minutesOwed: { id: string; title: string; at: string }[];
     minutesToSign: { id: string; title: string }[];
     report: { status: "none" | "draft" | "submitted" | "returned" | "accepted"; deadline: string | null } | null;
@@ -85,6 +87,8 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     }
     if (f.admin.requests)
       out.push({ id: "requests", icon: "people", tone: "brand", title: `${plural(f.admin.requests, "person wants", "people want")} to join`, reason: "Read their note and give them an answer.", pill: "To answer", href: "/admin/intake", action: "Answer", weight: 74 });
+    if (f.admin.semester)
+      out.push({ id: "semester", icon: "committee", tone: "warn", title: f.admin.semester === "over" ? "Close the semester" : "Start the next semester", reason: f.admin.semester === "over" ? "Its last day has passed. Closing it makes the records final and files a copy." : "Members can't log anything until it has dates.", pill: f.admin.semester === "over" ? "Ended" : "No dates", href: "/admin/semester", action: "Open", weight: f.admin.semester === "over" ? 52 : 72 });
     if (f.admin.logsToSend)
       out.push({ id: "logs", icon: "log", tone: "neutral", title: `${plural(f.admin.logsToSend, "log")} not yet sent to IOU`, reason: "Check the evidence, then export and mark them as sent.", pill: "To send", href: "/admin/activities", action: "Check", weight: 50 });
   }

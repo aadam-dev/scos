@@ -3,7 +3,7 @@ import { hours, whenText } from "@/lib/dates";
 import { pct, type Standing, type StandingRow } from "@/lib/standing";
 
 const short = (n: string) => n.replace(/ Student Committee$/, "");
-const percent = (v: number | null) => (v === null ? "—" : `${v}%`);
+const percent = (v: number | null) => (v === null ? "No record" : `${v}%`);
 
 /** Every committee side by side, those who need help first. Each status says why. */
 export function CommitteeTable({ items, reports }: { items: { row: StandingRow; standing: Standing }[]; reports: Map<string, string> }) {
@@ -30,7 +30,7 @@ export function CommitteeTable({ items, reports }: { items: { row: StandingRow; 
           hours(Number(row.minutes_claimed)),
           percent(pct(Number(row.attendance_present), Number(row.attendance_expected))),
           percent(pct(Number(row.logs_with_evidence), Number(row.logs))),
-          row.last_meeting_on ? whenText(row.last_meeting_on) : "—",
+          row.last_meeting_on ? whenText(row.last_meeting_on) : "None yet",
           label[reports.get(row.committee_id) ?? ""] ?? "Not started",
         ],
       }))}

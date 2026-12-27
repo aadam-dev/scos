@@ -33,7 +33,7 @@ export default async function HandoverPage() {
   );
   return (
     <>
-      <PageHeader title="Handover" description="What the next chair picks up, and the step that passes the committee on." actions={<ButtonLink href="/api/exports/committee-logbook" prefetch={false} variant="secondary">Download logbook</ButtonLink>} />
+      <PageHeader title="Handover" description="What the next chair picks up, and the step that passes the committee on." actions={<><ButtonLink href="/admin/semester" variant="secondary">Close the semester</ButtonLink><ButtonLink href="/api/exports/committee-logbook" prefetch={false} variant="secondary">Download logbook</ButtonLink></>} />
       <TwoColumn
         main={
           <Section id="open" title="What is being passed on">

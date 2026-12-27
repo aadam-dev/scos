@@ -12,7 +12,8 @@ const one = <T,>(v: T | T[] | null | undefined) => (Array.isArray(v) ? v[0] : v)
 const SHOW = [
   { key: "send", label: "To send" },
   { key: "missing", label: "No evidence" },
-  { key: "sent", label: "Sent" },
+  { key: "sent", label: "With IOU" },
+  { key: "reviewed", label: "Reviewed" },
   { key: "all", label: "All" },
 ];
 
@@ -23,6 +24,7 @@ export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin
 
   // One line per log: a team activity lists everyone who took part.
   const logs = new Map<string, BatchLog & { minutes: number; date: string }>();
+  const sameDay = new Map<string, string[]>();
   for (const r of rows) {
     const a = one(r.activities);
     if (!a) continue;
@@ -41,18 +43,23 @@ export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin
       stage: STAGE[stage]?.label ?? "Logged",
       tone: STAGE[stage]?.tone ?? "neutral",
       evidence: withEvidence.has(a.id),
-      open: stage === "logged" || stage === "exported",
+      twin: false,
+      next: stage === "logged" || stage === "exported" ? "send" : stage === "submitted_to_iou" ? "review" : null,
     });
+    const day = `${who}|${a.date}|${a.category}`;
+    if (!seen) sameDay.set(day, [...(sameDay.get(day) ?? []), a.id]);
   }
+  for (const ids of sameDay.values()) if (ids.length > 1) for (const id of ids) logs.get(id)!.twin = true;
   const all = [...logs.values()].sort((a, b) => b.date.localeCompare(a.date));
-  const inView = (l: BatchLog, key: string) => (key === "send" ? l.open : key === "missing" ? l.open && !l.evidence : key === "sent" ? !l.open : true);
+  const inView = (l: BatchLog, key: string) =>
+    key === "send" ? l.next === "send" : key === "missing" ? l.next === "send" && !l.evidence : key === "sent" ? l.next === "review" : key === "reviewed" ? l.next === null : true;
   const list = all.filter((l) => inView(l, show));
 
   return (
     <>
       <PageHeader
         title="Review logs"
-        description="Check that each log has its evidence, download the logbook for IOU, then mark what you sent. IOU decides on the hours."
+        description="Check that each log has its evidence, download the logbook for IOU, mark what you sent, then mark what IOU has reviewed. IOU decides on the hours."
         actions={
           <ButtonLink href="/api/exports/committee-logbook" variant="secondary" prefetch={false}>
             <Download className="size-4" aria-hidden /> Logbook for IOU
@@ -68,8 +75,8 @@ export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin
         {list.length ? (
           <LogBatch key={show} logs={list} />
         ) : (
-          <EmptyState icon={<ClipboardList />} title={show === "missing" ? "Every log has its evidence" : show === "sent" ? "Nothing sent yet" : "Nothing waiting to be sent"}>
-            New logs from members appear here as they write them.
+          <EmptyState icon={<ClipboardList />} title={show === "missing" ? "Every log has its evidence" : show === "sent" ? "Nothing is waiting for IOU" : show === "reviewed" ? "Nothing reviewed yet" : "Nothing waiting to be sent"}>
+            {show === "reviewed" ? "When IOU answers, mark those logs under With IOU. Certificates count only these hours." : "New logs from members appear here as they write them."}
           </EmptyState>
         )}
       </Section>

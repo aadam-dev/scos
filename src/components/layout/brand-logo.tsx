@@ -31,11 +31,11 @@ export function BrandLogo({
   const iouClass =
     tone === "dark"
       ? "text-brand-200"
-      : "text-ink-500";
+      : "text-ink-3";
   const scosClass =
     tone === "dark"
       ? "text-white"
-      : "text-ink-900";
+      : "text-ink";
 
   const content = (
     <div className={cn("flex items-center gap-2.5", className)}>

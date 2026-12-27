@@ -1,6 +1,9 @@
 import { Download } from "lucide-react";
 import { redirect } from "next/navigation";
+import { fileReportPack } from "@/actions/semester";
 import { CommitteeTable } from "@/components/officer/committee-table";
+import { ActionForm } from "@/components/ui/action-form";
+import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ButtonLink, ColumnChart, DataTable, EmptyState, Metric, MetricGroup, PageHeader, Section, StatusChip, WButton } from "@/components/workspace";
@@ -94,8 +97,8 @@ export default async function OfficerReportPage({ searchParams }: PageProps<"/of
             <MetricGroup>
               <Metric label="Service hours claimed" value={hours(totals.minutes_claimed)} size="lg" className="col-span-2" context={`${hours(totals.minutes_reviewed)} h reviewed by IOU, ${hours(totals.minutes_sent - totals.minutes_reviewed)} h waiting there`} />
               <Metric label="Members" value={totals.members} context={`${totals.members_on_track} reached 10 h and 60% attendance`} />
-              <Metric label="Attendance" value={pack.attendance ?? "—"} unit={pack.attendance === null ? undefined : "%"} context={`${plural(totals.meetings_held, "meeting")} held`} />
-              <Metric label="With evidence" value={pack.evidence ?? "—"} unit={pack.evidence === null ? undefined : "%"} context={`of ${plural(totals.logs, "log")}`} />
+              <Metric label="Attendance" value={pack.attendance} unit={pack.attendance === null ? undefined : "%"} context={`${plural(totals.meetings_held, "meeting")} held`} />
+              <Metric label="With evidence" value={pack.evidence} unit={pack.evidence === null ? undefined : "%"} context={`of ${plural(totals.logs, "log")}`} />
             </MetricGroup>
           </Section>
 
@@ -143,15 +146,23 @@ export default async function OfficerReportPage({ searchParams }: PageProps<"/of
                   cells: [
                     shortName(r.committee),
                     <StatusChip key="s" label={r.late ? `${r.stage}, late` : r.stage} tone={r.late ? "warn" : r.stageKey in TONES ? reportStage(r.stageKey, null).tone : "neutral"} />,
-                    r.submittedAt ? shortDate(r.submittedAt) : "—",
-                    r.activities ?? "—",
-                    r.people ?? "—",
-                    r.reach?.toLocaleString("en-GB") ?? "—",
+                    r.submittedAt ? shortDate(r.submittedAt) : "Not sent",
+                    r.activities ?? "Not given",
+                    r.people ?? "Not given",
+                    r.reach?.toLocaleString("en-GB") ?? "Not given",
                   ],
                 }))}
               />
             </Section>
           ))}
+
+          <Section id="file" title="Keep a copy" description="Saves the PDF and the spreadsheet as they stand today, for every officer to find in Documents.">
+            <ActionForm action={fileReportPack}>
+              <input type="hidden" name="from" value={period.from} />
+              <input type="hidden" name="to" value={period.to} />
+              <FormSubmitButton variant="outline" pendingLabel="Filing...">File a copy</FormSubmitButton>
+            </ActionForm>
+          </Section>
 
           <Section id="notes" title="How this is counted" description="Printed in every copy.">
             <ul className="grid max-w-[75ch] list-disc gap-1.5 pl-5 text-[0.8125rem] text-ink-2">

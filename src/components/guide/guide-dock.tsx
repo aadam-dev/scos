@@ -137,6 +137,12 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
   function begin(tour: GuideTour) {
     setOpen(false);
     setWelcoming(false);
+    // Someone already in a tour needs no welcome: it would open over the tour on Home.
+    try {
+      (demo ? sessionStorage : localStorage).setItem(WELCOMED_KEY(userId), "1");
+    } catch {
+      /* storage unavailable: the check beside the welcome still holds */
+    }
     setRunning({ tour, startAt: isDone(tour.slug) ? 0 : Math.min(readPlaces(userId)[tour.slug] ?? 0, tour.steps.length - 1) });
   }
 
@@ -227,7 +233,7 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
               <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${pct}%` }} />
             </div>
             {upNext ? (
-              <button type="button" onClick={() => begin(upNext)} className="inline-flex h-10 items-center justify-between gap-2 rounded-full bg-ink px-4 text-sm font-medium text-bg hover:opacity-90">
+              <button type="button" onClick={() => begin(upNext)} className="inline-flex h-10 items-center justify-between gap-2 rounded-full bg-[var(--btn-bg)] px-4 text-sm font-medium text-[var(--btn-ink)] hover:opacity-90">
                 <span className="truncate">{finished ? `Next: ${upNext.title}` : `Begin with ${upNext.title}`}</span>
                 <ArrowRight className="size-4 shrink-0" aria-hidden />
               </button>
@@ -277,7 +283,7 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
         </div>
       ) : null}
 
-      {welcoming && atHome ? (
+      {welcoming && atHome && !running ? (
         <div className="veil-in fixed inset-0 z-[72] grid place-items-center bg-[color-mix(in_oklab,var(--ink)_50%,transparent)] p-4 print:hidden">
           <div role="dialog" aria-modal="true" aria-labelledby="guide-welcome-title" className="panel-in w-full max-w-md overflow-hidden rounded-panel bg-surface shadow-pop">
             <div className="feature-card grid gap-3 px-6 pt-7 pb-6">
@@ -310,7 +316,7 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
               <button type="button" onClick={() => setWelcoming(false)} className="h-10 rounded-full px-4 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
                 Not now
               </button>
-              <button type="button" autoFocus onClick={() => begin(first)} className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-bg hover:opacity-90">
+              <button type="button" autoFocus onClick={() => begin(first)} className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--btn-bg)] px-4 text-sm font-medium text-[var(--btn-ink)] hover:opacity-90">
                 Show me round <ArrowRight className="size-4" aria-hidden />
               </button>
             </div>

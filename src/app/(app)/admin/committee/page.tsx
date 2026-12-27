@@ -18,7 +18,7 @@ export default async function CommitteeProfilePage() {
   return (
     <>
       <PageHeader title="Committee profile" description="These details are printed on every report and certificate." actions={<>{profile.role === "chair" ? <ButtonLink href="/officer/audit" variant="secondary">Audit trail</ButtonLink> : null}<ButtonLink href="/admin/handover" variant="secondary">Hand over</ButtonLink></>} />
-      <Section id="details" title="On our reports" description="Your IOU officer changes these." className="max-w-3xl">
+      <Section id="details" title="On our reports" description="Your IOU officer changes the name and place. Semester dates move when you close one and start the next." className="max-w-3xl">
         <dl className="grid divide-y divide-line">
           {facts.map(([label, value]) => (
             <div key={label} className="grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[12rem_minmax(0,1fr)]">

@@ -23,19 +23,11 @@ function fold(line: string) {
   return parts.join("\r\n");
 }
 
-export function buildEventIcs(event: IcsEvent, opts: { prodId?: string; origin?: string } = {}) {
+function eventLines(event: IcsEvent): string[] {
   const start = new Date(event.starts_at);
   const end = event.ends_at ? new Date(event.ends_at) : new Date(start.getTime() + 60 * 60 * 1000);
-  const description = [event.summary, event.join_url ? `Join: ${event.join_url}` : ""]
-    .filter(Boolean)
-    .join("\n\n");
-
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    `PRODID:${opts.prodId ?? "-//SCOS//Student Committees//EN"}`,
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH",
+  const description = [event.summary, event.join_url ? `Join: ${event.join_url}` : ""].filter(Boolean).join("\n\n");
+  return [
     "BEGIN:VEVENT",
     `UID:${event.id}@scos`,
     `DTSTAMP:${toIcsUtc(new Date().toISOString())}`,
@@ -47,8 +39,15 @@ export function buildEventIcs(event: IcsEvent, opts: { prodId?: string; origin?:
     ...(event.join_url ? [`URL:${event.join_url}`] : []),
     `STATUS:${event.status === "cancelled" ? "CANCELLED" : "CONFIRMED"}`,
     "END:VEVENT",
-    "END:VCALENDAR",
   ];
+}
 
+function calendar(events: IcsEvent[], extra: string[] = [], prodId = "-//SCOS//Student Committees//EN") {
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:${prodId}`, "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...extra, ...events.flatMap(eventLines), "END:VCALENDAR"];
   return `${lines.map(fold).join("\r\n")}\r\n`;
 }
+
+export const buildEventIcs = (event: IcsEvent, opts: { prodId?: string; origin?: string } = {}) => calendar([event], [], opts.prodId);
+
+/** Many events in one calendar that an app reads again every few hours. */
+export const buildCalendar = (events: IcsEvent[], name: string) => calendar(events, [`X-WR-CALNAME:${escapeText(name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT4H", "X-PUBLISHED-TTL:PT4H"]);

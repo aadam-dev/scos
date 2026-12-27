@@ -363,6 +363,8 @@
 
   /* ── Workspace register ─────────────────────────── */
   .workspace-canvas {
+  --rail-active: var(--iou-deep);
+  --rail-active-ink: #fff;
     background: var(--canvas);
     color: var(--ink);
     font-family: var(--font-workspace);
@@ -593,7 +595,10 @@
  * and chart areas so colour is felt rather than shouted. Inter with tabular
  * figures. Scoped to .workspace-canvas so the public site keeps its own face.
  */
+/* From docs/branding.md: IOU primary-900 and primary-700. */
 :root {
+  --iou-navy: #0d1b3d;
+  --iou-deep: #123b86;
   --panel: oklch(0.958 0.007 255);
   --pos-tint: oklch(0.955 0.03 155);
   --neg-tint: oklch(0.955 0.03 27);
@@ -663,6 +668,8 @@
 }
 .dark .workspace-canvas,
 .workspace-canvas.dark {
+  --rail-active: var(--brand);
+  --rail-active-ink: var(--primary-foreground);
   --canvas: oklch(0.125 0.01 265);
   --bg: oklch(0.165 0.012 265);
   --surface-2: oklch(0.24 0.015 265);
@@ -874,12 +881,16 @@
   }
 }
 
-/* The workspace's one primary action is an ink pill (Mirepa). Dialogs portal to
+/* The workspace's one primary action is a pill in IOU's deep blue (#123B86). Dialogs portal to
    <body>, so the choice is made there whenever the shell is mounted. */
 body:has(.workspace-canvas) {
   --btn-radius: 999px;
-  --btn-bg: var(--ink);
-  --btn-ink: var(--bg);
+  --btn-bg: var(--iou-deep);
+  --btn-ink: #fff;
+}
+.dark body:has(.workspace-canvas) {
+  --btn-bg: var(--brand);
+  --btn-ink: var(--primary-foreground);
 }
 
 /* An app's own colour: only the hue is the app's (--app-h, from lib/apps.ts). */
@@ -954,3 +965,70 @@ body:has(.workspace-canvas) {
 [data-card] > :is(ul, ol) > li.bg-surface.shadow-card + li { border-top: 1px solid var(--line); }
 [data-card] > :is(ul, ol) > li.bg-surface.shadow-card:first-child { padding-top: 0; }
 [data-card] > :is(ul, ol) > li.bg-surface.shadow-card:last-child { padding-bottom: 0; }
+
+/* ── Touch and material ─────────────────────────────────────────────────── */
+
+/* A press answers at once, on the way down. */
+.press {
+  transition:
+    transform 100ms ease-out,
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+.press:active { transform: scale(0.97); }
+
+/* Something that appears because of what you just did. */
+@keyframes step-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.step-in { animation: step-in 200ms var(--ease-out) both; }
+
+/* Bars that float over the page let it show through, softened. */
+.material {
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent), 0 8px 24px -16px oklch(0.2 0.02 265 / 0.3);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .material { background: var(--surface); backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .material { background: var(--surface); backdrop-filter: none; box-shadow: 0 0 0 1px var(--ink); }
+}
+
+/* The menu follows the finger, and leaves the way it came. Base UI supplies the drag distance. */
+.menu-sheet {
+  transform: translateX(var(--drawer-swipe-movement-x, 0px));
+  transition: transform 340ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.menu-sheet[data-swiping] { transition: none; }
+.menu-sheet[data-starting-style],
+.menu-sheet[data-ending-style] { transform: translateX(-102%); }
+.menu-veil {
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity 300ms ease-out;
+}
+.menu-veil[data-swiping] { transition: none; }
+.menu-veil[data-starting-style],
+.menu-veil[data-ending-style] { opacity: 0; }
+
+/* The check-in sheet: IOU navy on a screen, ink on paper. */
+.check-in-sheet { background: var(--iou-navy); color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active { transform: none; }
+  .step-in { animation: live-toast-fade 150ms linear both; }
+  .menu-sheet,
+  .menu-sheet[data-starting-style],
+  .menu-sheet[data-ending-style] { transform: none; transition: opacity 150ms linear !important; }
+  .menu-sheet[data-starting-style],
+  .menu-sheet[data-ending-style] { opacity: 0; }
+}
+
+@media print {
+  body:has(.check-in-sheet) * { visibility: hidden; }
+  .check-in-sheet, .check-in-sheet * { visibility: visible !important; }
+  .check-in-sheet { position: absolute; inset: 0; min-height: 100vh; background: #fff; color: #0d1b3d; }
+}

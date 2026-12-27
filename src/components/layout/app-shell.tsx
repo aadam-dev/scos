@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
+import { Drawer } from "@base-ui/react/drawer";
+import { ThemeSwitcher } from "@/components/layout/theme";
 import { signOut } from "@/actions/auth";
 import { forgetOfflinePages } from "@/components/pwa/register-sw";
 import { APP_ICONS, locate, type ShellApp, type ShellDestination } from "@/lib/apps";
@@ -136,8 +138,9 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
             <nav aria-label={app ? app.label : "Pages"} className="flex-1 overflow-y-auto px-3 py-4">
               {app ? <Rows rows={app.destinations} current={destination?.href ?? null} /> : null}
             </nav>
-            <div className="px-3 pb-1">
+            <div className="flex items-center justify-between gap-2 px-3 pb-1">
               <LocaleSwitcher current={locale} />
+              <ThemeSwitcher />
             </div>
             {viewer ? (
               <Link
@@ -158,7 +161,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Phone and tablet bar. On wide screens the panel carries the location. */}
-          <header className={cn("sticky top-0 z-30 flex h-14 items-center gap-1 border-b border-line bg-surface/95 px-2 backdrop-blur print:hidden", apps.length && !collapsed ? "lg:hidden" : "")}>
+          <header className={cn("sticky top-0 z-30 flex h-14 items-center gap-1 material px-2 print:hidden", apps.length && !collapsed ? "lg:hidden" : "")}>
             {apps.length ? (
               <>
                 <button
@@ -214,7 +217,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
 
       {/* Phone: the first apps as tabs, the rest behind "More". */}
       {tabs.length ? (
-        <nav aria-label="Apps" className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <nav aria-label="Apps" className="fixed inset-x-0 bottom-0 material z-50 pb-[env(safe-area-inset-bottom)] md:hidden print:hidden">
           <div data-tour="apps" className="mx-auto flex max-w-md justify-around px-1 py-1.5">
             {tabs.map((a) => {
               const Icon = APP_ICONS[a.key];
@@ -224,7 +227,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
                   key={a.key}
                   href={a.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={cn("relative flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 transition-colors", isActive ? "bg-[var(--rail-active)] text-[var(--rail-active-ink)]" : "text-ink-2 hover:text-ink")}
+                  className={cn("relative flex min-w-14 flex-col items-center gap-0.5 press rounded-xl px-2.5 py-1.5", isActive ? "bg-[var(--rail-active)] text-[var(--rail-active-ink)]" : "text-ink-2 hover:text-ink")}
                 >
                   <Icon className="size-5" strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
                   <span className="text-[10px] font-medium">{a.label}</span>
@@ -232,7 +235,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
                 </Link>
               );
             })}
-            <button type="button" onClick={() => setDrawerOpen(true)} className="flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-ink-2 hover:text-ink">
+            <button type="button" onClick={() => setDrawerOpen(true)} className="press flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-ink-2 hover:text-ink">
               <LayoutGrid className="size-5" strokeWidth={1.75} aria-hidden />
               <span className="text-[10px] font-medium">More</span>
             </button>
@@ -240,7 +243,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
         </nav>
       ) : null}
 
-      {drawerOpen ? <AppDrawer apps={apps} current={app?.key ?? null} currentHref={destination?.href ?? null} viewer={viewer} locale={locale} onClose={() => setDrawerOpen(false)} /> : null}
+      <AppDrawer open={drawerOpen} onOpenChange={setDrawerOpen} apps={apps} current={app?.key ?? null} currentHref={destination?.href ?? null} viewer={viewer} locale={locale} />
     </div>
   );
 }
@@ -351,37 +354,34 @@ function RowGroup({ heading, rows, current }: { heading?: string; rows: ShellDes
 }
 
 function AppDrawer({
+  open,
+  onOpenChange,
   apps,
   current,
   currentHref,
   viewer,
   locale,
-  onClose,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   apps: ShellApp[];
   current: string | null;
   currentHref: string | null;
   viewer: ShellViewer | null;
   locale: Locale;
-  onClose: () => void;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   return (
-    <div className="fixed inset-0 z-[80] lg:hidden" role="dialog" aria-modal="true" aria-label="All apps">
-      <button type="button" aria-label="Close menu" className="veil-in absolute inset-0 bg-[oklch(0.2_0.02_265/0.35)]" onClick={onClose} />
-      <div className="drawer-in absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-panel p-3 shadow-pop">
+    <Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="left">
+      <Drawer.Portal>
+        <Drawer.Backdrop className="menu-veil fixed inset-0 z-[80] bg-[oklch(0.2_0.02_265/0.35)] lg:hidden" />
+        <Drawer.Viewport className="fixed inset-0 z-[80] lg:hidden">
+          <Drawer.Popup className="menu-sheet workspace-canvas absolute inset-y-0 left-0 flex w-[min(22rem,88vw)] flex-col overflow-y-auto bg-panel p-3 text-ink shadow-pop outline-none">
         <div className="flex items-center justify-between px-1 pb-3">
           <BrandLogo href="/dashboard" size="sm" showWordmark={false} />
-          <button type="button" onClick={onClose} aria-label="Close menu" className="inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface">
+          <Drawer.Title className="sr-only">All apps</Drawer.Title>
+          <Drawer.Close aria-label="Close menu" className="press inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface">
             <X className="size-5" aria-hidden />
-          </button>
+          </Drawer.Close>
         </div>
         <div className="grid gap-2">
           {apps.map((a) => (
@@ -398,7 +398,10 @@ function AppDrawer({
           ))}
         </div>
         <div className="mt-4 grid gap-3 px-1">
-          <LocaleSwitcher current={locale} />
+          <div className="flex items-center justify-between gap-2">
+            <LocaleSwitcher current={locale} />
+            <ThemeSwitcher />
+          </div>
           {viewer ? (
             <p className="text-xs text-ink-3">
               Signed in as <span className="font-medium text-ink-2">{viewer.name}</span>, {viewer.title}
@@ -410,7 +413,9 @@ function AppDrawer({
             </button>
           </form>
         </div>
-      </div>
-    </div>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
   );
 }

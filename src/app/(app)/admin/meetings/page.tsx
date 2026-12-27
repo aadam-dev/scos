@@ -41,10 +41,13 @@ export default async function ManageMeetingsPage({ searchParams }: PageProps<"/a
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {m.opened_at && !m.closed_at ? (
+                      <>
+                      <ButtonLink href={`/admin/meetings/${m.id}/check-in`} variant="secondary" size="sm">QR code</ButtonLink>
                       <form action={closeMeetingSession}>
                         <input type="hidden" name="meetingId" value={m.id} />
                         <FormSubmitButton size="sm" pendingLabel="Closing...">Close meeting</FormSubmitButton>
                       </form>
+                      </>
                     ) : null}
                     {m.closed_at ? <ButtonLink href={`/admin/meetings/${m.id}/minutes`} variant="secondary" size="sm">Minutes</ButtonLink> : null}
                     <ButtonLink href={`/meetings/${m.id}`} variant="quiet" size="sm" aria-label={`Open ${m.title}`}>Open</ButtonLink>

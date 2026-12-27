@@ -37,8 +37,8 @@ export default async function CheckInPage({ searchParams }: PageProps<"/meetings
                 <input type="hidden" name="meetingId" value={m.id} />
                 <input type="hidden" name="markedVia" value={m.attendance_mode} />
                 {m.attendance_mode === "code" ? (
-                  <Field id={`code-${m.id}`} label="Code" hint="The person running the meeting reads it out.">
-                    <Input id={`code-${m.id}`} name="sessionCode" required autoComplete="off" autoCapitalize="characters" className="h-14 text-center text-[1.5rem] tracking-[0.3em] uppercase" />
+                  <Field id={`code-${m.id}`} label="Code" hint="It is on the screen, or the person running the meeting reads it out.">
+                    <Input id={`code-${m.id}`} name="sessionCode" defaultValue={typeof params.code === "string" ? params.code.slice(0, 40) : undefined} required autoComplete="off" autoCapitalize="characters" className="h-14 text-center text-[1.5rem] tracking-[0.3em] uppercase" />
                   </Field>
                 ) : null}
                 <FormSubmitButton pendingLabel="Checking in..." className="h-12 w-full text-base">I&apos;m here</FormSubmitButton>

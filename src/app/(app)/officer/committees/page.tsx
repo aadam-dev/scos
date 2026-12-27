@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { CommitteeTable } from "@/components/officer/committee-table";
+import { SemesterPanel } from "@/components/semester/semester-panel";
 import { AreaChart, ButtonLink, EmptyState, Metric, MetricGroup, PageHeader, Section, Segmented, StatusChip } from "@/components/workspace";
 import { hours, monthName, plural, shortDate } from "@/lib/dates";
 import { monthsFor } from "@/lib/home";
@@ -18,7 +19,7 @@ const FILTERS = [
 ];
 
 export default async function OfficerCommitteesPage({ searchParams }: PageProps<"/officer/committees">) {
-  const [, params, programme] = await Promise.all([requireOfficerProfile(), searchParams, loadProgramme()]);
+  const [officer, params, programme] = await Promise.all([requireOfficerProfile(), searchParams, loadProgramme()]);
   const { active, waiting, reportOf, reports } = programme;
   const show = FILTERS.find((f) => f.key === params.show)?.key ?? "all";
   const list = show === "all" ? active : active.filter((a) => a.standing.key === show);
@@ -48,7 +49,7 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
           <MetricGroup>
             <Metric label="Hours claimed" value={hours(Number(open.row.minutes_claimed))} context={plural(Number(open.row.logs), "log")} />
             <Metric label="On course" value={`${open.row.members_on_track}/${open.row.members}`} context="Members for 10 hours" />
-            <Metric label="Attendance" value={pct(Number(open.row.attendance_present), Number(open.row.attendance_expected)) ?? "—"} unit="%" context="60% needed" />
+            <Metric label="Attendance" value={pct(Number(open.row.attendance_present), Number(open.row.attendance_expected))} unit="%" context="60% needed" />
             <Metric label="Meetings held" value={open.row.meetings_held} context={open.row.last_meeting_on ? `Last on ${shortDate(open.row.last_meeting_on)}` : "None yet"} />
           </MetricGroup>
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -73,6 +74,7 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
           </div>
         </Section>
       ) : null}
+      {open && officer.platform_role === "officer" ? <SemesterPanel committeeId={open.row.committee_id} officer /> : null}
 
       <Section id="all" title="Side by side" description={plural(list.length, "active committee")} actions={<Segmented label="Show" items={FILTERS.map((f) => ({ href: f.key === "all" ? "/officer/committees" : `/officer/committees?show=${f.key}`, label: f.label, current: f.key === show }))} />}>
         {list.length ? <CommitteeTable items={list} reports={reportOf} /> : <EmptyState title="None right now">No active committee is in this group.</EmptyState>}

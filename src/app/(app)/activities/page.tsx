@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { ClipboardList, Download, Plus } from "lucide-react";
-import { uploadActivityMedia } from "@/actions/activities";
+import { AddEvidence } from "@/components/activities/add-evidence";
+import { RemoveLog } from "@/components/activities/remove-log";
 import { Alert } from "@/components/ui/alert";
-import { AttachFile } from "@/components/ui/attach-file";
 import { HistoryButton } from "@/components/audit/history-button";
 import { Bullet, ButtonLink, DataList, DataRow, EmptyState, PageHeader, Section, Segmented, StatusChip } from "@/components/workspace";
 import { getMySemesterStats } from "@/lib/data";
@@ -85,6 +85,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
                 {items.map((l) => (
                   <DataRow
                     key={l.id}
+                    id={l.id}
                     title={l.title}
                     meta={[shortDate(l.date), l.category, l.hasEvidence ? "Evidence attached" : "No evidence yet"]}
                     columns={[{ label: "Hours" }]}
@@ -92,8 +93,9 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
                     status={<StatusChip label={STAGE[l.stage]?.label ?? "Logged"} tone={STAGE[l.stage]?.tone ?? "neutral"} />}
                     trailing={
                       <>
-                        {!l.hasEvidence && canAdd(l.stage) ? <AttachFile action={uploadActivityMedia} name="activityId" value={l.id} label="Add evidence" describe={`to ${l.title}`} /> : null}
+                        {!l.hasEvidence && canAdd(l.stage) ? <AddEvidence id={l.id} title={l.title} /> : null}
                         <HistoryButton id={l.id} title={l.title} />
+                        {l.mine && canAdd(l.stage) ? <RemoveLog id={l.id} title={l.title} /> : null}
                       </>
                     }
                   />

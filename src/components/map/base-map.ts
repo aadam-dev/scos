@@ -10,6 +10,7 @@ import type { LngLatBoundsLike, Map as MlMap, StyleSpecification } from "maplibr
 export const MAP_TILES_URL = "/map/tiles.pmtiles";
 /** Used when the self-hosted archive is not deployed. Palestine is still drawn by us. */
 export const REMOTE_STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
+export const REMOTE_DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";
 export const WORLD: [[number, number], [number, number]] = [
   [-170, -55],
   [190, 75],
@@ -57,10 +58,8 @@ export async function tilesAvailable() {
 export const prefersReducedMotion = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export const isDark = () => {
-  const t = document.documentElement.dataset.theme;
-  return t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-};
+/** The workspace's own switch decides, not the device: light is the default. */
+export const isDark = () => document.documentElement.classList.contains("dark");
 
 type Basemaps = Awaited<ReturnType<typeof loadMapLibre>>["bm"];
 
@@ -113,7 +112,7 @@ export async function createMap(
   const usedTiles = await tilesAvailable();
   const map = new ml.Map({
     container,
-    style: usedTiles ? styleFor(bm, isDark()) : REMOTE_STYLE_URL,
+    style: usedTiles ? styleFor(bm, isDark()) : isDark() ? REMOTE_DARK_STYLE_URL : REMOTE_STYLE_URL,
     ...(opts.center
       ? { center: opts.center, zoom: opts.zoom ?? 2 }
       : { bounds: opts.bounds ?? WORLD, fitBoundsOptions: { padding: 24 } }),

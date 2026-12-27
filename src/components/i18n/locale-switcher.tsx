@@ -2,28 +2,30 @@
 
 import { setLocale } from "@/actions/locale";
 import type { Locale } from "@/lib/i18n/messages";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-const OPTIONS: { value: Locale; label: string }[] = [
-  { value: "en", label: "EN" },
-  { value: "fr", label: "FR" },
-  { value: "ar", label: "ع" },
+const OPTIONS: { value: Locale; label: string; name: string }[] = [
+  { value: "en", label: "EN", name: "English" },
+  { value: "fr", label: "FR", name: "Français" },
+  { value: "ar", label: "ع", name: "العربية" },
 ];
 
 export function LocaleSwitcher({ current }: { current: Locale }) {
   return (
-    <div className="flex items-center gap-1" role="group" aria-label="Language">
-      {OPTIONS.map((opt) => (
-        <Button
-          key={opt.value}
+    <div className="inline-flex w-fit rounded-full bg-surface-2 p-0.5" role="group" aria-label="Language">
+      {OPTIONS.map((o) => (
+        <button
+          key={o.value}
           type="button"
-          size="sm"
-          variant={current === opt.value ? "default" : "ghost"}
-          className="h-7 min-w-8 px-2 text-xs"
-          onClick={() => void setLocale(opt.value)}
+          lang={o.value}
+          aria-label={o.name}
+          title={o.name}
+          aria-pressed={current === o.value}
+          onClick={() => void setLocale(o.value)}
+          className={cn("press h-7 min-w-8 cursor-pointer rounded-full px-2 text-xs font-medium", current === o.value ? "bg-surface text-ink shadow-card" : "text-ink-3 hover:text-ink")}
         >
-          {opt.label}
-        </Button>
+          {o.label}
+        </button>
       ))}
     </div>
   );

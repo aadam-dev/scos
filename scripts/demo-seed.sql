@@ -77,16 +77,25 @@ from (values
   ('amina.mensah@demo.scos.app', 'Amina Mensah', 'member', 'none', 'member', 6, 0.82),
   ('sister.noor@demo.scos.app', 'Sister Noor', 'member', 'none', 'officer', 99, 0)) v(email, name, role, pos, platform, n, effort);
 
+-- No two people share a name: a repeat reads as a mistake.
+with again as (
+  select id, email, name, row_number() over (order by email) as k from (
+    select id, email, name, row_number() over (partition by name order by email) as seen from p) q where seen > 1
+), fresh as (
+  select id, email, split_part(name, ' ', 1) || ' ' || (array['Quaye','Kamara','Danso','Traore','Sarpong','Conteh','Boadu','Jallow','Mbeki','Abubakar'])[1 + (k - 1) % 10] as name from again
+)
+update p set name = f.name, email = regexp_replace(p.email, '^[a-z]+\.[a-z]+', lower(replace(f.name, ' ', '.'))) from fresh f where p.id = f.id;
+
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
   confirmation_token, recovery_token, email_change, email_change_token_new)
 select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', email, '', now(), now(), now(),
   '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', name), '', '', '', '' from p
-on conflict (id) do nothing;
+on conflict (id) do update set email = excluded.email, raw_user_meta_data = excluded.raw_user_meta_data;
 
 insert into public.profiles (id, email, full_name, committee_id, role, position, platform_role, membership_status, joined_date, target_hours, orientation_completed_at, academy_quiz_passed_at, academy_quiz_score)
 select id, email, name, committee, role::public.committee_role, pos::public.committee_position, platform::public.platform_role, 'active',
   current_date - (120 + 40 * (n % 9)), 10, now() - interval '80 days', case when n % 3 = 0 then null else now() - interval '70 days' end, case when n % 3 = 0 then null else 80 + n % 20 end from p
-on conflict (id) do update set full_name = excluded.full_name, committee_id = excluded.committee_id, role = excluded.role, position = excluded.position,
+on conflict (id) do update set full_name = excluded.full_name, email = excluded.email, committee_id = excluded.committee_id, role = excluded.role, position = excluded.position,
   platform_role = excluded.platform_role, membership_status = 'active', orientation_completed_at = excluded.orientation_completed_at,
   academy_quiz_passed_at = excluded.academy_quiz_passed_at, tour_progress = '{}'::jsonb;
 
@@ -127,7 +136,8 @@ insert into public.hours_log (id, member_id, source_type, source_id, minutes, lo
 select pg_temp.did('hours:' || w.id), w.pid, 'activity', w.id, w.mins, w.d::timestamptz + interval '18 hours', k.semester_start::text || '_' || k.semester_end::text
 from w join public.committees k on k.id = w.committee;
 insert into public.activity_media (id, activity_id, storage_path, mime_type, uploaded_by, uploaded_at)
-select pg_temp.did('media:' || id), id, 'demo/' || id || '.jpg', 'image/jpeg', pid, d::timestamptz + interval '19 hours' from w where pg_temp.r('ev' || id) < care;
+-- The pictures themselves come from scripts/demo-files.mjs, one per kind of service.
+select pg_temp.did('media:' || id), id, 'demo/' || (select lower(a.category) from public.activities a where a.id = w.id) || '.jpg', 'image/jpeg', pid, d::timestamptz + interval '19 hours' from w where pg_temp.r('ev' || id) < care;
 
 -- ── Meetings, attendance and minutes ─────────────────────────────────────────
 create temp table m (id uuid, committee uuid, city text, at timestamptz, title text, cat text, status text, i int) on commit drop;
@@ -204,7 +214,7 @@ from (values
 
 -- ── Money ────────────────────────────────────────────────────────────────────
 insert into public.finance_entries (id, committee_id, campaign, entry_type, amount, currency, note, receipt_path, created_by, created_at)
-select pg_temp.did('fin:' || t.k), (select id from c where city = 'Accra'), t.camp, t.kind, t.amt, 'GHS', t.note, case when t.rec then 'demo/receipt-' || t.k || '.jpg' end, (select id from p where email = 'fatima.diallo@demo.scos.app'), now() - t.ago * interval '1 day'
+select pg_temp.did('fin:' || t.k), (select id from c where city = 'Accra'), t.camp, t.kind, t.amt, 'GHS', t.note, null, (select id from p where email = 'fatima.diallo@demo.scos.app'), now() - t.ago * interval '1 day'
 from (values
   (1, 'Members'' contributions', 'in', 1450, 'September collection', true, 92), (2, 'Reading club', 'out', 320, 'Books, 24 copies', true, 84), (3, 'Members'' contributions', 'in', 1280, 'October collection', true, 61),
   (4, 'Beach clean-up', 'out', 210, 'Gloves and bags', true, 55), (5, 'Food parcels', 'in', 3200, 'Donation from the mosque', true, 40), (6, 'Food parcels', 'out', 2740, 'Rice, oil, tins', true, 36),

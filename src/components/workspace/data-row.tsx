@@ -91,6 +91,7 @@ export function DataList({
 }
 
 export function DataRow({
+  id,
   href,
   title,
   meta,
@@ -101,6 +102,8 @@ export function DataRow({
   trailing,
   selected,
 }: {
+  /** The record this row shows, so a notification can point at it. */
+  id?: string;
   href?: string;
   title: ReactNode;
   meta?: ReactNode[];
@@ -116,6 +119,7 @@ export function DataRow({
   const metaItems = (meta ?? []).filter((m) => m !== null && m !== undefined && m !== false && m !== "");
   return (
     <li
+      id={id ? `row-${id}` : undefined}
       aria-current={selected ? "true" : undefined}
       className={cn(
         "data-row-grid group relative flex min-h-[var(--row-h)] flex-wrap items-center gap-x-4 gap-y-1.5 rounded-[12px] px-3 py-2.5 transition-colors duration-150 ease-out sm:gap-0",
@@ -162,8 +166,8 @@ export function DataRow({
                 {m.sub ? <span className={cn("num block text-xs", toneClass[m.tone ?? "muted"])}>{m.sub}</span> : null}
               </>
             ) : (
-              <span className="num text-ink-3 sm:block" aria-label="No value">
-                —
+              <span className="num text-ink-3 sm:block" >
+                None
               </span>
             )}
           </div>

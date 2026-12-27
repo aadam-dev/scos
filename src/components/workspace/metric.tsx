@@ -82,8 +82,8 @@ export function Metric({
             : "text-[1.375rem] leading-tight font-normal tracking-[-0.02em]",
       )}
     >
-      {value}
-      {unit ? <span className={cn("font-normal tracking-normal text-ink-3", size === "lg" ? "text-base" : "text-[0.8125rem]")}>{unit}</span> : null}
+      {value ?? <span className="text-base tracking-normal text-ink-3">No record yet</span>}
+      {unit && value !== null && value !== undefined ? <span className={cn("font-normal tracking-normal text-ink-3", size === "lg" ? "text-base" : "text-[0.8125rem]")}>{unit}</span> : null}
     </span>
   );
 

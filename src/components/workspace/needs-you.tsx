@@ -28,7 +28,7 @@ export interface NeedItem {
 
 const tile: Record<NeedTone, string> = {
   neg: "bg-neg-soft text-neg",
-  warn: "bg-warn-soft text-warn",
+  warn: "bg-warn-soft text-[color-mix(in_oklch,var(--warn)_58%,var(--ink))]",
   brand: "bg-brand-soft text-brand-strong",
   pos: "bg-pos-soft text-pos",
   neutral: "bg-surface-2 text-ink-2",

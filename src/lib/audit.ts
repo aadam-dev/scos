@@ -12,6 +12,8 @@ import { createClient } from "@/lib/supabase/server";
 export type AuditAction =
   | "auth.sign_in"
   | "auth.demo_sign_in"
+  | "evidence.request"
+  | "export.semester_record"
   | "document.upload"
   | "document.download"
   | "document.delete"

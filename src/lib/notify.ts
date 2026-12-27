@@ -24,7 +24,7 @@ export type NotifyEvent =
       memberId: string;
       title: string;
       activityId: string;
-      stage: "exported" | "submitted_to_iou" | "iou_reviewed";
+      stage: "logged" | "exported" | "submitted_to_iou" | "iou_reviewed";
       note?: string | null;
     }
   | { kind: "meeting.scheduled"; committeeId: string; meetingId: string; title: string; when: string }
@@ -49,6 +49,8 @@ export type NotifyEvent =
   | { kind: "task.overdue_digest"; committeeId: string; count: number; examples: string[] }
   | { kind: "event.published"; committeeId: string | null; eventId: string; title: string; when: string }
   | { kind: "event.cancelled"; committeeId: string | null; eventId: string; title: string }
+  | { kind: "semester.closed"; committeeId: string; name: string }
+  | { kind: "committee.weekly"; committeeId: string; title: string; body: string }
   | { kind: "membership.requested"; committeeId: string; applicantName: string }
   | { kind: "certificate.changed"; committeeId: string; memberId: string; withdrawn: boolean; reason: string | null }
   | { kind: "membership.decided"; committeeId: string; memberId: string; approved: boolean }
@@ -104,6 +106,7 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
       };
     case "log.stage": {
       const stage = {
+        logged: "is back with your committee",
         exported: "was included in the committee export",
         submitted_to_iou: "was submitted to the IOU SC Officers",
         iou_reviewed: "was reviewed by IOU",
@@ -298,6 +301,19 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         committeeId: event.committeeId,
         priority: "high",
       };
+    case "semester.closed":
+      return {
+        ...base,
+        audience: "committee",
+        category: "logbook",
+        type: event.kind,
+        title: `The semester is closed: ${event.name}`,
+        body: "Its logs and attendance are final. Download your record and certificate from My reports.",
+        href: "/reports",
+        committeeId: event.committeeId,
+      };
+    case "committee.weekly":
+      return { ...base, audience: "admins", category: "logbook", type: event.kind, title: event.title, body: event.body, href: "/dashboard", committeeId: event.committeeId };
     case "membership.requested":
       return {
         ...base,
@@ -508,7 +524,7 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         category: "record",
         type: event.kind,
         title: `Evidence needed for “${event.title}”`,
-        body: "Attach a photo or document so your chair can approve the hours.",
+        body: "Add a photo or file, so your committee can send it to IOU.",
         href: `/activities?focus=${event.activityId}`,
         committeeId: event.committeeId,
         memberId: event.memberId,

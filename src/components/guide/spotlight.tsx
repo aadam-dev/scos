@@ -304,7 +304,7 @@ export function Spotlight({
               )}
               <button
                 onClick={next}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-medium text-bg hover:opacity-90"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--btn-bg)] px-4 text-sm font-medium text-[var(--btn-ink)] hover:opacity-90"
               >
                 {last ? "Finish" : "Next"}
                 {last ? null : <ArrowRight className="size-4" aria-hidden />}

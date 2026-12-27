@@ -4,6 +4,7 @@ import type { AppSignal } from "@/components/layout/launcher";
 import { currentCycle } from "@/lib/awareness/load";
 import { daysTo, dayTime, plural, shortDate } from "@/lib/dates";
 import { getShellData } from "@/lib/shell";
+import { semesterStage } from "@/lib/semester";
 import { standingOf, type StandingRow } from "@/lib/standing";
 import { createClient } from "@/lib/supabase/server";
 import type { MemberSemesterStats } from "@/lib/types";
@@ -47,6 +48,8 @@ export interface MyLog {
   minutes: number;
   stage: string;
   hasEvidence: boolean;
+  /** They wrote it, rather than being added to a team log. */
+  mine: boolean;
 }
 
 /** Which of these logs have a photo or file, wherever it was stored. */
@@ -63,11 +66,11 @@ export async function evidencedLogs(ids: string[]): Promise<Set<string>> {
 /** The signed-in person's own logs, newest first, with whether each has evidence. */
 export async function myLogs(profileId: string): Promise<MyLog[]> {
   const supabase = await createClient();
-  type Row = { claimed_minutes: number | null; submitted_minutes: number | null; activities: { id: string; title: string; date: string; category: string; lifecycle_status: string | null } | null };
-  const list = await rows<Row>(supabase.from("activity_participants").select("claimed_minutes, submitted_minutes, activities(id, title, date, category, lifecycle_status)").eq("member_id", profileId));
+  type Row = { claimed_minutes: number | null; submitted_minutes: number | null; activities: { id: string; title: string; date: string; category: string; lifecycle_status: string | null; created_by: string } | null };
+  const list = await rows<Row>(supabase.from("activity_participants").select("claimed_minutes, submitted_minutes, activities(id, title, date, category, lifecycle_status, created_by)").eq("member_id", profileId));
   const evidenced = await evidencedLogs(list.flatMap((r) => (r.activities ? [r.activities.id] : [])));
   return list
-    .flatMap((r) => (r.activities ? [{ id: r.activities.id, title: r.activities.title, date: r.activities.date, category: r.activities.category, minutes: Number(r.claimed_minutes ?? r.submitted_minutes ?? 0), stage: r.activities.lifecycle_status ?? "logged", hasEvidence: evidenced.has(r.activities.id) }] : []))
+    .flatMap((r) => (r.activities ? [{ id: r.activities.id, title: r.activities.title, date: r.activities.date, category: r.activities.category, minutes: Number(r.claimed_minutes ?? r.submitted_minutes ?? 0), stage: r.activities.lifecycle_status ?? "logged", hasEvidence: evidenced.has(r.activities.id), mine: r.activities.created_by === profileId }] : []))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -127,6 +130,10 @@ export async function loadHome() {
   const today = Date.now();
   const active = standing.filter((s) => s.standing.key !== "not_started");
 
+  const term = committee[0];
+  const { data: closed } = viewer.admin && committeeId ? await supabase.from("committee_semesters").select("starts_on, ends_on, reopened_at").eq("committee_id", committeeId) : { data: [] };
+  const semester = viewer.admin && term?.semester_start && term.semester_end ? semesterStage(term, closed ?? [], now.slice(0, 10)) : null;
+
   const facts: AttentionFacts = {
     openMeetings: viewer.officer ? [] : open.filter((m) => !attended.has(m.id)),
     invites: viewer.officer ? [] : invites.flatMap((i) => (i.rsvp === "pending" && i.meetings ? [{ id: i.meetings.id, title: i.meetings.title, at: i.meetings.scheduled_at }] : [])).sort((a, b) => a.at.localeCompare(b.at)),
@@ -139,6 +146,7 @@ export async function loadHome() {
       ? {
           requests: requests.length,
           logsToSend: toSend.length,
+          semester: semester === "over" || semester === "closed" ? semester : null,
           minutesOwed: held.filter((m) => !withMinutes.has(m.id) || ["draft", "returned"].includes(withMinutes.get(m.id)!)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
           minutesToSign: viewer.chair ? held.filter((m) => withMinutes.get(m.id) === "submitted").map((m) => ({ id: m.id, title: m.title })) : [],
           report: cycle ? { status: (ourReport?.status ?? "none") as "none", deadline: ourReport?.deadline_override ?? cycle.deadline } : null,

@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ButtonLink, EmptyState, PageHeader, Section, StatusChip } from "@/components/workspace";
+import { ShareButton } from "@/components/share/share-button";
+import { shareText } from "@/lib/share-text";
+import { siteUrl } from "@/lib/site-url";
 import { dayTime, plural } from "@/lib/dates";
 import { safeRows } from "@/lib/ops";
 import { requireAdminProfile } from "@/lib/profile";
@@ -45,6 +48,7 @@ export default async function AdminEventsPage() {
       ])
     : [[] as EventRsvp[], [] as Attendance[], [] as NamedProfile[]];
   const nameById = new Map(people.map((p) => [p.id, p.full_name]));
+  const today = new Date().toISOString();
   const isOfficer = profile.platform_role === "officer";
 
   return (
@@ -61,6 +65,7 @@ export default async function AdminEventsPage() {
               const going = rsvps.filter((r) => r.event_id === event.id && r.status === "going");
               const present = new Set(attendance.filter((a) => a.event_id === event.id && a.attended).map((a) => a.profile_id));
               const cancelled = event.status === "cancelled";
+              const past = (event.ends_at ?? event.starts_at) < today;
               return (
                 <li key={event.id} className="grid gap-3 py-5 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -74,6 +79,7 @@ export default async function AdminEventsPage() {
                       </p>
                     </div>
                     <div className="flex flex-wrap items-start gap-2">
+                      {event.published && !cancelled && !past ? <ShareButton label={event.title} text={shareText({ title: event.title, body: event.summary, startsAt: event.starts_at, timezone: event.timezone, location: event.location, joinUrl: event.join_url, pageUrl: siteUrl("/events") })} /> : null}
                       <ActionForm action={publishEvent}>
                         <input type="hidden" name="id" value={event.id} />
                         <input type="hidden" name="intent" value={event.published ? "unpublish" : "publish"} />
@@ -81,7 +87,7 @@ export default async function AdminEventsPage() {
                           {event.published ? "Take down" : "Publish"}
                         </FormSubmitButton>
                       </ActionForm>
-                      {cancelled ? null : (
+                      {cancelled || past ? null : (
                         <ActionForm action={publishEvent}>
                           <input type="hidden" name="id" value={event.id} />
                           <input type="hidden" name="intent" value="cancel" />

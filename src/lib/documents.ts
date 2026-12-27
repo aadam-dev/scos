@@ -23,7 +23,8 @@ export type DocumentEntity =
   | "event"
   | "activity"
   | "finance_entry"
-  | "committee";
+  | "committee"
+  | "programme";
 
 export interface StoreDocumentInput {
   supabase: SupabaseClient;
@@ -40,7 +41,8 @@ export interface StoreDocumentInput {
   height?: number | null;
   showsPeople?: boolean;
   consentConfirmed?: boolean;
-  access?: "participants" | "committee" | "officers";
+  /** `admins`: the chair, the secretary and the officers. */
+  access?: "participants" | "committee" | "officers" | "admins";
 }
 
 export type StoreResult = { ok: true; id: string; sha256: string; duplicateOf: string | null } | { ok: false; message: string };

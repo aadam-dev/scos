@@ -23,7 +23,7 @@ export default async function CommitteeReportsPage() {
             key: m.id,
             cells: [
               m.full_name,
-              m.joined_date ? shortDate(m.joined_date) : "—",
+              m.joined_date ? shortDate(m.joined_date) : "Not set",
               <ButtonLink key="r" href={`/api/reports/${m.id}`} prefetch={false} variant="secondary" size="sm" aria-label={`Download the report for ${m.full_name}`}>
                 Download PDF
               </ButtonLink>,

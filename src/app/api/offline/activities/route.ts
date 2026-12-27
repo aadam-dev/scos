@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { notify } from "@/lib/notify";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/profile";
 
@@ -62,5 +63,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not record hours" }, { status: 500 });
   }
 
+  await notify(supabase, { kind: "log.recorded", committeeId: profile.committee_id, memberName: profile.full_name, title: parsed.data.title, activityId: activity.id, hasEvidence: false });
   return NextResponse.json({ ok: true, id: activity.id });
 }

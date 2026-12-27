@@ -116,7 +116,7 @@ export function ColumnChart({
         ))}
         {caption}
       </figcaption>
-      <Numbers head={["Period", ...series.map((s) => s.label)]} rows={groups.map((g) => [g.label, ...series.map((s) => (g.values[s.key] === null || g.values[s.key] === undefined ? "—" : format(g.values[s.key]!)))])} />
+      <Numbers head={["Period", ...series.map((s) => s.label)]} rows={groups.map((g) => [g.label, ...series.map((s) => (g.values[s.key] === null || g.values[s.key] === undefined ? "No record" : format(g.values[s.key]!)))])} />
     </figure>
   );
 }
