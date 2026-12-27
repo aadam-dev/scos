@@ -7,20 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "Impact | SCOS",
   description:
-    "Public totals across IOU Student Committees: committees, countries, verified service hours and events.",
+    "Public totals across IOU Student Committees: committees, countries and where they are.",
 };
-
-/**
- * PLACEHOLDER numbers. Committees and countries are derived from the seed list;
- * hours, events and awareness reports are illustrative until the public totals
- * view (aggregated, no personal data) is wired to Supabase.
- */
-const PLACEHOLDER = {
-  verifiedHours: 12480,
-  eventsHeld: 214,
-  awarenessReportsAccepted: 31,
-  peopleReached: 18900,
-} as const;
 
 function formatNumber(n: number) {
   return new Intl.NumberFormat("en-GB").format(n);
@@ -31,16 +19,8 @@ export default function ImpactPage() {
   const countries = new Set(active.map((c) => c.country_code));
 
   const totals = [
-    { label: "Active committees", value: formatNumber(active.length), live: true },
-    { label: "Countries", value: formatNumber(countries.size), live: true },
-    { label: "Verified service hours", value: formatNumber(PLACEHOLDER.verifiedHours), live: false },
-    { label: "Events held", value: formatNumber(PLACEHOLDER.eventsHeld), live: false },
-    {
-      label: "Awareness reports accepted",
-      value: formatNumber(PLACEHOLDER.awarenessReportsAccepted),
-      live: false,
-    },
-    { label: "People reached", value: formatNumber(PLACEHOLDER.peopleReached), live: false },
+    { label: "Active committees", value: formatNumber(active.length) },
+    { label: "Countries", value: formatNumber(countries.size) },
   ];
 
   return (
@@ -54,14 +34,15 @@ export default function ImpactPage() {
             Our impact, in one place
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-            Totals roll up from committee logbooks, events and Awareness Month reports. Only
-            aggregates are public — never names, receipts or individual hours.
+            The committees on SCOS today, and where they are. Totals for hours and events will be added
+            once they can be counted from the records. Names, receipts and individual hours are
+            never public.
           </p>
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid gap-4 sm:grid-cols-2">
           {totals.map((t) => (
             <div
               key={t.label}
@@ -72,16 +53,12 @@ export default function ImpactPage() {
                 {t.value}
               </dd>
               <p className="mt-3 text-xs text-muted-foreground">
-                {t.live ? "From the public committee list" : "Placeholder — pending live totals"}
+                From the public committee list
               </p>
             </div>
           ))}
         </dl>
 
-        <p className="mt-6 max-w-2xl text-sm text-muted-foreground">
-          Figures marked as placeholders are illustrative seed values for design review and are
-          replaced once the aggregated totals view is connected to the database.
-        </p>
       </section>
 
       <section className="border-t border-border bg-muted/40 py-16">
@@ -89,7 +66,7 @@ export default function ImpactPage() {
           <div>
             <h2 className="text-2xl font-semibold tracking-tight">See where the work happens</h2>
             <p className="mt-2 max-w-xl text-muted-foreground">
-              Every committee on the map — Palestine included — with its own page.
+              Every committee on the map, Palestine included, with its own page.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

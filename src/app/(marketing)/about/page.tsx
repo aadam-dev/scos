@@ -21,7 +21,7 @@ const values = [
     icon: Shield,
     title: "Access control",
     description:
-      "Supabase row-level security keeps each committee's data separate. Roles decide who can approve or admin.",
+      "The database keeps each committee's records separate. Roles decide who can see and change them.",
   },
   {
     icon: Layers,
@@ -62,7 +62,7 @@ export default function AboutPage() {
                   to search later.
                 </p>
                 <p>
-                  SCOS puts planning, meetings, approvals, and exports in one workspace so chairs
+                  SCOS puts planning, meetings, logs, and exports in one workspace so chairs
                   and secretaries spend less time chasing files.
                 </p>
               </div>

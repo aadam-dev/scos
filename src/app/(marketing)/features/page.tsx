@@ -55,7 +55,7 @@ const featureCategories = [
   {
     title: "Activity & Service Tracking",
     icon: Target,
-    description: "Log and track community service activities with evidence and approval workflows.",
+    description: "Log and track community service activities with evidence, ready for IOU to review.",
     features: [
       {
         icon: ClipboardList,
@@ -65,9 +65,9 @@ const featureCategories = [
       },
       {
         icon: CheckCircle,
-        title: "Approval Workflows",
+        title: "Evidence checks",
         description:
-          "Chairs and secretaries review and approve activity submissions. Clear status tracking from pending to approved.",
+          "Chairs and secretaries check that each log has its evidence, send the logbook to IOU and record what IOU reviewed. IOU decides on the hours.",
       },
       {
         icon: Clock,
@@ -123,7 +123,7 @@ const featureCategories = [
         icon: FileBarChart,
         title: "Community Service Reports",
         description:
-          "Generate individual member reports with all activities, hours, and evidence. PDF export with official branding.",
+          "Generate individual member reports with all activities, hours, and evidence. PDF export with the committee name and logo.",
       },
       {
         icon: ClipboardList,
@@ -223,9 +223,9 @@ export default function FeaturesPage() {
               Security you can trust
             </h2>
             <p className="body-large text-ink-600">
-              SCOS is built on Supabase with enterprise-grade security. Row-Level Security
-              (RLS) ensures members only see their own data. Google OAuth integration
-              provides secure authentication. All data is encrypted at rest and in transit.
+              People see only what their role allows, and the database itself enforces it.
+              Members sign in with Google, so SCOS never holds a password. Every change to a
+              record is kept in a history that nobody can edit.
             </p>
           </div>
         </div>

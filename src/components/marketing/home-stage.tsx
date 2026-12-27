@@ -83,7 +83,7 @@ export function HomeStage() {
             </div>
           </div>
           <p className="max-w-xs text-sm leading-relaxed text-white/85 lg:justify-self-end lg:pb-2">
-            One record for the member who logs the hour, the chair who approves it, and the officer who reads across committees.
+            One record for the member who logs the hour, the chair who checks the evidence, and the officer who reads across committees.
           </p>
         </div>
       </section>

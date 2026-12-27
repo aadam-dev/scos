@@ -47,7 +47,7 @@ const helpCategories = [
     articles: [
       "Logging a new activity",
       "Uploading evidence",
-      "Understanding approval status",
+      "Where a log has got to with IOU",
       "Viewing your hours summary",
     ],
   },
