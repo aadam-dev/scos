@@ -1,170 +1,112 @@
-import {
-  Document,
-  Page,
-  Text,
-  View,
-  StyleSheet,
-  renderToBuffer,
-} from "@react-pdf/renderer";
+import { Document, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { hours, plainDate, plural, shortDate } from "@/lib/dates";
+import { STAGE } from "@/lib/log-stages";
+import { Letter, LINE, MUTED, sectionTitle } from "@/lib/pdf/letter";
+import { Passage, PersonName } from "@/lib/pdf/person-name";
 
-const styles = StyleSheet.create({
-  page: { padding: 32, fontSize: 10, color: "#12141a", fontFamily: "Helvetica" },
-  letterhead: {
-    borderBottom: "2 solid #1f6fd4",
-    paddingBottom: 12,
-    marginBottom: 16,
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  org: { fontSize: 14, fontWeight: 700, color: "#0c2447" },
-  sub: { fontSize: 9, color: "#555d6e", marginTop: 2 },
-  h1: { fontSize: 13, fontWeight: 700, marginBottom: 4 },
-  block: { marginBottom: 14 },
-  label: { fontSize: 8, color: "#555d6e", textTransform: "uppercase", marginBottom: 2 },
-  note: {
-    marginTop: 8,
-    padding: 8,
-    backgroundColor: "#f3f9ff",
-    border: "1 solid #c2e0ff",
-    fontSize: 9,
-    color: "#184a8c",
-  },
-  tableHeader: {
-    flexDirection: "row",
-    borderBottom: "1 solid #1f6fd4",
-    paddingBottom: 4,
-    marginTop: 8,
-  },
-  row: { flexDirection: "row", borderBottom: "1 solid #ebe8e1", paddingVertical: 5 },
-  colDate: { width: "14%" },
-  colTitle: { width: "28%" },
-  colCat: { width: "14%" },
-  colLoc: { width: "18%" },
-  colType: { width: "14%" },
-  colHours: { width: "12%", textAlign: "right" },
-  totalRow: {
-    marginTop: 10,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    backgroundColor: "#12141a",
-    color: "#ffffff",
-    padding: 8,
-  },
-  sigRow: { marginTop: 28, flexDirection: "row", justifyContent: "space-between" },
-  sigBlock: { width: "45%" },
-  sigLine: { marginTop: 28, borderTop: "1 solid #b4bac6", paddingTop: 4 },
+const s = StyleSheet.create({
+  figures: { flexDirection: "row", borderBottom: `1 solid ${LINE}`, paddingBottom: 16 },
+  figure: { width: "33.33%", paddingRight: 12 },
+  value: { fontSize: 24, lineHeight: 1.2 },
+  label: { fontSize: 9, color: MUTED, marginTop: 2 },
+  tr: { flexDirection: "row", borderBottom: `1 solid ${LINE}`, paddingVertical: 6 },
+  th: { fontSize: 8.5, color: MUTED },
+  date: { width: 48 },
+  what: { flex: 1, paddingRight: 10 },
+  where: { width: 96, paddingRight: 8 },
+  stage: { width: 86 },
+  hours: { width: 40, textAlign: "right" },
+  total: { flexDirection: "row", justifyContent: "space-between", paddingTop: 8, fontWeight: 600 },
+  signs: { flexDirection: "row", justifyContent: "space-between", marginTop: 44 },
+  sign: { width: "44%", borderTop: `1 solid ${MUTED}`, paddingTop: 5 },
+  small: { fontSize: 9, color: MUTED },
 });
 
-type ReportInput = {
+export interface ServiceReportInput {
   memberName: string;
-  memberRole: string;
-  joinedDate: string;
+  position: string;
+  joined: string | null;
   committeeName: string;
-  committeeLocation: string;
-  reportPeriod: string;
+  periodStart: string | null;
+  periodEnd: string | null;
   attendanceRate: number;
-  totalHours: number;
-  memberStatus: string;
-  chairName: string;
-  secretaryName: string;
-  activities: Array<{
-    date: string;
-    title: string;
-    category: string;
-    location: string;
-    participationType: string;
-    hours: number;
-  }>;
-};
+  chairName: string | null;
+  secretaryName: string | null;
+  activities: { date: string; title: string; category: string; location: string; virtual: boolean; stage: string; minutes: number }[];
+}
 
-function ReportDoc(input: ReportInput) {
-  const runningTotal = input.activities.reduce((sum, a) => sum + a.hours, 0);
-
+export function ServiceReportDocument({ input }: { input: ServiceReportInput }) {
+  const { activities } = input;
+  const total = activities.reduce((n, a) => n + a.minutes, 0);
+  const reviewed = activities.filter((a) => a.stage === "iou_reviewed").reduce((n, a) => n + a.minutes, 0);
+  const period = input.periodStart && input.periodEnd ? `${plainDate(input.periodStart)} to ${plainDate(input.periodEnd)}` : "This semester";
+  const small = { fontSize: 10, lineHeight: 1.45 };
   return (
-    <Document>
-      <Page size="A4" style={styles.page}>
-        <View style={styles.letterhead}>
-          <View>
-            <Text style={styles.org}>International Open University</Text>
-            <Text style={styles.sub}>Community Service Report · Student Committee logbook</Text>
-            <Text style={styles.sub}>Period: {input.reportPeriod}</Text>
-          </View>
-          <View>
-            <Text style={{ fontSize: 11, fontWeight: 700 }}>{input.committeeName}</Text>
-            <Text style={styles.sub}>{input.committeeLocation}</Text>
-          </View>
+    <Document title={`Service report, ${input.memberName}`} author={input.committeeName} creator="SCOS">
+      <Letter committee={input.committeeName} title="Community service report" about={period}>
+        <PersonName name={input.memberName} style={{ fontSize: 18, lineHeight: 1.3 }} />
+        <Text style={[s.small, { marginBottom: 16 }]}>{[input.position, input.joined ? `joined ${plainDate(input.joined)}` : null].filter(Boolean).join(", ")}</Text>
+        <View style={s.figures}>
+          {[
+            [hours(total), "Hours claimed"],
+            [hours(reviewed), "Of those, reviewed by IOU"],
+            [`${Math.round(input.attendanceRate)}%`, "Meeting attendance"],
+          ].map(([value, label]) => (
+            <View key={label} style={s.figure}>
+              <Text style={s.value}>{value}</Text>
+              <Text style={s.label}>{label}</Text>
+            </View>
+          ))}
         </View>
 
-        <View style={styles.block}>
-          <Text style={styles.h1}>Member</Text>
-          <Text>{input.memberName}</Text>
-          <Text style={styles.sub}>
-            Role: {input.memberRole} · Joined: {input.joinedDate}
-          </Text>
-          <Text style={styles.sub}>
-            Attendance: {input.attendanceRate.toFixed(1)}% · Status: {input.memberStatus}
-          </Text>
-          <Text style={styles.sub}>
-            Semester claimed hours (system): {input.totalHours.toFixed(2)}
-          </Text>
-          <View style={styles.note}>
-            <Text>
-              Review note: Final community service approval is completed by IOU outside SCOS. This
-              PDF is the local Student Committee submission record.
-            </Text>
-          </View>
-        </View>
-
-        <Text style={styles.h1}>Claimed activities</Text>
-        <View style={styles.tableHeader}>
-          <Text style={styles.colDate}>Date</Text>
-          <Text style={styles.colTitle}>Activity</Text>
-          <Text style={styles.colCat}>Category</Text>
-          <Text style={styles.colLoc}>Location</Text>
-          <Text style={styles.colType}>Type</Text>
-          <Text style={styles.colHours}>Hours</Text>
-        </View>
-        {input.activities.length === 0 ? (
-          <View style={styles.row}>
-            <Text>No claimed activities were recorded for this reporting period.</Text>
+        <Text style={sectionTitle}>{plural(activities.length, "activity", "activities")}</Text>
+        {activities.length ? (
+          <View>
+            <View style={s.tr} fixed>
+              <Text style={[s.th, s.date]}>Date</Text>
+              <Text style={[s.th, s.what]}>Activity</Text>
+              <Text style={[s.th, s.where]}>Place</Text>
+              <Text style={[s.th, s.stage]}>Stage</Text>
+              <Text style={[s.th, s.hours]}>Hours</Text>
+            </View>
+            {activities.map((a, i) => (
+              <View key={i} style={s.tr} wrap={false}>
+                <Text style={s.date}>{shortDate(a.date)}</Text>
+                <View style={s.what}>
+                  <Passage text={a.title} style={small} />
+                  <Text style={s.small}>{a.category}</Text>
+                </View>
+                <View style={s.where}>
+                  <Passage text={a.virtual ? `${a.location} (online)` : a.location} style={small} />
+                </View>
+                <Text style={s.stage}>{STAGE[a.stage]?.label ?? "Logged"}</Text>
+                <Text style={s.hours}>{hours(a.minutes)}</Text>
+              </View>
+            ))}
+            <View style={s.total}>
+              <Text>Total claimed</Text>
+              <Text>{hours(total)}</Text>
+            </View>
           </View>
         ) : (
-          input.activities.map((a, index) => (
-            <View key={`${a.title}-${index}`} style={styles.row}>
-              <Text style={styles.colDate}>{a.date}</Text>
-              <Text style={styles.colTitle}>{a.title}</Text>
-              <Text style={styles.colCat}>{a.category}</Text>
-              <Text style={styles.colLoc}>{a.location}</Text>
-              <Text style={styles.colType}>{a.participationType}</Text>
-              <Text style={styles.colHours}>{a.hours.toFixed(2)}</Text>
-            </View>
-          ))
+          <Text style={s.small}>No service was logged in this period.</Text>
         )}
 
-        <View style={styles.totalRow}>
-          <Text>Running total (this report)</Text>
-          <Text>{runningTotal.toFixed(2)} hours</Text>
-        </View>
-
-        <View style={styles.sigRow}>
-          <View style={styles.sigBlock}>
-            <View style={styles.sigLine}>
-              <Text>{input.chairName}</Text>
-              <Text style={styles.sub}>SC Chair signature / date</Text>
+        <Text style={[s.small, { marginTop: 18 }]}>Hours are what the member claimed and the committee recorded. The university decides on community service credit, outside SCOS.</Text>
+        <View style={s.signs} wrap={false}>
+          {[
+            [input.chairName, "Chair, signature and date"],
+            [input.secretaryName, "Secretary, signature and date"],
+          ].map(([name, label]) => (
+            <View key={label} style={s.sign}>
+              {name ? <PersonName name={name} style={small} /> : null}
+              <Text style={s.small}>{label}</Text>
             </View>
-          </View>
-          <View style={styles.sigBlock}>
-            <View style={styles.sigLine}>
-              <Text>{input.secretaryName}</Text>
-              <Text style={styles.sub}>SC Secretary signature / date</Text>
-            </View>
-          </View>
+          ))}
         </View>
-      </Page>
+      </Letter>
     </Document>
   );
 }
 
-export async function buildCommunityServiceReport(input: ReportInput) {
-  return renderToBuffer(ReportDoc(input));
-}
+export const buildCommunityServiceReport = (input: ServiceReportInput) => renderToBuffer(<ServiceReportDocument input={input} />);

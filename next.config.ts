@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 import { securityHeaders } from "./src/lib/security/csp";
 
 const nextConfig: NextConfig = {
-  // Read from disk while a PDF is made, so they have to travel with that route.
-  outputFileTracingIncludes: { "/api/exports/certificate": ["./src/lib/pdf/fonts/*.woff"] },
+  // Read from disk while a PDF is made, so they travel with every route: a forgotten one would only fail once deployed.
+  outputFileTracingIncludes: { "/**": ["./src/lib/pdf/fonts/*.woff"] },
   experimental: {
     // Photos are compressed in the browser first; Vercel caps a request at about 4.5 MB.
     serverActions: { bodySizeLimit: "4mb" },

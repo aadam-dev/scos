@@ -2,6 +2,8 @@ import { Document, Image, Link, Page, StyleSheet, Text, View, renderToBuffer } f
 import type { ReactNode } from "react";
 import type { ComposedEntry, ComposedSection, ReportModel } from "@/lib/awareness/compose";
 import type { RichNode } from "@/lib/awareness/richtext";
+import { NAME_SAFE } from "@/lib/pdf/fonts";
+import { hasArabic, Passage, PersonName } from "@/lib/pdf/person-name";
 
 /**
  * The Awareness Month report as a PDF: cover, contents with page numbers, numbered
@@ -17,20 +19,20 @@ const LINE = "#e3e6ec";
 
 const s = StyleSheet.create({
   // No lineHeight here: on a page it makes react-pdf drop everything pinned to the bottom, so `body` sets it.
-  page: { paddingTop: 48, paddingBottom: 56, paddingHorizontal: 48, fontSize: 10.5, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 48, paddingBottom: 56, paddingHorizontal: 48, fontSize: 10.5, color: INK, fontFamily: NAME_SAFE },
   // lineHeight is worked out from this box's own fontSize and handed down, so both are needed.
   body: { fontSize: 10.5, lineHeight: 1.45 },
   header: { position: "absolute", top: 22, left: 48, right: 48, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
   footer: { position: "absolute", bottom: 26, left: 48, right: 48, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
   cover: { flex: 1, fontSize: 10.5, lineHeight: 1.45, justifyContent: "space-between", paddingVertical: 40 },
   coverKicker: { fontSize: 10, color: BLUE, letterSpacing: 1.5, textTransform: "uppercase" },
-  coverTitle: { fontSize: 30, fontFamily: "Helvetica-Bold", marginTop: 14, lineHeight: 1.15 },
+  coverTitle: { fontSize: 30, fontWeight: 600, marginTop: 14, lineHeight: 1.15 },
   coverSub: { fontSize: 14, color: MUTED, marginTop: 10 },
   coverMeta: { fontSize: 10, color: MUTED, borderTop: `1 solid ${LINE}`, paddingTop: 12 },
-  h1: { fontSize: 18, fontFamily: "Helvetica-Bold", marginBottom: 10, color: INK },
+  h1: { fontSize: 18, fontWeight: 600, marginBottom: 10, color: INK },
   sectionNo: { fontSize: 11, color: BLUE, marginBottom: 2 },
-  h2: { fontSize: 13, fontFamily: "Helvetica-Bold", marginTop: 14, marginBottom: 4 },
-  h3: { fontSize: 11.5, fontFamily: "Helvetica-Bold", marginTop: 10, marginBottom: 3 },
+  h2: { fontSize: 13, fontWeight: 600, marginTop: 14, marginBottom: 4 },
+  h3: { fontSize: 11.5, fontWeight: 600, marginTop: 10, marginBottom: 3 },
   p: { marginBottom: 7 },
   li: { flexDirection: "row", marginBottom: 3 },
   bullet: { width: 14 },
@@ -40,7 +42,7 @@ const s = StyleSheet.create({
   figGrid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4, marginTop: 4 },
   figCard: { width: "33.33%", padding: 4 },
   figInner: { border: `1 solid ${LINE}`, borderRadius: 4, padding: 8 },
-  figValue: { fontSize: 18, lineHeight: 1.2, fontFamily: "Helvetica-Bold", color: BLUE },
+  figValue: { fontSize: 18, lineHeight: 1.2, fontWeight: 600, color: BLUE },
   figLabel: { fontSize: 8.5, color: MUTED },
   entry: { marginTop: 12, paddingTop: 10, borderTop: `1 solid ${LINE}` },
   photos: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4, marginTop: 6 },
@@ -50,7 +52,7 @@ const s = StyleSheet.create({
   placeholder: { height: 60, backgroundColor: "#f3f5f8", borderRadius: 3, justifyContent: "center", alignItems: "center", fontSize: 8, color: MUTED },
   table: { marginTop: 6 },
   tr: { flexDirection: "row", borderBottom: `1 solid ${LINE}`, paddingVertical: 4 },
-  th: { fontFamily: "Helvetica-Bold", fontSize: 9 },
+  th: { fontWeight: 600, fontSize: 9 },
   note: { marginTop: 8, padding: 8, backgroundColor: "#f3f9ff", border: "1 solid #c2e0ff", fontSize: 9, color: "#184a8c" },
 });
 
@@ -69,6 +71,10 @@ export interface AwarenessPdfInput {
 
 // ---------- rich text ----------
 
+const PLAIN = /^[\x20-\x7e\xa0-\xff]*$/;
+const BODY = { fontSize: 10.5, lineHeight: 1.45 };
+const flat = (n: RichNode): string => (n.type === "hardBreak" ? "\n" : n.type === "text" ? (n.text ?? "") : (n.content ?? []).map(flat).join(""));
+
 function inline(nodes: RichNode[] | undefined, key = "i"): ReactNode[] {
   return (nodes ?? []).map((n, i) => {
     const k = `${key}-${i}`;
@@ -77,7 +83,9 @@ function inline(nodes: RichNode[] | undefined, key = "i"): ReactNode[] {
     const marks = new Set((n.marks ?? []).map((m) => m.type));
     const link = n.marks?.find((m) => m.type === "link")?.attrs?.href as string | undefined;
     const style = {
-      fontFamily: marks.has("bold") && marks.has("italic") ? "Helvetica-BoldOblique" : marks.has("bold") ? "Helvetica-Bold" : marks.has("italic") ? "Helvetica-Oblique" : undefined,
+      fontWeight: marks.has("bold") ? 600 : undefined,
+      // The name-safe font has no slanted letters. Helvetica's is used where it can write every letter.
+      fontFamily: marks.has("italic") && PLAIN.test(n.text ?? "") ? (marks.has("bold") ? "Helvetica-BoldOblique" : "Helvetica-Oblique") : undefined,
       textDecoration: marks.has("underline") ? ("underline" as const) : marks.has("strike") ? ("line-through" as const) : undefined,
     };
     if (link && /^https?:\/\//.test(link)) {
@@ -100,6 +108,7 @@ function blocks(nodes: RichNode[] | undefined, key = "b"): ReactNode[] {
     const k = `${key}-${i}`;
     switch (n.type) {
       case "heading":
+        if (hasArabic(flat(n))) return <Passage key={k} text={flat(n)} style={{ fontSize: 13, lineHeight: 1.45, marginTop: 12, marginBottom: 4 }} />;
         return (
           <Text key={k} style={Number(n.attrs?.level) <= 2 ? s.h2 : s.h3}>
             {inline(n.content, k)}
@@ -127,6 +136,7 @@ function blocks(nodes: RichNode[] | undefined, key = "b"): ReactNode[] {
         return <View key={k} style={{ borderBottom: `1 solid ${LINE}`, marginVertical: 8 }} />;
       case "paragraph":
       default:
+        if (hasArabic(flat(n))) return <Passage key={k} text={flat(n)} style={{ ...BODY, marginBottom: 7 }} />;
         return n.content?.length ? (
           <Text key={k} style={s.p}>
             {inline(n.content, k)}
@@ -164,7 +174,7 @@ function Photos({ entry, images }: { entry: ComposedEntry; images: Map<string, P
                 <Text>Photo available in SCOS</Text>
               </View>
             )}
-            {img.caption ? <Text style={s.caption}>{img.caption}</Text> : null}
+            {img.caption ? <Passage text={img.caption} style={{ fontSize: 8.5, lineHeight: 1.45, color: MUTED, marginTop: 3 }} /> : null}
           </View>
         );
       })}
@@ -181,10 +191,10 @@ function EntryBlock({ entry, images, anchor }: { entry: ComposedEntry; images: M
   ].filter(Boolean);
   return (
     <View style={s.entry} id={anchor ?? entry.anchor}>
-      <Text style={s.h3}>{entry.title}</Text>
+      {hasArabic(entry.title) ? <PersonName name={entry.title} style={{ fontSize: 11.5, lineHeight: 1.45, marginTop: 10, marginBottom: 3 }} /> : <Text style={s.h3}>{entry.title}</Text>}
       {metaBits.length ? <Text style={s.meta}>{metaBits.join(" · ")}</Text> : null}
-      {entry.description ? <Text style={s.p}>{entry.description}</Text> : null}
-      <Text style={s.meta}>With {entry.people.map((p) => p.name).join(", ")}</Text>
+      {entry.description ? <Passage text={entry.description} style={{ ...BODY, marginBottom: 7 }} /> : null}
+      <PersonName name={`With ${entry.people.map((p) => p.name).join(", ")}`} style={{ fontSize: 9, lineHeight: 1.45, color: MUTED, marginBottom: 6 }} />
       <Photos entry={entry} images={images} />
       {entry.withheldImages ? (
         <Text style={s.caption}>
@@ -270,7 +280,7 @@ function SectionBlock({ section, number, model, images }: { section: ComposedSec
       {section.source === "individual"
         ? section.groups.map((g) => (
             <View key={g.member.id} id={`${section.anchor}-${g.member.id.slice(0, 8)}`}>
-              <Text style={s.h2}>{g.member.name}</Text>
+              {hasArabic(g.member.name) ? <PersonName name={g.member.name} style={{ fontSize: 13, lineHeight: 1.45, marginTop: 14, marginBottom: 4 }} /> : <Text style={s.h2}>{g.member.name}</Text>}
               {g.entries.map((e) => (
                 <EntryBlock key={e.id} entry={e} images={images} />
               ))}
@@ -286,7 +296,9 @@ function SectionBlock({ section, number, model, images }: { section: ComposedSec
           </View>
           {model.credits.map((c) => (
             <View key={c.id} style={s.tr}>
-              <Text style={{ flex: 1 }}>{c.name}</Text>
+              <View style={{ flex: 1 }}>
+                <PersonName name={c.name} style={BODY} />
+              </View>
               <Text style={{ width: 70, textAlign: "right" }}>{c.authored}</Text>
               <Text style={{ width: 70, textAlign: "right" }}>{c.tagged}</Text>
             </View>
@@ -334,11 +346,11 @@ function ReportDocument({ input, pages, record }: { input: AwarenessPdfInput; pa
             <Text style={s.coverKicker}>IOU Student Committee · Awareness Month</Text>
             <Text style={s.coverTitle}>{model.committeeName}</Text>
             <Text style={s.coverSub}>{model.cycleTitle}</Text>
-            {model.theme ? <Text style={[s.coverSub, { fontSize: 12 }]}>Theme: {model.theme}</Text> : null}
+            {model.theme ? <PersonName name={`Theme: ${model.theme}`} style={{ fontSize: 12, lineHeight: 1.45, color: MUTED, marginTop: 10 }} /> : null}
           </View>
           <View style={s.coverMeta}>
             <Text>Status: {input.status}</Text>
-            {input.approvedBy ? <Text>Approved for submission by {input.approvedBy}</Text> : null}
+            {input.approvedBy ? <PersonName name={`Approved for submission by ${input.approvedBy}`} style={{ fontSize: 10, lineHeight: 1.45, color: MUTED }} /> : null}
             <Text>Generated {input.generatedAt} from evidence recorded in SCOS</Text>
           </View>
         </View>
@@ -359,7 +371,7 @@ function ReportDocument({ input, pages, record }: { input: AwarenessPdfInput; pa
               </Link>
               {t.children.slice(0, 12).map((c) => (
                 <View key={c.anchor} style={s.tocChild}>
-                  <Text>{c.title}</Text>
+                  <PersonName name={c.title} style={{ fontSize: 9, lineHeight: 1.45, color: MUTED }} />
                 </View>
               ))}
               {t.children.length > 12 ? (

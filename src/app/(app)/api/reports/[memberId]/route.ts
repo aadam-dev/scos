@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { getReportContext } from "@/actions/reports";
+import { titleFor } from "@/lib/shell";
+import { fileSlug } from "@/lib/utils";
 import { buildCommunityServiceReport } from "@/lib/pdf/community-service-report";
 
 type RouteParams = {
@@ -16,52 +18,34 @@ export async function GET(_req: Request, { params }: RouteParams) {
     return NextResponse.json({ message: "Report not available." }, { status: 403 });
   }
 
-  const semesterStart = report.committee?.semester_start
-    ? new Date(report.committee.semester_start).getTime()
-    : null;
-  const semesterEnd = report.committee?.semester_end
-    ? new Date(report.committee.semester_end).getTime()
-    : null;
+  const { profile, committee, stats } = report;
+  const from = committee?.semester_start ?? null;
+  const to = committee?.semester_end ?? null;
   const activities = report.activities
-    .map((row) => {
-      const activity = Array.isArray(row.activities) ? row.activities[0] : row.activities;
-      return {
-        date: String(activity?.date ?? ""),
-        title: String(activity?.title ?? "Activity"),
-        category: String(activity?.category ?? ""),
-        location: String(activity?.location ?? ""),
-        participationType: String(activity?.participation_type ?? ""),
-        hours: Number(row.claimed_minutes ?? row.approved_minutes ?? 0) / 60,
-      };
+    .flatMap((row) => {
+      const a = Array.isArray(row.activities) ? row.activities[0] : row.activities;
+      if (!a || (from && a.date < from) || (to && a.date > to)) return [];
+      return [{ date: a.date, title: a.title, category: a.category, location: a.location, virtual: a.participation_type === "virtual", stage: a.lifecycle_status, minutes: Number(row.claimed_minutes ?? 0) }];
     })
-    .filter((activity) => {
-      if (!semesterStart || !semesterEnd || !activity.date) return true;
-      const activityTime = new Date(activity.date).getTime();
-      return activityTime >= semesterStart && activityTime <= semesterEnd;
-    });
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   const pdf = await buildCommunityServiceReport({
-    memberName: report.profile.full_name,
-    memberRole: report.profile.role,
-    joinedDate: report.profile.joined_date,
-    committeeName: report.committee?.name ?? "Committee",
-    committeeLocation: report.committee?.location ?? "",
-    reportPeriod:
-      report.committee?.semester_start && report.committee?.semester_end
-        ? `${report.committee.semester_start} to ${report.committee.semester_end}`
-        : "Current semester",
-    attendanceRate: Number(report.stats?.attendance_rate ?? 0),
-    totalHours: Number(report.stats?.total_hours ?? 0),
-    memberStatus: String(report.stats?.member_status ?? "inactive"),
-    chairName: report.committee?.chair_name ?? "Chair",
-    secretaryName: report.committee?.secretary_name ?? "Secretary",
+    memberName: profile.full_name,
+    position: titleFor({ ...profile, platform_role: "member" }, null),
+    joined: profile.joined_date,
+    committeeName: committee?.name ?? "Student Committee",
+    periodStart: from,
+    periodEnd: to,
+    attendanceRate: Number(stats?.attendance_rate ?? 0),
+    chairName: committee?.chair_name || null,
+    secretaryName: committee?.secretary_name || null,
     activities,
   });
 
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="community-service-${memberId}.pdf"`,
+      "Content-Disposition": `attachment; filename="${fileSlug("scos-service-report", profile.full_name)}.pdf"`,
     },
   });
 }

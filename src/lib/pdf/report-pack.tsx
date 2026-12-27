@@ -1,6 +1,8 @@
 import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { ReactNode } from "react";
 import { hours, monthName, plural, shortDate } from "@/lib/dates";
+import { NAME_SAFE } from "@/lib/pdf/fonts";
+import { PersonName } from "@/lib/pdf/person-name";
 import { PACK_NOTES, periodText, shortName, type ReportPack } from "@/lib/report-pack-model";
 import { pct, STANDING_RULES } from "@/lib/standing";
 
@@ -15,21 +17,21 @@ const TONE = { well: "#1c7a45", watch: "#9a5b00", quiet: "#b3261e", not_started:
 
 const s = StyleSheet.create({
   // No lineHeight here: on a page it makes react-pdf drop everything pinned to the bottom, so `body` sets it.
-  page: { paddingTop: 52, paddingBottom: 56, paddingHorizontal: 48, fontSize: 10, color: INK, fontFamily: "Helvetica" },
+  page: { paddingTop: 52, paddingBottom: 56, paddingHorizontal: 48, fontSize: 10, color: INK, fontFamily: NAME_SAFE },
   header: { position: "absolute", top: 24, left: 48, right: 48, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
   footer: { position: "absolute", bottom: 26, left: 48, right: 48, flexDirection: "row", justifyContent: "space-between", fontSize: 8, color: MUTED },
   // lineHeight is worked out from this box's own fontSize and handed down, so both are needed.
   body: { fontSize: 10, lineHeight: 1.45 },
-  cover: { fontSize: 10, color: INK, fontFamily: "Helvetica" },
+  cover: { fontSize: 10, color: INK, fontFamily: NAME_SAFE },
   coverBand: { backgroundColor: NAVY, color: "#ffffff", height: 430, paddingHorizontal: 48, paddingTop: 56, paddingBottom: 40, justifyContent: "space-between" },
   kicker: { fontSize: 11 },
-  coverTitle: { fontSize: 44, fontFamily: "Helvetica-Bold", lineHeight: 1.1 },
+  coverTitle: { fontSize: 44, fontWeight: 600, lineHeight: 1.1 },
   coverSub: { fontSize: 15, marginTop: 12 },
   coverFigures: { flexDirection: "row", paddingHorizontal: 48, paddingTop: 40 },
   coverFigure: { width: "33.33%", paddingRight: 12 },
   coverMeta: { position: "absolute", bottom: 48, left: 48, right: 48, fontSize: 10, color: MUTED, borderTop: `1 solid ${LINE}`, paddingTop: 12 },
-  h1: { fontSize: 18, fontFamily: "Helvetica-Bold", marginBottom: 8, lineHeight: 1.2 },
-  h2: { fontSize: 12, fontFamily: "Helvetica-Bold", marginTop: 18, marginBottom: 6 },
+  h1: { fontSize: 18, fontWeight: 600, marginBottom: 8, lineHeight: 1.2 },
+  h2: { fontSize: 12, fontWeight: 600, marginTop: 18, marginBottom: 6 },
   lead: { fontSize: 11, marginBottom: 4 },
   muted: { fontSize: 9, color: MUTED },
   figures: { flexDirection: "row", flexWrap: "wrap", marginTop: 12, borderTop: `1 solid ${LINE}` },
@@ -39,7 +41,7 @@ const s = StyleSheet.create({
   tr: { flexDirection: "row", alignItems: "flex-start", borderBottom: `1 solid ${LINE}`, paddingVertical: 5 },
   cell: { fontSize: 8.5, paddingRight: 6 },
   right: { textAlign: "right" },
-  bold: { fontFamily: "Helvetica-Bold" },
+  bold: { fontWeight: 600 },
   bar: { height: 9, backgroundColor: BLUE, borderRadius: 1.5 },
   note: { flexDirection: "row", marginBottom: 5 },
 });
@@ -161,7 +163,7 @@ function PackDocument({ pack, preparedBy, generatedAt }: PackPdfInput) {
           ))}
         </View>
         <View style={s.coverMeta}>
-          <Text>Prepared by {preparedBy}, IOU SC Officer</Text>
+          <PersonName name={`Prepared by ${preparedBy}, IOU SC Officer`} style={{ fontSize: 10, lineHeight: 1.3, color: MUTED }} />
           <Text style={{ marginTop: 4 }}>Made on {generatedAt} from the committees&apos; own records in SCOS</Text>
         </View>
       </Page>
@@ -212,7 +214,7 @@ function PackDocument({ pack, preparedBy, generatedAt }: PackPdfInput) {
                   <Text style={s.bold}>{shortName(row.name)}</Text>
                   {row.country ? <Text style={{ color: MUTED }}>{row.country}</Text> : null}
                 </View>,
-                <Text key="s" style={{ color: TONE[standing.key], fontFamily: "Helvetica-Bold" }}>
+                <Text key="s" style={{ color: TONE[standing.key], fontWeight: 600 }}>
                   {standing.label}
                 </Text>,
                 num(row.members),

@@ -9,7 +9,7 @@ export async function getReportContext(memberId: string) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("id, full_name, role, joined_date, committee_id")
+    .select("id, full_name, role, position, joined_date, committee_id")
     .eq("id", memberId)
     .single();
 

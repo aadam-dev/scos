@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { dayTime, plainDate } from "@/lib/dates";
+import { fileSlug } from "@/lib/utils";
 import { requireProfile } from "@/lib/profile";
 import { buildMeetingMinutesPdf } from "@/lib/pdf/meeting-minutes-report";
 import type { StructuredMinutes } from "@/lib/meeting-minutes";
@@ -58,16 +60,16 @@ export async function GET(_req: Request, { params }: RouteParams) {
   const pdf = await buildMeetingMinutesPdf({
     committeeName: committee?.name ?? "Student Committee",
     meetingTitle: meeting.title,
-    scheduledAt: new Date(meeting.scheduled_at).toLocaleString(),
+    scheduledAt: dayTime(meeting.scheduled_at),
     location: meeting.location,
-    publishedAt: new Date(minutes.published_at).toLocaleString(),
+    publishedAt: plainDate(minutes.published_at),
     secretaryName: secretary?.full_name ?? "Secretary",
     attendees: attendeeNames,
     summary: minutes.summary ?? "",
     structured,
   });
 
-  const filename = `meeting-minutes-${meeting.id.slice(0, 8)}.pdf`;
+  const filename = `${fileSlug("scos-minutes", meeting.title)}-${meeting.scheduled_at.slice(0, 10)}.pdf`;
 
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
