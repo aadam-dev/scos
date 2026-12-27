@@ -20,6 +20,7 @@ const PUBLIC_PREFIXES = [
   "/demo",
   "/impact",
   "/map",
+  "/verify",
 ];
 const MEMBERSHIP_PATHS = ["/membership"];
 

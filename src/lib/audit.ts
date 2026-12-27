@@ -23,8 +23,6 @@ export type AuditAction =
   | "export.meeting_ics"
   | "export.meeting_attendance"
   | "export.audit"
-  | "certificate.issue"
-  | "certificate.verify"
   | "notification.send"
   | "term.rollover"
   | "term.close"

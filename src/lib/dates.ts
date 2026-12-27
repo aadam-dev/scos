@@ -7,6 +7,8 @@ const at = (v: string | Date) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/
 
 export const shortDate = (v: string | Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: TZ }).format(at(v));
 export const longDate = (v: string | Date) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: TZ }).format(at(v));
+/** "5 December 2026", for documents. */
+export const plainDate = (v: string | Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: TZ }).format(at(v));
 export const dayTime = (v: string | Date) =>
   new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: TZ }).format(at(v));
 export const monthName = (v: string | Date) => new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: TZ }).format(at(v));

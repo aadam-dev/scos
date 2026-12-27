@@ -53,6 +53,10 @@ const LEDGER_WRITERS: Actor[] = ["chair", "secretary", "treasurer"];
 const LEDGER_READERS: Actor[] = ["officer", "chair", "secretary", "treasurer"];
 
 const RULES: Rule[] = [
+  // certificates: read only, with no write rule for anyone. Issuing, checking and withdrawing go through database functions.
+  { table: "certificates", op: "select", when: "own row", allow: SIGNED_IN },
+  { table: "certificates", op: "select", when: "someone else's row", allow: MANAGERS },
+
   // events
   { table: "events", op: "select", when: "published", allow: ALL },
   { table: "events", op: "select", when: "draft", allow: MANAGERS, note: "managers see drafts" },
@@ -149,6 +153,10 @@ describe("RLS policy matrix (documented expectations)", () => {
     expect(rule("events", "select", "draft").allow).not.toContain("anon");
   });
 
+  it("lets nobody write a certificate directly, not even an officer", () => {
+    expect(RULES.filter((r) => r.table === "certificates" && r.op !== "select")).toEqual([]);
+  });
+
   it("never grants anon access to finance, reports, invites or audit tables", () => {
     const sensitive = new Set([
       "finance_entries",
@@ -156,6 +164,7 @@ describe("RLS policy matrix (documented expectations)", () => {
       "officer_invites",
       "committee_invites",
       "audit_log",
+      "certificates",
     ]);
     expect(RULES.filter((r) => sensitive.has(r.table) && r.allow.includes("anon"))).toEqual([]);
   });

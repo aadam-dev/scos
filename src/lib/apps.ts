@@ -141,6 +141,7 @@ export const APPS: AppDef[] = [
       { href: "/reports", label: "My reports", keywords: ["certificate", "export", "pdf"] },
       { href: "/admin/activities", label: "Review logs", group: "manage", badge: "toReview", visible: admin, keywords: ["approve", "approvals"] },
       { href: "/admin/reports", label: "Committee reports", group: "manage", visible: admin, keywords: ["logbook export", "excel"] },
+      { href: "/admin/certificates", label: "Certificates", group: "manage", visible: admin, keywords: ["withdraw", "verify", "check code"] },
     ],
   },
   {
@@ -261,6 +262,7 @@ export const APPS: AppDef[] = [
       { href: "/officer/committees", label: "Committees", keywords: ["compare"] },
       { href: "/officer/trends", label: "Trends", keywords: ["charts", "semester"] },
       { href: "/officer/report", label: "Report pack", keywords: ["semester report", "export", "pdf", "excel", "download"] },
+      { href: "/officer/certificates", label: "Certificates", keywords: ["withdraw", "verify", "check code"] },
       { href: "/officer/audit", label: "Audit trail", keywords: ["history", "changes", "who", "export"] },
     ],
   },

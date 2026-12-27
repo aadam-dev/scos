@@ -149,7 +149,9 @@ test("member checks in although they said they couldn't come", async ({ browser 
   await expect
     .poll(async () => (await admin.from("attendance").select("status").eq("meeting_id", ids[0]).eq("member_id", aminaId).maybeSingle()).data?.status, { timeout: 15_000 })
     .toBe("present");
-  await page.goto("/meetings/calendar");
+  // The meeting is a few days ahead, which can be next month.
+  const { data: when } = await admin.from("meetings").select("scheduled_at").eq("id", ids[0]).single();
+  await page.goto(`/meetings/calendar?month=${when!.scheduled_at.slice(0, 7)}`);
   await expect(page.getByText(title).first()).toBeVisible();
   await page.context().close();
 });

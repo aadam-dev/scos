@@ -1,47 +1,31 @@
 import { NextResponse } from "next/server";
-import {
-  buildCertificatePdf,
-  certificateFileName,
-  certificateReference,
-} from "@/lib/certificates";
-import { getMySemesterStats } from "@/lib/data";
+import { issueCertificate } from "@/lib/certificate";
+import { certificateFileName, renderCertificatePdf } from "@/lib/pdf/certificate";
 import { requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
+export const runtime = "nodejs";
+
+const SAY = {
+  none: ["You can get a certificate once IOU has reviewed some of your hours this semester.", 400],
+  withdrawn: ["Your certificate was withdrawn. Ask your chair about it.", 409],
+  failed: ["The certificate could not be made. Try again.", 500],
+} as const;
+
+/** The signed-in member's own certificate. The database records it, and audits it, before the PDF is made. */
 export async function GET() {
-  const profile = await requireProfile();
-  const stats = await getMySemesterStats();
-  const hours = Number(stats.total_hours ?? 0);
-
-  if (hours <= 0) {
-    return NextResponse.json(
-      { error: "No approved hours yet. Log and get hours approved first." },
-      { status: 400 },
-    );
+  await requireProfile();
+  const issued = await issueCertificate(await createClient());
+  if (!issued.ok) {
+    const [message, status] = SAY[issued.why];
+    return NextResponse.json({ message }, { status });
   }
-
-  const supabase = await createClient();
-  const { data: committee } = await supabase
-    .from("committees")
-    .select("name")
-    .eq("id", profile.committee_id!)
-    .maybeSingle();
-
-  const issuedOn = new Date().toISOString().slice(0, 10);
-  const data = {
-    memberName: profile.full_name,
-    committeeName: committee?.name ?? "Student Committee",
-    hours,
-    issuedOn,
-    reference: certificateReference(profile.id, issuedOn, hours),
-  };
-
-  const pdf = await buildCertificatePdf(data);
-  return new NextResponse(Buffer.from(pdf), {
+  const pdf = await renderCertificatePdf(issued.certificate);
+  return new NextResponse(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${certificateFileName(data)}"`,
-      "Cache-Control": "no-store",
+      "Content-Disposition": `attachment; filename="${certificateFileName(issued.certificate)}"`,
+      "Cache-Control": "private, no-store",
     },
   });
 }

@@ -39,6 +39,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   "/reports": "Turn your logbook into a report for IOU. Pick the period, check the total, and download it.",
   "/admin/activities": "Your committee's logs, ready to check before they go to IOU. Look for missing evidence and mark logs as submitted once they are sent.",
   "/admin/reports": "Export the whole committee's logbook for a period, ready to send to IOU.",
+  "/admin/certificates": "Certificates your members have been issued, each with a code anyone can check. Withdraw one here if it should no longer be relied on.",
   "/meetings": "Meetings happening now, the ones waiting for your answer, and what is coming up. Say whether you can come in one tap.",
   "/meetings/calendar": "The same meetings laid out by month, so clashes and gaps are easy to see.",
   "/meetings/resolutions": "The register of what the committee has decided, with the meeting each decision came from.",
@@ -71,6 +72,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   "/officer/committees": "Compare committees on members, hours, meetings and Awareness Month. Sort by any column.",
   "/officer/trends": "How the programme moves over time: service hours, meetings and attendance, month by month.",
   "/officer/report": "The whole semester in one document: every committee's hours, attendance, standing and Awareness Month. Check it here, then download the PDF or the spreadsheet.",
+  "/officer/certificates": "Every certificate issued across the programme. Find one by name or code, open its check page, or withdraw it with a reason.",
   "/officer/audit": "Who changed what, and when, in every committee. Find a person, a committee or a period, then export what you see to Excel.",
 };
 

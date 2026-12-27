@@ -81,8 +81,10 @@ export default function PrivacyPage() {
             <p className="text-ink-600 leading-relaxed">
               We do not sell your personal information. Committee data is shared only with:
               (a) other members of your own committee based on their role permissions,
-              (b) IOU officials when official reports are submitted, and (c) service
-              providers necessary for platform operation (e.g., Supabase, Google).
+              (b) IOU officials when official reports are submitted, (c) service
+              providers necessary for platform operation (e.g., Supabase, Google), and
+              (d) anyone you give a certificate to: its code opens a page showing your name,
+              committee, hours and semester.
             </p>
           </section>
 

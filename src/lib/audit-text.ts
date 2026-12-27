@@ -49,7 +49,7 @@ export interface AuditLine {
 /* ── Areas ─────────────────────────────────────────────────────────────── */
 
 export const AREAS = {
-  logbook: { label: "Logbook", types: ["activities", "activity_participants", "activity_media"] },
+  logbook: { label: "Logbook", types: ["activities", "activity_participants", "activity_media", "certificates"] },
   meetings: { label: "Meetings", types: ["meetings", "meeting", "meeting_minutes", "meeting_participants", "meeting_resolutions", "attendance"] },
   members: { label: "Members", types: ["profiles", "profile", "membership_requests", "committee_roster", "committee_invites", "officer_invites"] },
   awareness: { label: "Awareness Month", types: ["awareness_reports", "awareness_report", "awareness_report_versions", "awareness_cycles", "awareness_programme", "awareness_entries", "awareness_entry", "awareness_entry_members"] },
@@ -91,6 +91,7 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
   officer_notes: ["Note", "text"],
   chair_review_note: ["Chair's note", "text"],
   correction_reason: ["Reason", "text"],
+  withdrawn_reason: ["Reason", "text"],
   amount: ["Amount", "number"],
   currency: ["Currency", "text"],
   entry_type: ["Money", "word"],
@@ -119,7 +120,7 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
 const QUIET = new Set([
   "status", "membership_status", "internal_status", "approved_at", "approved_by", "submitted_at", "published_at", "prepared_by", "version", "reviewed_at", "reviewed_by", "submitted_to_iou_at", "exported_at", "opened_at",
   "closed_at", "session_expires_at", "cancelled_at", "chair_approved_by", "chair_approved_at", "pdf_document_id", "accepted_at", "claimed_at", "claimed_by", "marked_at", "marked_via", "source", "recorded_by", "corrected_at",
-  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode",
+  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by",
 ]);
 
 const REMINDERS = new Set(["reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on"]);
@@ -166,7 +167,7 @@ type Changes = Record<string, { from: unknown; to: unknown }>;
 const changesOf = (row: AuditRow) => (row.meta?.changes ?? {}) as Changes;
 const beforeOf = (row: AuditRow) => (row.meta?.before ?? {}) as Record<string, unknown>;
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-const NOTES = new Set(["return_note", "officer_notes", "chair_review_note", "cancelled_reason", "correction_reason"]);
+const NOTES = new Set(["return_note", "officer_notes", "chair_review_note", "cancelled_reason", "correction_reason", "withdrawn_reason"]);
 
 function changeDetails(row: AuditRow, people: People): string[] {
   const out: string[] = [];
@@ -211,6 +212,7 @@ const CREATE: Record<string, (c: Ctx) => Said> = {
   activities: ({ title }) => ({ did: "logged", record: title }),
   activity_participants: ({ who }) => ({ did: "added a person to a log:", record: who }),
   activity_media: ({ title }) => ({ did: "added evidence to", record: title, tone: "pos" }),
+  certificates: ({ who, self }) => (self ? { did: "was issued a certificate", tone: "pos" } : { did: "issued a certificate to", record: who, tone: "pos" }),
   attendance: ({ who, title, self }) => (self ? { did: "checked in to", record: title, tone: "pos" } : { did: "recorded attendance for", record: who }),
   meetings: ({ title }) => ({ did: "scheduled a meeting:", record: title }),
   meeting_participants: ({ who }) => ({ did: "invited", record: who }),
@@ -321,6 +323,9 @@ function say(row: AuditRow, people: People): Said {
     if (to === "submitted_to_iou") return { did: "marked as sent to IOU:", record, tone: "brand", details: rest };
     if (to === "iou_reviewed") return { did: "marked as reviewed by IOU:", record, tone: "pos", details: rest };
     return { did: "moved on a log:", record, details };
+  }
+  if (type === "certificates" && changes.withdrawn_at) {
+    return changes.withdrawn_at.to ? { did: "withdrew the certificate of", record: ctx.who, tone: "neg", details } : { did: "restored the certificate of", record: ctx.who, tone: "pos", details };
   }
   if (type === "documents" && changes.deleted_at?.to) return { did: "removed a file:", record, tone: "warn", details };
   if (type === "meeting_participants" && changes.rsvp && ctx.self) {

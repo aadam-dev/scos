@@ -50,6 +50,7 @@ export type NotifyEvent =
   | { kind: "event.published"; committeeId: string | null; eventId: string; title: string; when: string }
   | { kind: "event.cancelled"; committeeId: string | null; eventId: string; title: string }
   | { kind: "membership.requested"; committeeId: string; applicantName: string }
+  | { kind: "certificate.changed"; committeeId: string; memberId: string; withdrawn: boolean; reason: string | null }
   | { kind: "membership.decided"; committeeId: string; memberId: string; approved: boolean }
   | { kind: "awareness.cycle_opened"; cycleId: string; title: string; due: string }
   | { kind: "awareness.due"; committeeId: string; title: string; daysLeft: number }
@@ -307,6 +308,18 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         body: "Review the request in Members.",
         href: "/admin/members",
         committeeId: event.committeeId,
+      };
+    case "certificate.changed":
+      return {
+        ...base,
+        audience: "member",
+        category: "record",
+        type: event.withdrawn ? "certificate_withdrawn" : "certificate_restored",
+        title: event.withdrawn ? "Your certificate was withdrawn" : "Your certificate was restored",
+        body: event.withdrawn ? `Reason: ${event.reason ?? "none given"}. Anyone who checks its code will see that it no longer stands.` : "Anyone who checks its code will see that it is genuine again.",
+        href: "/reports",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
       };
     case "membership.decided":
       return {

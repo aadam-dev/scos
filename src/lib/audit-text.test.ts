@@ -104,6 +104,18 @@ describe("audit wording", () => {
   });
 });
 
+describe("certificates in the audit trail", () => {
+  const row = { id: "1", created_at: "2026-12-27T10:00:00Z", actor_id: "k", committee_id: "c", entity_type: "certificates", entity_id: "x", parent_type: null, parent_id: null, subject_id: "a" };
+  const people = new Map([["k", { name: "Kwame", officer: false }], ["a", { name: "Amina", officer: false }]]);
+  it("says who withdrew whose, and why", () => {
+    const [line] = toLines([{ ...row, action: "update", meta: { changes: { withdrawn_at: { from: null, to: "2026-12-27" }, withdrawn_by: { from: null, to: "k" }, withdrawn_reason: { from: null, to: "Wrong hours" } } } }], people);
+    expect(line).toMatchObject({ actor: "Kwame", did: "withdrew the certificate of", record: "Amina", details: ["Reason: Wrong hours"], tone: "neg" });
+  });
+  it("reads naturally when a member gets their own", () => {
+    expect(toLines([{ ...row, actor_id: "a", action: "create", meta: { title: null } }], people)[0]).toMatchObject({ actor: "Amina", did: "was issued a certificate", record: null });
+  });
+});
+
 describe("audit filters", () => {
   it("drops anything that is not a real filter value", () => {
     expect(readFilters({ area: "toString", committee: "1 or 1=1", from: "2026-13-45", to: "yesterday", who: "  Ama  " })).toEqual({ area: null, committee: null, who: "Ama", from: null, to: null });

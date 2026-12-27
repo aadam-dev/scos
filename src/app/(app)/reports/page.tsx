@@ -2,18 +2,20 @@ import { Award, FileSpreadsheet, FileText } from "lucide-react";
 import { ButtonLink, DataTable, Metric, MetricGroup, PageHeader, Section, TwoColumn } from "@/components/workspace";
 import { getMySemesterStats } from "@/lib/data";
 import { hours, shortDate } from "@/lib/dates";
+import { myCertificate } from "@/lib/certificate";
 import { myLogs } from "@/lib/home";
 import { requireProfile } from "@/lib/profile";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "My reports | SCOS" };
 
 export default async function ReportsPage() {
   const profile = await requireProfile();
-  const [stats, logs] = await Promise.all([getMySemesterStats(), myLogs(profile.id)]);
+  const [stats, logs, certificate] = await Promise.all([getMySemesterStats(), myLogs(profile.id), createClient().then((s) => myCertificate(s, profile))]);
   const files = [
-    { icon: <FileText />, title: "Community service report", text: "Your logbook on letterhead, with a running total and lines for the chair and secretary to sign.", href: `/api/reports/${profile.id}`, label: "Download PDF" },
-    { icon: <Award />, title: "Certificate", text: "A one-page record of the hours you gave this semester.", href: "/api/exports/certificate", label: "Download PDF" },
-    { icon: <FileSpreadsheet />, title: "Logbook spreadsheet", text: "Every entry in Excel, for your own records.", href: "/api/exports/individual-logbook", label: "Download Excel" },
+    { icon: <FileText />, title: "Community service report", text: "Your logbook on letterhead, with a running total and lines for the chair and secretary to sign.", href: `/api/reports/${profile.id}`, label: "Download PDF", check: null },
+    { icon: <Award />, title: "Certificate", text: certificate.text, href: certificate.ready ? "/api/exports/certificate" : null, label: "Download PDF", check: certificate.code },
+    { icon: <FileSpreadsheet />, title: "Logbook spreadsheet", text: "Every entry in Excel, for your own records.", href: "/api/exports/individual-logbook", label: "Download Excel", check: null },
   ];
   return (
     <>
@@ -51,9 +53,18 @@ export default async function ReportsPage() {
                       <p className="text-[0.8125rem] text-ink-3">{f.text}</p>
                     </div>
                   </div>
-                  <ButtonLink href={f.href} prefetch={false} variant="secondary" size="sm" className="justify-self-start">
-                    {f.label}
-                  </ButtonLink>
+                  {f.href ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ButtonLink href={f.href} prefetch={false} variant="secondary" size="sm">
+                        {f.label}
+                      </ButtonLink>
+                      {f.check ? (
+                        <ButtonLink href={`/verify/${f.check}`} variant="quiet" size="sm">
+                          See its check page
+                        </ButtonLink>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

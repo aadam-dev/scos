@@ -22,6 +22,7 @@ const footerLinks = {
       { name: "About", href: "/about" },
       { name: "Features", href: "/features" },
       { name: "Help", href: "/help" },
+      { name: "Check a certificate", href: "/verify" },
       { name: "Contact", href: "/contact" },
     ],
   },
