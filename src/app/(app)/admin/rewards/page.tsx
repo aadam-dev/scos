@@ -1,4 +1,4 @@
-import { Gift } from "lucide-react";
+import { Check, Circle, Gift } from "lucide-react";
 import { confirmRewardItem } from "@/actions/requests";
 import { ActionForm } from "@/components/ui/action-form";
 import { EmptyState, PageHeader, Section, WButton } from "@/components/workspace";
@@ -23,7 +23,7 @@ export default async function AdminRewardsPage() {
   );
   return (
     <>
-      <PageHeader title="Member rewards" description="SCOS counts meetings and hours. You confirm the three things only people can judge, so your members can ask IOU for their rewards." />
+      <PageHeader title="Member rewards" description="SCOS counts meetings and hours. Tap to confirm the three things only people can judge, and tap again to take it back." />
       <Section id="members" title="Your members" description={plural(people.length, "active member")}>
         {people.length ? (
           <ul className="divide-y divide-line">
@@ -40,7 +40,7 @@ export default async function AdminRewardsPage() {
                         return (
                           <ActionForm key={c.key} action={confirmRewardItem}>
                             <input type="hidden" name="profileId" value={id} /><input type="hidden" name="stage" value={stage.stage} /><input type="hidden" name="item" value={c.key} /><input type="hidden" name="yes" value={yes ? "no" : "yes"} />
-                            <WButton type="submit" size="sm" variant={yes ? "secondary" : "quiet"} aria-pressed={yes} aria-label={`${c.label}: ${full_name}`}>{yes ? "✓ " : ""}{c.label}</WButton>
+                            <WButton type="submit" size="sm" variant="secondary" className={yes ? "border-transparent bg-brand-soft text-brand-strong hover:bg-brand-soft" : undefined} aria-pressed={yes} aria-label={`${c.label}: ${full_name}`}>{yes ? <Check aria-hidden /> : <Circle aria-hidden className="text-ink-3" />}{c.label}</WButton>
                           </ActionForm>
                         );
                       })}

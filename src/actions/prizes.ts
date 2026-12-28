@@ -23,9 +23,9 @@ function answer(error: DbError, done: string, failed: string): ActionResult {
   return { ok: true, message: done };
 }
 
-interface AwardRow { committee_id: string; profile_id: string | null; place: number; options: string[]; choice: string | null; awareness_judging: { cycle_id: string } | null }
+interface AwardRow { committee_id: string; profile_id: string | null; place: number; options: string[]; choice: string | null; cycle_id: string }
 const readAward = async (db: Awaited<ReturnType<typeof createClient>>, award: string) =>
-  (await db.from("prize_awards").select("committee_id, profile_id, place, options, choice, awareness_judging(cycle_id)").eq("id", award).maybeSingle()).data as unknown as AwardRow | null;
+  (await db.from("prize_awards").select("committee_id, profile_id, place, options, choice, cycle_id").eq("id", award).maybeSingle()).data as unknown as AwardRow | null;
 
 export async function savePrizes(judgingId: string, prizes: unknown): Promise<ActionResult> {
   const judging = id.safeParse(judgingId);
@@ -47,7 +47,7 @@ export async function namePrizeMember(f: FormData): Promise<ActionResult> {
   const result = answer(error, input.data.person ? "Named. They have been told." : "Name removed.", "That couldn't be saved. Try again.");
   if (result.ok && input.data.person) {
     const a = await readAward(db, input.data.award);
-    if (a?.awareness_judging) await notify(db, { kind: "prize.named", committeeId: a.committee_id, memberId: input.data.person, cycleId: a.awareness_judging.cycle_id, place: a.place, choose: a.options.length > 1 });
+    if (a) await notify(db, { kind: "prize.named", committeeId: a.committee_id, memberId: input.data.person, cycleId: a.cycle_id, place: a.place, choose: a.options.length > 1 });
   }
   return result;
 }
@@ -70,7 +70,7 @@ export async function movePrize(f: FormData): Promise<ActionResult> {
   const result = answer(error, { named: "Opened again, so it can be changed.", confirmed: "Confirmed.", sent: "Marked as sent to IOU.", given: "Marked as given." }[to], "That didn't go through. Try again.");
   if (result.ok && to !== "named") {
     const a = await readAward(db, award);
-    if (a?.profile_id && a.choice && a.awareness_judging) await notify(db, { kind: "prize.moved", committeeId: a.committee_id, memberId: a.profile_id, cycleId: a.awareness_judging.cycle_id, prize: optionText(a.choice), to });
+    if (a?.profile_id && a.choice) await notify(db, { kind: "prize.moved", committeeId: a.committee_id, memberId: a.profile_id, cycleId: a.cycle_id, prize: optionText(a.choice), to });
   }
   return result;
 }

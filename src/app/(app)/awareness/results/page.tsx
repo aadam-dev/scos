@@ -32,8 +32,9 @@ export default async function AwarenessResultsPage({ searchParams }: PageProps<"
   const out = maxTotal(r.criteria);
 
   // A chair or secretary sees all of the committee's prizes. Anyone else sees only their own.
-  const { data: judging } = await supabase.from("prize_awards").select(`${AWARD_COLUMNS}, awareness_judging!inner(cycle_id)`).eq("awareness_judging.cycle_id", r.cycle_id).eq("committee_id", profile.committee_id ?? "00000000-0000-0000-0000-000000000000");
-  const awards = (judging ?? []) as unknown as Award[];
+  const { data: prizes, error: unread } = await supabase.from("prize_awards").select(AWARD_COLUMNS).eq("cycle_id", r.cycle_id).eq("committee_id", profile.committee_id ?? "00000000-0000-0000-0000-000000000000");
+  if (unread) throw new Error("The prizes could not be read.");
+  const awards = prizes as unknown as Award[];
   const naming = profile.role === "chair" && awards.some((a) => a.part === "member" && a.status === "named");
   const { data: people } = naming
     ? await supabase.from("profiles").select("id, full_name").eq("committee_id", profile.committee_id!).eq("membership_status", "active").neq("role", "chair").order("full_name")

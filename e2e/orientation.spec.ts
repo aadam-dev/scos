@@ -75,7 +75,8 @@ test("an officer runs an All Rep meeting and a member checks in with the code", 
   const { data: m } = await admin.from("rep_meetings").select("id, rep_meeting_codes(code)").eq("title", title).single();
   const codes = m!.rep_meeting_codes as unknown as { code: string } | { code: string }[];
   const code = Array.isArray(codes) ? codes[0]!.code : codes.code;
-  await expect(row.getByText(code)).toBeVisible();
+  const shown = code.replace(/(.{4})/, "$1 ");
+  await expect(row.getByText(shown)).toBeVisible();
 
   const member = await persona(browser, "Amina");
   await member.goto("/meetings/all-rep");
@@ -83,7 +84,7 @@ test("an officer runs an All Rep meeting and a member checks in with the code", 
   await mine.getByLabel("Code on the screen").fill("WRONG1");
   await mine.getByRole("button", { name: "Check in" }).click();
   await expect(member.getByRole("alert").first()).toBeVisible({ timeout: 20_000 });
-  await mine.getByLabel("Code on the screen").fill(code.toLowerCase());
+  await mine.getByLabel("Code on the screen").fill(shown.toLowerCase());
   await mine.getByRole("button", { name: "Check in" }).click();
   await expect(mine.getByText("You're checked in")).toBeVisible({ timeout: 20_000 });
 });

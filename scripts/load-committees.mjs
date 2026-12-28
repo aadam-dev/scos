@@ -63,7 +63,7 @@ ${list.flatMap((c) => c.contacts.map((p) => `(${[c.slug, p.name, p.title, p.emai
 insert into public.committees (slug, name, city, country, country_code, lat, lon, area, branch, location, chair_name, secretary_name, semester_start, semester_end, status, is_public, is_active, is_placeholder)
 select i.slug, i.name, i.city, i.country, i.country_code, i.lat, i.lon, i.area, i.branch, i.city || ', ' || i.country, 'TBD', 'TBD', d.semester_start, d.semester_end, 'active', true, true, true
 from incoming i cross join (select semester_start, semester_end from public.committees group by 1, 2 order by count(*) desc, 1 desc limit 1) d
-on conflict (slug) do update set name = excluded.name, country = excluded.country, country_code = excluded.country_code, area = excluded.area, branch = excluded.branch, is_public = true, is_active = true, status = 'active';
+on conflict (slug) where slug is not null do update set name = excluded.name, country = excluded.country, country_code = excluded.country_code, area = excluded.area, branch = excluded.branch, is_public = true, is_active = true, status = 'active';
 insert into public.committee_contacts (committee_id, full_name, title, email)
 select c.id, p.full_name, p.title, p.email from people_in p join public.committees c on c.slug = p.slug
 on conflict (committee_id, email) do update set full_name = excluded.full_name, title = excluded.title;

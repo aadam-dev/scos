@@ -33,12 +33,15 @@ declare t text;
 begin
   foreach t in array array['awareness_entries','awareness_report_sections','awareness_reports','awareness_cycles','event_rsvps','events','announcements',
     'outreach_follow_ups','outreach_contacts','outreach_visits','planning_items','meeting_resolutions','meeting_minutes','attendance','meeting_participants','meetings','activity_media','hours_log','activity_participants',
-    'activities','finance_entries','membership_requests','notifications']
+    'activities','finance_entries','membership_requests','notifications','officer_requests','rep_meetings','reward_claims']
   loop
     execute format('delete from public.%I where id::text like ''d3e0%%''', t);
   end loop;
   delete from public.awareness_report_sections where report_id::text like 'd3e0%';
   delete from public.audit_log where id::text like 'd3e0%';
+  delete from public.rep_attendance where meeting_id::text like 'd3e0%';
+  delete from public.rep_meeting_codes where meeting_id::text like 'd3e0%';
+  delete from public.reward_checks where profile_id::text like 'd3e0%' or profile_id in (select id from public.profiles where email like '%@demo.scos.app');
   -- What the migrations themselves did to the demo committees is not part of the story.
   delete from public.audit_log where entity_type = 'committees' and actor_id is null;
 end $$;
@@ -311,6 +314,34 @@ from public.awareness_reports r join c on c.id = r.committee_id, (values
   (8, 'recommendations', 'Recommendations', 'narrative', false, 'What the SC officers or next year''s committee should do.', 'A shared letter to schools from the university would save every committee a week.'),
   (9, 'credits', 'Contributors', 'credits', false, 'Everyone who added evidence or was tagged in it.', null)) s(pos, key, title, source, required, hint, words)
 where r.id::text like 'd3e0%';
+
+-- ── Requests to the officers, All Rep meetings and member rewards ────────────
+insert into public.officer_requests (id, committee_id, author_id, author_name, kind, title, details, amount, currency, needed_by, status, reply, decided_by, decided_at, created_at)
+select pg_temp.did('ask:' || t.k), p.committee, p.id, p.name, t.kind, t.title, t.details, t.amount, t.cur, current_date + t.due, t.status, t.reply,
+  case when t.reply is not null then (select id from p where platform = 'officer') end, case when t.reply is not null then now() - t.ago * interval '1 day' + interval '26 hours' end, now() - t.ago * interval '1 day'
+from (values
+  (1, 'Accra', 'chair', 'speaker', 'Speaker for our study evening', 'A lecturer from the nursing school would speak for 30 minutes about studying while working shifts. The talk is online and open to everyone.', null::numeric, null, 18, 'approved', 'Approved. Please send us the recording afterwards.', 9),
+  (2, 'Accra', 'chair', 'funding', 'Printing for the open day', '400 leaflets and two banners for the open day. The printer needs a week.', 850, 'GHS', 12, 'open', null, 2),
+  (3, 'Lagos', 'chair', 'idea', 'A shared list of radio stations', 'Three committees near us have been on local radio. A shared list of contacts would save everyone the first week of calls.', null, null, null, 'open', null, 1),
+  (4, 'Nairobi', 'secretary', 'issue', 'Two students can''t open their course', 'They paid on time and still see the payment page. Both have written to support and had no answer for a week.', null, null, null, 'open', null, 3)
+) t(k, city, role, kind, title, details, amount, cur, due, status, reply, ago) join p on p.city = t.city and p.role = t.role and p.platform <> 'officer';
+
+insert into public.rep_meetings (id, title, starts_at, link, agenda, created_by, opened_at, closed_at, created_at)
+select pg_temp.did('rep:' || k), title, at, 'https://meet.example.com/all-rep', agenda, (select id from p where platform = 'officer'), case when k = 1 then at end, case when k = 1 then at + interval '80 minutes' end, at - interval '16 days'
+from (values (1, 'First All Rep meeting', (current_date - 40)::timestamptz + interval '15 hours', 'The semester plan, and what each committee needs.'),
+  (2, 'Second All Rep meeting', (current_date + 13)::timestamptz + interval '15 hours', 'Awareness Month results, prizes and plans for next semester.')) v(k, title, at, agenda);
+insert into public.rep_meeting_codes (meeting_id, code) select pg_temp.did('rep:' || k), c from (values (1, 'KDM4WP7R'), (2, 'RTH7NB3X')) v(k, c);
+insert into public.rep_attendance (meeting_id, profile_id, committee_id, marked_at)
+select pg_temp.did('rep:1'), id, committee, (current_date - 40)::timestamptz + interval '15 hours' + n * interval '1 minute' from p
+where platform <> 'officer' and (email = 'amina.mensah@demo.scos.app' or role in ('chair', 'secretary') or pg_temp.r('rep' || id) < effort * 0.6);
+
+insert into public.reward_checks (profile_id, stage, item, confirmed_by, confirmed_at)
+select p.id, s, i, (select id from p ch where ch.committee = p.committee and ch.role = 'chair'), now() - interval '6 days'
+from p, (values (1, 'awareness'), (1, 'role'), (2, 'awareness')) v(s, i) where p.city = 'Accra' and p.platform <> 'officer' and p.role = 'member' and (p.email = 'amina.mensah@demo.scos.app' or p.n % 3 = 0);
+insert into public.reward_claims (id, profile_id, person_name, committee_id, stage, reward, half_year, status, claimed_at, moved_at)
+select pg_temp.did('claim:' || t.k), p.id, p.name, p.committee, t.stage, t.reward, public.half_year(current_date), t.status, now() - t.ago * interval '1 day', case when t.status <> 'claimed' then now() - (t.ago - 1) * interval '1 day' end
+from (values (1, 'Lagos', 2, 2, 'semester_25', 'claimed', 1), (2, 'Nairobi', 4, 1, 'id_card', 'claimed', 2), (3, 'Nairobi', 2, 2, 'ilm_50', 'confirmed', 6), (4, 'Kuala Lumpur', 2, 2, 'darussalam', 'sent', 12), (5, 'Lagos', 4, 1, 'office_365', 'given', 20)
+) t(k, city, n, stage, reward, status, ago) join p on p.city = t.city and p.n = t.n;
 
 -- ── People asking to join, and what the inbox holds ──────────────────────────
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data, confirmation_token, recovery_token, email_change, email_change_token_new)

@@ -59,7 +59,7 @@ export default async function OfficerAllRepPage() {
             <Section id="plan" title="Plan a meeting" description="Every member is told.">
               <ActionForm action={planRepMeeting} className="grid gap-4">
                 <Field id="title" label="Name"><Input id="title" name="title" required minLength={3} maxLength={160} defaultValue="All Rep meeting" /></Field>
-                <div className="grid grid-cols-2 gap-3"><Field id="date" label="Day"><Input id="date" name="date" type="date" required /></Field><Field id="time" label="Time (GMT)"><Input id="time" name="time" type="time" required /></Field></div>
+                <div className="grid gap-4 sm:max-lg:grid-cols-2"><Field id="date" label="Day"><Input id="date" name="date" type="date" required /></Field><Field id="time" label="Time (GMT)"><Input id="time" name="time" type="time" required /></Field></div>
                 <Field id="link" label="Link to join"><Input id="link" name="link" type="url" placeholder="https://" /></Field>
                 <Field id="agenda" label="What it covers"><Textarea id="agenda" name="agenda" rows={4} maxLength={4000} /></Field>
                 <WButton type="submit" className="justify-self-start">Plan the meeting</WButton>

@@ -46,6 +46,8 @@ alter table public.awareness_judging add constraint awareness_judging_prizes_ok 
 create table public.prize_awards (
   id uuid primary key default gen_random_uuid(),
   judging_id uuid not null references public.awareness_judging (id) on delete cascade,
+  -- Winners can't read the judging record, so the Awareness Month is kept here too.
+  cycle_id uuid not null references public.awareness_cycles (id) on delete cascade,
   report_id uuid not null,
   committee_id uuid not null references public.committees (id) on delete cascade,
   place integer not null,
@@ -101,22 +103,22 @@ end $$;
 /** Publishing a place in the top makes its awards. The chair's goes to whoever chairs the committee now. */
 create or replace function public.make_prize_awards()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare p jsonb; v_chair uuid; v_name text; v_options text[]; n int;
+declare p jsonb; v_cycle uuid; v_chair uuid; v_name text; v_options text[]; n int;
 begin
   if new.award is distinct from 'top' then return new; end if;
-  select x into p from public.awareness_judging g, jsonb_array_elements(g.prizes) x where g.id = new.judging_id and (x ->> 'place')::int = new.place;
+  select x, g.cycle_id into p, v_cycle from public.awareness_judging g, jsonb_array_elements(g.prizes) x where g.id = new.judging_id and (x ->> 'place')::int = new.place;
   if p is null then return new; end if;
   select array(select jsonb_array_elements_text(p -> 'chair')) into v_options;
   if cardinality(v_options) > 0 then
     select id, full_name into v_chair, v_name from public.profiles
     where committee_id = new.committee_id and role = 'chair' and membership_status = 'active' order by created_at limit 1;
-    insert into public.prize_awards (judging_id, report_id, committee_id, place, part, slot, options, profile_id, person_name, choice)
-    values (new.judging_id, new.report_id, new.committee_id, new.place, 'chair', 1, v_options, v_chair, v_name, case when cardinality(v_options) = 1 and v_chair is not null then v_options[1] end);
+    insert into public.prize_awards (judging_id, cycle_id, report_id, committee_id, place, part, slot, options, profile_id, person_name, choice)
+    values (new.judging_id, v_cycle, new.report_id, new.committee_id, new.place, 'chair', 1, v_options, v_chair, v_name, case when cardinality(v_options) = 1 and v_chair is not null then v_options[1] end);
   end if;
   select array(select jsonb_array_elements_text(p #> '{members,options}')) into v_options;
   for n in 1 .. (p #>> '{members,count}')::int loop
-    insert into public.prize_awards (judging_id, report_id, committee_id, place, part, slot, options)
-    values (new.judging_id, new.report_id, new.committee_id, new.place, 'member', n, v_options);
+    insert into public.prize_awards (judging_id, cycle_id, report_id, committee_id, place, part, slot, options)
+    values (new.judging_id, v_cycle, new.report_id, new.committee_id, new.place, 'member', n, v_options);
   end loop;
   return new;
 end $$;
