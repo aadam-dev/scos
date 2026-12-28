@@ -23,6 +23,8 @@ export type MapPoint = {
   color: string;
   quiet?: boolean;
   approximate?: boolean;
+  /** Never folded into a numbered group with its neighbours. Palestine always stands on its own. */
+  keep?: boolean;
   label: string;
 };
 
@@ -119,10 +121,13 @@ export function PointsMap({
             "marks",
             "clusters",
             "counts",
+            "kept-approx",
+            "kept-marks",
+            "palestine-label",
           ]) {
             if (map.getLayer(id)) map.removeLayer(id);
           }
-          for (const id of ["palestine", "country-labels", "points"]) {
+          for (const id of ["palestine", "country-labels", "points", "kept", "palestine-label"]) {
             if (map.getSource(id)) map.removeSource(id);
           }
         }
@@ -145,7 +150,7 @@ export function PointsMap({
           type: "geojson",
           data: {
             type: "FeatureCollection",
-            features: COUNTRY_LABELS.map((c) => ({
+            features: COUNTRY_LABELS.filter((c) => c.code !== "PS").map((c) => ({
               type: "Feature",
               geometry: { type: "Point", coordinates: c.anchor },
               properties: { name: c.name, code: c.code },
@@ -158,7 +163,7 @@ export function PointsMap({
           source: "country-labels",
           layout: {
             "text-field": ["get", "name"],
-            "text-size": ["case", ["==", ["get", "code"], "PS"], 13, 11],
+            "text-size": 11,
             "text-font": ["Noto Sans Regular"],
             "text-allow-overlap": false,
           },
@@ -171,7 +176,7 @@ export function PointsMap({
 
         map.addSource("points", {
           type: "geojson",
-          data: data(pointsRef.current),
+          data: data(pointsRef.current.filter((p) => !p.keep)),
           cluster: true,
           clusterRadius: 34,
           clusterMaxZoom: 5,
@@ -229,6 +234,38 @@ export function PointsMap({
           paint: { "text-color": ink },
         });
 
+        // Last, so nothing is ever drawn over it.
+        map.addSource("kept", { type: "geojson", data: data(pointsRef.current.filter((p) => p.keep)) });
+        map.addLayer({
+          id: "kept-approx",
+          type: "circle",
+          source: "kept",
+          filter: ["get", "approximate"],
+          paint: { "circle-radius": 14, "circle-color": ["get", "color"], "circle-opacity": 0.18 },
+        });
+        map.addLayer({
+          id: "kept-marks",
+          type: "circle",
+          source: "kept",
+          paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": surface },
+        });
+        const palestine = COUNTRY_LABELS.find((c) => c.code === "PS")!;
+        map.addLayer({
+          id: "palestine-label",
+          type: "symbol",
+          source: { type: "geojson", data: { type: "Feature", geometry: { type: "Point", coordinates: palestine.anchor }, properties: {} } },
+          layout: {
+            "text-field": palestine.name,
+            "text-size": 14,
+            "text-font": ["Noto Sans Regular"],
+            "text-anchor": "left",
+            "text-offset": [1, 0],
+            "text-allow-overlap": true,
+            "text-ignore-placement": true,
+          },
+          paint: { "text-color": ink, "text-halo-color": surface, "text-halo-width": 2 },
+        });
+
         void usedTiles;
       };
 
@@ -262,14 +299,15 @@ export function PointsMap({
         map.getCanvas().style.cursor = "";
         setHover(null);
       };
-      for (const layer of ["marks", "clusters"]) {
+      for (const layer of ["marks", "kept-marks", "clusters"]) {
         map.on("mousemove", layer, show);
         map.on("mouseleave", layer, hide);
       }
-      map.on("click", "marks", (e) => {
-        const id = e.features?.[0]?.properties?.id;
-        if (id) openRef.current(String(id));
-      });
+      for (const layer of ["marks", "kept-marks"])
+        map.on("click", layer, (e) => {
+          const id = e.features?.[0]?.properties?.id;
+          if (id) openRef.current(String(id));
+        });
       map.on("click", "clusters", (e) => {
         const f = e.features?.[0];
         if (!f) return;
@@ -308,7 +346,8 @@ export function PointsMap({
   useEffect(() => {
     pointsRef.current = points;
     const src = mapRef.current?.getSource("points") as GeoJSONSource | undefined;
-    src?.setData(data(points));
+    src?.setData(data(points.filter((p) => !p.keep)));
+    (mapRef.current?.getSource("kept") as GeoJSONSource | undefined)?.setData(data(points.filter((p) => p.keep)));
   }, [points]);
 
   return (

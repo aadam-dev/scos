@@ -1,51 +1,31 @@
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { WORKFLOW_FILMS, formatDuration } from "./films";
-import { WORKFLOWS } from "../../film/src/workflows";
-import { PITCH_SCENES, WALKTHROUGH_SCENES, totalSeconds } from "../../film/src/script";
-import { PITCH_FILM, WALKTHROUGH_FILM } from "./films";
+import { USE_CASES } from "./demo/use-cases";
+import { clock, FILMS, OVERVIEW } from "./films";
 
-describe("film catalog stays in sync with the Remotion scripts", () => {
-  it("has F1..F8 with matching ids and slugs", () => {
-    expect(WORKFLOWS.map((w) => w.id)).toEqual(["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8"]);
-    expect(WORKFLOW_FILMS.map((f) => [f.id, f.slug])).toEqual(WORKFLOWS.map((w) => [w.id, w.slug]));
+describe("walkthrough videos", () => {
+  it("has the overview and every video a use case points to", () => {
+    const slugs = FILMS.map((f) => f.slug);
+    expect(slugs).toContain(OVERVIEW);
+    for (const u of USE_CASES) if (u.film) expect(slugs, u.slug).toContain(u.film);
   });
 
-  it("matches durations to the scripts", () => {
-    for (const w of WORKFLOWS) {
-      const entry = WORKFLOW_FILMS.find((f) => f.id === w.id)!;
-      expect(entry.durationSec, w.id).toBe(totalSeconds(w.scenes));
-    }
-    expect(PITCH_FILM.durationSec).toBe(totalSeconds(PITCH_SCENES));
-    expect(WALKTHROUGH_FILM.durationSec).toBe(totalSeconds(WALKTHROUGH_SCENES));
-  });
-
-  it("matches use cases to the scripts", () => {
-    for (const w of WORKFLOWS) {
-      const entry = WORKFLOW_FILMS.find((f) => f.id === w.id)!;
-      expect(entry.useCases, w.id).toEqual(w.useCases);
+  it("keeps each file small, with a picture and captions that say the same words", () => {
+    for (const f of FILMS) {
+      const at = (ext: string) => `public/films/${f.slug}.${ext}`;
+      expect(statSync(at("mp4")).size, f.slug).toBeLessThan(5_000_000);
+      expect(existsSync(at("jpg")), f.slug).toBe(true);
+      const vtt = readFileSync(at("vtt"), "utf8");
+      for (const c of f.cues) expect(vtt).toContain(c.text);
     }
   });
 
-  it("covers the required workflows", () => {
-    const slugs = WORKFLOWS.map((w) => w.slug);
-    for (const s of ["member-hours", "chair-meeting", "awareness-submit", "officer-review", "map-palestine"]) {
-      expect(slugs).toContain(s);
-    }
+  it("never says that SCOS or a chair approves hours, and uses no long dashes", () => {
+    for (const f of FILMS) for (const c of f.cues) expect(c.text).not.toMatch(/approv\w* (the )?hours|—/i);
   });
 
-  it("keeps scene ids unique and narration present", () => {
-    for (const scenes of [PITCH_SCENES, WALKTHROUGH_SCENES, ...WORKFLOWS.map((w) => w.scenes)]) {
-      const ids = scenes.map((s) => s.id);
-      expect(new Set(ids).size).toBe(ids.length);
-      for (const s of scenes) {
-        expect(s.narration.length).toBeGreaterThan(10);
-        expect(s.seconds).toBeGreaterThan(0);
-      }
-    }
-  });
-
-  it("formats durations", () => {
-    expect(formatDuration(75)).toBe("1:15");
-    expect(formatDuration(42)).toBe("0:42");
+  it("writes lengths as a clock", () => {
+    expect(clock(34)).toBe("0:34");
+    expect(clock(125)).toBe("2:05");
   });
 });

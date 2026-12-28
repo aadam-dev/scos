@@ -3,6 +3,7 @@ import { Archivo, Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { getHtmlDir, getRequestLocale } from "@/lib/i18n/locale";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const archivo = Archivo({
@@ -32,6 +33,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: "SCOS - Student Committee Operating System",
   description:
     "Meetings, activity logs, planning boards, world map, and Awareness Month for IOU Student Committees.",

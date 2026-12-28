@@ -13,12 +13,6 @@ test.describe("public smoke", () => {
     });
   }
 
-  test("/demo lists the chapters", async ({ page }) => {
-    await page.goto("/demo");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(/SCOS/i);
-    await expect(page.getByRole("navigation", { name: /Demo chapters/i })).toBeVisible();
-  });
-
   test("anonymous /dashboard redirects to /login", async ({ page }) => {
     await page.goto("/dashboard");
     await expect(page).toHaveURL(/\/login/);

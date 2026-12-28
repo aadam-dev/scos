@@ -9,6 +9,6 @@ export default defineConfig({
   },
   test: {
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
-    exclude: ["node_modules", "e2e", "film", ".next"],
+    exclude: ["node_modules", "e2e", ".next"],
   },
 });

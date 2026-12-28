@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, ChevronRight, LinkIcon, Lock, type LucideIcon } from "lucide-react";
-import { Levels } from "@/components/judging/score-sheet";
+import { Levels } from "@/components/judging/criterion-field";
 import { ButtonLink, EmptyState, PageHeader, Section, StatusChip } from "@/components/workspace";
 import { reportsFor, resolveJudge } from "@/lib/awareness/judge-access";
 import { countsText, maxTotal, sheetTotal } from "@/lib/awareness/judging";

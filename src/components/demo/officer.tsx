@@ -1,0 +1,246 @@
+"use client";
+
+import { ArrowRight, Award, Download } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
+import { Field } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
+import { StatusChip } from "@/components/ui/status-chip";
+import { Textarea } from "@/components/ui/textarea";
+import { WButton } from "@/components/workspace/button";
+import { STANDING_RULES } from "@/lib/standing";
+import { exercise, Spot } from "./engine";
+import { Choices, Facts, SampleFile, Sheet, Suggest } from "./parts";
+
+// ── Which committees need a word ─────────────────────────────────────────────
+
+const COMMITTEES = [
+  { name: "Cairo", tone: "neg", status: "Gone quiet", members: 9, hours: 11, reasons: ["No meeting for 52 days", "No service logged for 49 days"] },
+  { name: "Dakar", tone: "warn", status: "Needs a word", members: 12, hours: 38, reasons: ["Attendance 54%", "Evidence on 61% of logs"] },
+  { name: "Accra", tone: "pos", status: "Going well", members: 14, hours: 126, reasons: [] },
+  { name: "Nairobi", tone: "pos", status: "Going well", members: 17, hours: 141, reasons: [] },
+] as const;
+
+const compare = exercise<{ help: boolean; open: string | null; rules: boolean }>({
+  screen: "Committees",
+  initial: () => ({ help: false, open: null, rules: false }),
+  steps: [
+    { key: "help", say: "Show only the committees that need help.", done: (s) => s.help, auto: (s) => ({ ...s, help: true }) },
+    { key: "open", say: "Open Cairo to see why.", done: (s) => s.open === "Cairo", auto: (s) => ({ ...s, open: "Cairo" }) },
+    { key: "rules", say: "See the rules every committee is measured by.", done: (s) => s.rules, auto: (s) => ({ ...s, rules: true }) },
+  ],
+  Screen: ({ s, set }) => (
+    <Sheet
+      title="Committees compared"
+      actions={
+        <Spot name="help">
+          <WButton type="button" size="sm" variant={s.help ? "primary" : "secondary"} aria-pressed={s.help} onClick={() => set({ help: !s.help })}>Needs help</WButton>
+        </Spot>
+      }
+    >
+      <ul className="divide-y divide-line">
+        {COMMITTEES.filter((c) => !s.help || c.tone !== "pos").map((c) => {
+          const button = (
+            <button type="button" aria-expanded={s.open === c.name} onClick={() => set({ open: s.open === c.name ? null : c.name })} className="press flex min-h-12 w-full flex-wrap items-center justify-between gap-2 rounded-[12px] px-1 py-2 text-left">
+              <span><span className="block font-medium text-ink">{c.name}</span><span className="num block text-xs text-ink-3">{c.members} members · {c.hours} h this semester</span></span>
+              <StatusChip label={c.status} tone={c.tone} />
+            </button>
+          );
+          return (
+            <li key={c.name} className="py-1">
+              {c.name === "Cairo" ? <Spot name="open">{button}</Spot> : button}
+              {s.open === c.name ? <p className="step-in px-1 pb-3 text-sm text-ink-2">{c.reasons.length ? `${c.reasons.join(". ")}.` : "Every rule is met."}</p> : null}
+            </li>
+          );
+        })}
+      </ul>
+      <Spot name="rules">
+        <WButton type="button" variant="secondary" aria-expanded={s.rules} onClick={() => set({ rules: !s.rules })}>How is this worked out?</WButton>
+        {s.rules ? <ul className="step-in mt-3 list-disc space-y-1 pl-5 text-sm text-ink-2">{STANDING_RULES.map((r) => <li key={r}>{r}</li>)}</ul> : null}
+      </Spot>
+    </Sheet>
+  ),
+});
+
+// ── Return a report ──────────────────────────────────────────────────────────
+
+const giveBack = exercise<{ open: boolean; note: string; noteDone: boolean; returned: boolean }>({
+  screen: "Awareness Month reports",
+  initial: () => ({ open: false, note: "", noteDone: false, returned: false }),
+  steps: [
+    { key: "open", say: "Open the Lagos report, which is waiting for you.", done: (s) => s.open, auto: (s) => ({ ...s, open: true }) },
+    { key: "note", say: "It doesn't say how many people were reached. Write a short note.", done: (s) => s.noteDone, auto: (s) => ({ ...s, note: "Please add how many people each activity reached.", noteDone: true }) },
+    { key: "return", say: "Return it with your note.", done: (s) => s.returned, auto: (s) => ({ ...s, returned: true }) },
+  ],
+  remember: (s) => ({ returned: s.note }),
+  Screen: ({ s, set }) => (
+    <Sheet title="Lagos" actions={<StatusChip label={s.returned ? "Returned" : "Waiting for review"} tone={s.returned ? "neg" : "warn"} />}>
+      {!s.open ? (
+        <Spot name="open" className="w-fit"><WButton type="button" size="lg" variant="secondary" onClick={() => set({ open: true })}>Read the report <ArrowRight aria-hidden /></WButton></Spot>
+      ) : (
+        <div className="step-in grid gap-4">
+          <Facts items={[["Activities", "Two masjid booths, one radio talk, one campus stall"], ["Members taking part", "16 of 21"], ["People reached", <span key="r" className="text-neg">Not given</span>], ["Evidence", "9 photos with captions"]]} />
+          {s.returned ? (
+            <Alert variant="warning"><span className="font-medium">Your note:</span> {s.note}</Alert>
+          ) : (
+            <>
+              <Spot name="note">
+                <Field id="demo-return" label="Note to the committee">
+                  <Textarea id="demo-return" rows={2} maxLength={300} value={s.note} onChange={(e) => set({ note: e.target.value, noteDone: s.noteDone && e.target.value.trim().length > 4 })} onBlur={() => set({ noteDone: s.note.trim().length > 4 })} />
+                  <Suggest label="Example" items={["Please add how many people each activity reached."]} onPick={(note) => set({ note, noteDone: true })} />
+                </Field>
+              </Spot>
+              <div className="flex flex-wrap gap-2">
+                <Spot name="return"><WButton type="button" size="lg" disabled={s.note.trim().length < 5} onClick={() => set({ noteDone: true, returned: true })}>Return with this note</WButton></Spot>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </Sheet>
+  ),
+});
+
+// ── Agree the ranking ────────────────────────────────────────────────────────
+
+const ranking = exercise<{ closed: boolean; first: "Accra" | "Nairobi" | null; honour: string; published: boolean }>({
+  screen: "Judging",
+  initial: () => ({ closed: false, first: null, honour: "", published: false }),
+  steps: [
+    { key: "close", say: "All the judges have finished. Close judging to see the ranking.", done: (s) => s.closed, auto: (s) => ({ ...s, closed: true }) },
+    { key: "tie", say: "Two committees are exactly level. Agree in the meeting who comes first.", done: (s) => s.first !== null, auto: (s) => ({ ...s, first: "Accra" }) },
+    { key: "honour", say: "Give an honourable mention to a committee outside the top places.", done: (s) => s.honour !== "", auto: (s) => ({ ...s, honour: "Dhaka" }) },
+    { key: "publish", say: "Publish the results.", done: (s) => s.published, auto: (s) => ({ ...s, published: true }) },
+  ],
+  Screen: ({ s, set }) => {
+    if (!s.closed)
+      return (
+        <Sheet title="Spring Awareness Month" actions={<StatusChip label="Scoring" tone="brand" />}>
+          <Facts items={[["Reports", "12"], ["Judges", "4 of 4 finished"], ["Scores", "Hidden until judging closes"]]} />
+          <Spot name="close" className="w-fit"><WButton type="button" size="lg" onClick={() => set({ closed: true })}>Close judging and see the ranking</WButton></Spot>
+        </Sheet>
+      );
+    const second = s.first === "Nairobi" ? "Accra" : "Nairobi";
+    const rows = [
+      { place: s.first ? "1" : "=1", name: s.first ?? "Accra", mark: "26.5" },
+      { place: s.first ? "2" : "=1", name: s.first ? second : "Nairobi", mark: "26.5" },
+      { place: "3", name: "Lagos", mark: "24.8" },
+      { place: "4", name: "Jakarta", mark: "23.3" },
+    ];
+    return (
+      <Sheet title={s.published ? "Results" : "The ranking"} actions={<StatusChip label={s.published ? "Published" : "Only officers can see this"} tone={s.published ? "pos" : "neutral"} />}>
+        <Spot name="tie" className="grid gap-3">
+          <ol className="step-in divide-y divide-line">
+            {rows.map((r) => (
+              <li key={r.name} className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 py-2.5">
+                <span className="num text-xl font-light">{r.place}</span>
+                <span className="font-medium text-ink">{r.name}</span>
+                <span className="num">{r.mark}<span className="text-xs text-ink-3"> / 30</span></span>
+              </li>
+            ))}
+            <li className="py-2.5 text-xs text-ink-3">Six more in the top 10, and two below it</li>
+          </ol>
+          {s.published ? null : <Choices name="demo-tie" legend="Accra and Nairobi are level. Who comes first?" value={s.first} options={[{ value: "Accra", label: "Accra" }, { value: "Nairobi", label: "Nairobi" }]} onPick={(first) => set({ first })} />}
+        </Spot>
+        {s.published ? (
+          <p className="flex items-center gap-2 text-sm"><Award className="size-4 text-brass" aria-hidden /> Honourable mention: {s.honour}</p>
+        ) : (
+          <>
+            <Spot name="honour">
+              <Field id="demo-honour" label="Honourable mention">
+                <Select id="demo-honour" value={s.honour} onChange={(e) => set({ honour: e.target.value })}>
+                  <option value="">Choose a committee</option>
+                  <option value="Dhaka">Dhaka, 11th</option>
+                  <option value="Dakar">Dakar, 12th</option>
+                </Select>
+              </Field>
+            </Spot>
+            <Spot name="publish" className="w-fit"><WButton type="button" size="lg" disabled={!s.first || !s.honour} onClick={() => set({ published: true })}>Publish results</WButton></Spot>
+          </>
+        )}
+      </Sheet>
+    );
+  },
+});
+
+// ── The audit trail ──────────────────────────────────────────────────────────
+
+const ENTRIES = [
+  { id: "hours", area: "Logbook", where: "Accra", who: "Amina Mensah", did: "changed a log", when: "Tuesday, 14:02", from: "2 hours", to: "3 hours" },
+  { id: "money", area: "Finance", where: "Accra", who: "Fatima Diallo", did: "recorded an expense", when: "Tuesday, 11:40", from: null, to: "GHS 180.00, printing" },
+  { id: "meeting", area: "Meetings", where: "Lagos", who: "Musa Bello", did: "moved a meeting", when: "Monday, 18:15", from: "Thursday", to: "Saturday" },
+];
+
+const audit = exercise<{ where: string; open: string | null }>({
+  screen: "Audit trail",
+  initial: () => ({ where: "", open: null }),
+  steps: [
+    { key: "where", say: "A member asks why their hours changed. Show only Accra.", done: (s) => s.where === "Accra", auto: (s) => ({ ...s, where: "Accra" }) },
+    { key: "hours", say: "Open the change to Amina's log.", done: (s) => s.open === "hours", auto: (s) => ({ ...s, open: "hours" }) },
+  ],
+  Screen: ({ s, set }) => (
+    <Sheet title="Every recorded change">
+      <Spot name="where">
+        <Field id="demo-where" label="Committee">
+          <Select id="demo-where" value={s.where} onChange={(e) => set({ where: e.target.value })}>
+            <option value="">All committees</option>
+            <option>Accra</option>
+            <option>Lagos</option>
+          </Select>
+        </Field>
+      </Spot>
+      <ul className="divide-y divide-line">
+        {ENTRIES.filter((e) => !s.where || e.where === s.where).map((e) => {
+          const button = (
+            <button type="button" aria-expanded={s.open === e.id} onClick={() => set({ open: s.open === e.id ? null : e.id })} className="press flex min-h-12 w-full flex-wrap items-center justify-between gap-2 rounded-[12px] px-1 py-2 text-left text-sm">
+              <span><span className="font-medium text-ink">{e.who}</span> {e.did}</span>
+              <span className="num text-xs text-ink-3">{e.where} · {e.when}</span>
+            </button>
+          );
+          return (
+            <li key={e.id} className="py-1">
+              {e.id === "hours" ? <Spot name="hours">{button}</Spot> : button}
+              {s.open === e.id ? (
+                <p className="step-in flex flex-wrap items-center gap-2 px-1 pb-3 text-sm">
+                  {e.from ? <><span className="rounded-full bg-neg-soft px-2.5 py-0.5">{e.from}</span><ArrowRight className="size-3.5 text-ink-3" aria-label="became" /></> : null}
+                  <span className="rounded-full bg-pos-soft px-2.5 py-0.5">{e.to}</span>
+                </p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </Sheet>
+  ),
+});
+
+// ── The report pack ──────────────────────────────────────────────────────────
+
+const pack = exercise<{ period: string | null; made: string | null }>({
+  screen: "Report pack",
+  initial: () => ({ period: null, made: null }),
+  steps: [
+    { key: "period", say: "Choose the semester.", done: (s) => s.period !== null, auto: (s) => ({ ...s, period: "spring" }) },
+    { key: "made", say: "Download it as a PDF or for Excel.", done: (s) => s.made !== null, auto: (s) => ({ ...s, made: "pdf" }) },
+  ],
+  Screen: ({ s, set }) => (
+    <Sheet title="The whole programme, one semester">
+      <Spot name="period">
+        <Choices name="demo-period" legend="Semester" value={s.period} options={[{ value: "spring", label: "Spring, this one" }, { value: "autumn", label: "Autumn, last one" }]} onPick={(period) => set({ period, made: null })} />
+      </Spot>
+      {s.period ? (
+        <dl className="step-in grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {(s.period === "spring" ? [["Committees", "9"], ["Active members", "118"], ["Hours claimed", "1,042"], ["Reports accepted", "8 of 9"]] : [["Committees", "7"], ["Active members", "96"], ["Hours claimed", "811"], ["Reports accepted", "5 of 7"]]).map(([label, value]) => (
+            <div key={label}><dt className="text-xs text-ink-3">{label}</dt><dd className="num text-2xl font-light text-ink">{value}</dd></div>
+          ))}
+        </dl>
+      ) : null}
+      <Spot name="made" className="flex w-fit flex-wrap gap-2">
+        <WButton type="button" size="lg" disabled={!s.period} onClick={() => set({ made: "pdf" })}><Download aria-hidden /> PDF</WButton>
+        <WButton type="button" size="lg" variant="secondary" disabled={!s.period} onClick={() => set({ made: "xlsx" })}><Download aria-hidden /> Excel</WButton>
+      </Spot>
+      {s.made ? <SampleFile kind="paper" name={s.made === "pdf" ? "Semester report, 5 pages.pdf" : "Semester report.xlsx"} /> : null}
+    </Sheet>
+  ),
+});
+
+export const EXERCISES = { "compare-committees": compare, "return-a-report": giveBack, "agree-the-ranking": ranking, "read-the-audit-trail": audit, "download-the-report-pack": pack };

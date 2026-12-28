@@ -281,7 +281,7 @@
 
   /* Workspace register: popovers and dialogs portal to <body>, so the face is
      applied there whenever the workspace shell is mounted. */
-  body:has(.workspace-canvas) {
+  body:has(.workspace-canvas:not(.in-page)) {
     font-family: var(--font-workspace);
     background: var(--canvas);
   }
@@ -883,12 +883,13 @@
 
 /* The workspace's one primary action is a pill in IOU's deep blue (#123B86). Dialogs portal to
    <body>, so the choice is made there whenever the shell is mounted. */
-body:has(.workspace-canvas) {
+body:has(.workspace-canvas:not(.in-page)),
+.workspace-canvas.in-page {
   --btn-radius: 999px;
   --btn-bg: var(--iou-deep);
   --btn-ink: #fff;
 }
-.dark body:has(.workspace-canvas) {
+.dark body:has(.workspace-canvas:not(.in-page)) {
   --btn-bg: var(--brand);
   --btn-ink: var(--primary-foreground);
 }
@@ -1031,4 +1032,23 @@ body:has(.workspace-canvas) {
   body:has(.check-in-sheet) * { visibility: hidden; }
   .check-in-sheet, .check-in-sheet * { visibility: visible !important; }
   .check-in-sheet { position: absolute; inset: 0; min-height: 100vh; background: #fff; color: #0d1b3d; }
+}
+
+/* The demo page's pointer: a ring round the thing the current step is about. */
+.demo-spot {
+  outline: 2px solid transparent;
+  outline-offset: 6px;
+  transition: outline-color 200ms var(--ease-out);
+}
+.demo-spot[data-on] {
+  outline-color: color-mix(in oklch, var(--brand) 70%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .demo-spot[data-on] {
+    animation: demo-spot 1.8s var(--ease-out) 2;
+  }
+}
+@keyframes demo-spot {
+  0% { box-shadow: 0 0 0 6px color-mix(in oklch, var(--brand) 26%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 18px transparent; }
 }

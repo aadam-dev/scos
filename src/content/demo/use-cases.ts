@@ -1,0 +1,241 @@
+/**
+ * What the demo page teaches, in the order a committee meets it. Plain words and no
+ * code, so the page, the share links and the tests all read the same list. The
+ * exercises themselves are in components/demo.
+ *
+ * Everyone and everything named here is made up.
+ */
+export type DemoRole = "member" | "chair" | "treasurer" | "officer" | "judge" | "anyone";
+
+export interface DemoRoleInfo {
+  key: DemoRole;
+  label: string;
+  /** Who the visitor plays. */
+  who: string;
+  blurb: string;
+}
+
+export const DEMO_ROLES: DemoRoleInfo[] = [
+  { key: "member", label: "Member", who: "Amina Mensah, member", blurb: "Log service, check in, and get a certificate anyone can check." },
+  { key: "chair", label: "Chair or secretary", who: "Kwame Boateng, chair", blurb: "Run meetings and events, send logs to IOU and submit one Awareness Month report." },
+  { key: "treasurer", label: "Treasurer", who: "Fatima Diallo, treasurer", blurb: "Keep one ledger with a receipt for every expense." },
+  { key: "officer", label: "SC Officer", who: "Sister Noor, SC Officer", blurb: "See every committee, review their reports and agree the results." },
+  { key: "judge", label: "Judge", who: "You, a judge", blurb: "Score Awareness Month reports from a private link. No account needed." },
+  { key: "anyone", label: "Anyone", who: "A visitor", blurb: "Check a certificate or find a committee. No account needed." },
+];
+
+export interface UseCase {
+  slug: string;
+  role: DemoRole;
+  title: string;
+  /** What it replaces or solves, in a sentence. */
+  why: string;
+  minutes: number;
+  /** A film in content/films.ts that shows it. */
+  film?: string;
+  finish: { title: string; text: string; told?: string };
+  /** Where to find it once signed in. */
+  where: string;
+}
+
+export const USE_CASES: UseCase[] = [
+  {
+    slug: "log-your-hours",
+    role: "member",
+    title: "Log your service hours",
+    why: "Instead of a spreadsheet you update later, write it down once, with proof, on your phone.",
+    minutes: 1,
+    film: "log-hours",
+    finish: { title: "Your log is saved", text: "It keeps its photo with it, and SCOS adds up your hours. Your committee checks it, then sends it to IOU, who decide on the hours.", told: "Kwame, your chair, is told a new log is waiting." },
+    where: "Logbook, then Log service",
+  },
+  {
+    slug: "check-in",
+    role: "member",
+    title: "Check in to a meeting",
+    why: "Attendance is taken by the people in the room, not from memory a week later.",
+    minutes: 1,
+    film: "run-a-meeting",
+    finish: { title: "You're marked present", text: "Your attendance for the semester updates at once. If you can't come, you can say why beforehand.", told: "The chair sees your name appear on the attendance list." },
+    where: "Meetings, then the meeting that is open",
+  },
+  {
+    slug: "reply-to-an-event",
+    role: "member",
+    title: "Reply to an event",
+    why: "Organisers know who is coming, and you get a reminder without another group message.",
+    minutes: 1,
+    film: "publish-an-event",
+    finish: { title: "You're going", text: "It is in your events, and in your phone's calendar if you added it. If it's cancelled, SCOS tells you." },
+    where: "Events",
+  },
+  {
+    slug: "get-a-certificate",
+    role: "member",
+    title: "Get your certificate",
+    why: "A certificate with a code, so nobody has to email the committee to ask whether it is real.",
+    minutes: 1,
+    finish: { title: "A certificate anyone can check", text: "It counts only hours IOU has reviewed, and says so. The code opens a public page that confirms it." },
+    where: "Logbook, then My reports",
+  },
+  {
+    slug: "send-logs-to-iou",
+    role: "chair",
+    title: "Check logs and send them to IOU",
+    why: "See every log with its proof in one list, rather than chasing files in chats.",
+    minutes: 2,
+    film: "log-hours",
+    finish: { title: "Sent, not approved", text: "SCOS records that the logs went to IOU. IOU makes the decision, and you note it here when it comes.", told: "Both members are told where their logs have got to." },
+    where: "Logbook, then Review logs",
+  },
+  {
+    slug: "schedule-a-meeting",
+    role: "chair",
+    title: "Schedule a meeting",
+    why: "The date, agenda, invitations and reminders are set up in one go.",
+    minutes: 1,
+    film: "run-a-meeting",
+    finish: { title: "The meeting is set", text: "On the day, open check-in and show the code on a screen.", told: "All 14 members are invited, and reminded the day before." },
+    where: "Meetings, then Schedule",
+  },
+  {
+    slug: "write-the-minutes",
+    role: "chair",
+    title: "Write the minutes",
+    why: "Decisions and actions don't get lost, because each action has a person and a date.",
+    minutes: 2,
+    film: "run-a-meeting",
+    finish: { title: "Minutes published", text: "They can be downloaded as a PDF. The action moves to your planning board, so it is followed up.", told: "Members are told the minutes are ready." },
+    where: "Meetings, then the meeting, then Minutes",
+  },
+  {
+    slug: "publish-an-event",
+    role: "chair",
+    title: "Publish an event",
+    why: "One page to share, with replies counted for you.",
+    minutes: 1,
+    film: "publish-an-event",
+    finish: { title: "Your event is live", text: "Anyone with the link can see it, and members can reply. You see who is coming as they answer.", told: "Members of your committee are told about it." },
+    where: "Events, then Manage events",
+  },
+  {
+    slug: "record-a-visit",
+    role: "chair",
+    title: "Record a visit and follow up",
+    why: "The sign-up sheet from a booth or school visit becomes a list you follow up.",
+    minutes: 2,
+    film: "visits",
+    finish: { title: "Nobody is forgotten", text: "SCOS reminds you on the follow-up date. Only the people doing the follow-up, the chair, the secretary and the outreach lead can see contact details." },
+    where: "Visits",
+  },
+  {
+    slug: "awareness-report",
+    role: "chair",
+    title: "Submit your Awareness Month report",
+    why: "The report is built from evidence you collect during the month, not written in the last night.",
+    minutes: 2,
+    film: "awareness-report",
+    finish: { title: "Report submitted", text: "It can't be changed now, unless an SC Officer returns it with a note.", told: "The SC Officers are told it is ready to review." },
+    where: "Awareness, then Our report",
+  },
+  {
+    slug: "close-the-semester",
+    role: "chair",
+    title: "Close the semester",
+    why: "The next chair starts with a complete record, not a folder of loose files.",
+    minutes: 1,
+    finish: { title: "The semester is closed", text: "Its logs, hours and attendance are locked, and a full record is filed. Only an SC Officer can reopen it, with a reason.", told: "The committee is told." },
+    where: "Committee, then Close the semester",
+  },
+  {
+    slug: "record-an-expense",
+    role: "treasurer",
+    title: "Record an expense",
+    why: "One balance everyone can trust, with the receipt beside each amount.",
+    minutes: 1,
+    film: "treasurer",
+    finish: { title: "The balance is up to date", text: "The receipt stays with the entry. Changes are kept in its history, so the ledger can always be explained.", told: "The chair is told about the entry." },
+    where: "Finance",
+  },
+  {
+    slug: "compare-committees",
+    role: "officer",
+    title: "See which committees need you",
+    why: "One page instead of asking every chair how things are going.",
+    minutes: 1,
+    film: "officer-desk",
+    finish: { title: "You know who to call, and why", text: "The rules are the same for everyone and written on the page. There is no hidden score." },
+    where: "Officer, then Committees",
+  },
+  {
+    slug: "return-a-report",
+    role: "officer",
+    title: "Return a report with a note",
+    why: "Clear feedback in the right place, with nothing lost in email.",
+    minutes: 1,
+    film: "awareness-report",
+    finish: { title: "Returned with your note", text: "The committee can edit the report and send it again. Your note stays with it.", told: "The chair and secretary are told at once." },
+    where: "Awareness, then the committee's report",
+  },
+  {
+    slug: "agree-the-ranking",
+    role: "officer",
+    title: "Agree the ranking and publish",
+    why: "The all-rep meeting discusses the few close calls, because the sums are already done.",
+    minutes: 2,
+    film: "judging",
+    finish: { title: "Results published", text: "Everyone sees the top 10 and the honourable mentions. Each committee sees its own marks, and only the top places are shown.", told: "Every committee is told the results are out." },
+    where: "Awareness, then Judging",
+  },
+  {
+    slug: "read-the-audit-trail",
+    role: "officer",
+    title: "See who changed what",
+    why: "Questions are settled by the record, not by who remembers best.",
+    minutes: 1,
+    finish: { title: "Every change is kept", text: "Nobody can edit or delete this history, not even an officer. You can export it to Excel." },
+    where: "Officer, then Audit trail",
+  },
+  {
+    slug: "download-the-report-pack",
+    role: "officer",
+    title: "Download the semester report",
+    why: "A whole semester for the university, without collecting a single file.",
+    minutes: 1,
+    film: "officer-desk",
+    finish: { title: "Ready to share", text: "The PDF has the semester at a glance, every committee compared, and how it was all counted. The Excel file has the figures." },
+    where: "Officer, then Report pack",
+  },
+  {
+    slug: "score-a-report",
+    role: "judge",
+    title: "Score a report",
+    why: "Every judge uses the same questions, and a 3 means the same thing to each of them.",
+    minutes: 2,
+    film: "judging",
+    finish: { title: "Your scores are in", text: "Other judges can't see them until judging closes. You can change them until then. Your own committee's report is never given to you." },
+    where: "The private link an SC Officer sends you",
+  },
+  {
+    slug: "check-a-certificate",
+    role: "anyone",
+    title: "Check a certificate",
+    why: "An employer or another university can confirm it in seconds.",
+    minutes: 1,
+    finish: { title: "Confirmed", text: "The page shows whose it is, what it says, and whether it still stands. If a certificate is withdrawn, the page says so at once." },
+    where: "The Check a certificate page, or the code's QR",
+  },
+  {
+    slug: "find-a-committee",
+    role: "anyone",
+    title: "Find a committee on the map",
+    why: "Students can find the committee near them. Palestine is always on the map, and always labelled.",
+    minutes: 1,
+    film: "map",
+    finish: { title: "Found", text: "Each committee has its own page with its upcoming events and how to join. Members' names are never shown." },
+    where: "The Map page",
+  },
+];
+
+export const findUseCase = (slug: string) => USE_CASES.find((u) => u.slug === slug) ?? null;
+export const casesFor = (role: DemoRole) => USE_CASES.filter((u) => u.role === role);

@@ -50,8 +50,6 @@ CLAUDE.md
 supabase/.temp/
 
 # film (Remotion) — install and render outputs are local
-film/node_modules/
-film/out/
 
 # playwright
 /test-results/

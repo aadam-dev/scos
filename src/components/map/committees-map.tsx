@@ -36,6 +36,7 @@ export function CommitteesMap({
         lon: c.lon,
         color: c.country_code === "PS" ? "var(--brass, #c9a227)" : "var(--brand, #1f6fd4)",
         approximate: Boolean(c.is_placeholder),
+        keep: c.country_code === "PS",
         label: `${c.name} · ${c.city}`,
       })),
     [list]
@@ -73,7 +74,7 @@ export function CommitteesMap({
                   <p className="text-muted-foreground">
                     {c.city}, {c.country_code}
                     {c.chair_name && c.chair_name !== "TBD" ? ` · ${c.chair_name}` : ""}
-                    {c.is_placeholder ? " · placeholder" : ""}
+                    {c.is_placeholder ? " · approximate" : ""}
                   </p>
                 </div>
               );

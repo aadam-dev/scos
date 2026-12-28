@@ -3,7 +3,7 @@ import { addOfficerJudge, moveJudging, removeJudge, saveJudgingSetup, startJudgi
 import { CriteriaEditor } from "@/components/judging/criteria-editor";
 import { AddJudge, RenewLink, selectClass } from "@/components/judging/judge-link";
 import { Ranking, type Sheet } from "@/components/judging/ranking";
-import { Levels } from "@/components/judging/score-sheet";
+import { Levels } from "@/components/judging/criterion-field";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";

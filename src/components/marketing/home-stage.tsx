@@ -39,7 +39,7 @@ const scenes = [
 ] as const;
 
 const ledger = [
-  ["Accra SC", "Accra", "Live. Meetings, hours, and the ledger."],
+  ["Accra SC", "Accra", "Meetings, hours, and the ledger."],
   ["Ramallah SC", "Ramallah", "On the map. Palestine is labelled by us."],
   ["Kuala Lumpur SC", "Kuala Lumpur", "Ready for a roster."],
   ["London SC", "London", "Ready for a roster."],
@@ -64,7 +64,7 @@ export function HomeStage() {
           <div>
             <h1 className="heading-hero max-w-[11ch] text-white">The committee, kept.</h1>
             <p className="mt-6 max-w-[40ch] text-lg leading-relaxed text-white/90">
-              Meetings, service hours, events, and Awareness Month for every IOU Student Committee. Accra runs on it. The rest of the map is ready.
+              Meetings, service hours, events, and Awareness Month for every IOU Student Committee. One place for all of it.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -112,7 +112,7 @@ export function HomeStage() {
                 </button>
               ))}
             </div>
-            <p className="tabular text-xs text-ink-3">Accra SC · semester live</p>
+            <p className="tabular text-xs text-ink-3">An example, with made-up figures</p>
           </div>
           <div className="relative px-5 py-6 md:px-8 md:py-8">
             <AnimatePresence mode="wait">
