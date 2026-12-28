@@ -49,6 +49,8 @@ export type Profile = {
   academy_quiz_passed_at?: string | null;
   academy_quiz_score?: number | null;
   target_hours?: number | null;
+  program_type?: string | null;
+  preferred_positions?: string[] | null;
 };
 
 export type Committee = {

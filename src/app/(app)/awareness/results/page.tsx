@@ -1,4 +1,4 @@
-import { Award, Trophy } from "lucide-react";
+import { Award as AwardIcon, Trophy } from "lucide-react";
 import { AWARD_COLUMNS, CommitteeAwards, type Award } from "@/components/judging/awards";
 import { Marks } from "@/components/judging/marks";
 import { EmptyState, PageHeader, Section, Segmented, TwoColumn } from "@/components/workspace";
@@ -69,7 +69,7 @@ export default async function AwarenessResultsPage({ searchParams }: PageProps<"
                 <ul className="grid gap-3">
                   {r.honourable.map((h) => (
                     <li key={h.committee} className="flex items-start gap-3">
-                      <Award className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden />
+                      <AwardIcon className="mt-0.5 size-4 shrink-0 text-brass" aria-hidden />
                       <span className="grid">
                         <span className="font-medium text-ink">{h.committee}{h.mine ? <span className="ml-2 text-[0.75rem] text-brand-strong">Your committee</span> : null}</span>
                         <span className="text-[0.875rem] text-ink-2">{h.citation}</span>
