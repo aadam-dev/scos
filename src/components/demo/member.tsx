@@ -1,5 +1,6 @@
 "use client";
 
+import { QrCard } from "@/components/qr/qr-card";
 import { CalendarPlus, Camera, Download, MapPin } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
@@ -286,5 +287,40 @@ const rewards = exercise<{ seen: boolean; hours: boolean; reward: string | null;
   ),
 });
 
+const REFERRAL = "https://example.org/join?ref=accra";
+const qrCode = exercise<{ link: string; label: string; worded: boolean; got: boolean }>({
+  screen: "QR codes",
+  initial: () => ({ link: "", label: "", worded: false, got: false }),
+  steps: [
+    { key: "link", say: "Pick the committee's referral link. Your chair saved it here.", done: (s) => s.link !== "", auto: (s) => ({ ...s, link: REFERRAL }) },
+    { key: "words", say: "Add the words to go under the code.", done: (s) => s.worded, auto: (s) => ({ ...s, label: "Study with IOU", worded: true }) },
+    { key: "get", say: "Download it for the flyer.", done: (s) => s.got, auto: (s) => ({ ...s, got: true }) },
+  ],
+  Screen: ({ s, set }) => (
+    <Sheet>
+      <Spot name="link" className="grid gap-1.5">
+        <p className="text-[0.8125rem] font-medium text-ink-3">Your committee&apos;s saved links</p>
+        <button type="button" aria-pressed={s.link !== ""} onClick={() => set({ link: REFERRAL })} className="press grid rounded-control border border-line px-3 py-2 text-left aria-pressed:border-brand aria-pressed:bg-brand-tint">
+          <span className="text-sm font-medium">Accra referral link</span>
+          <span className="text-xs text-ink-3">{REFERRAL.replace("https://", "")}</span>
+        </button>
+      </Spot>
+      {s.link ? (
+        <div className="step-in grid gap-4">
+          <Spot name="words">
+            <Field id="demo-qr-words" label="Words under the code">
+              <DemoText id="demo-qr-words" value={s.label} maxLength={40} onChange={(label) => set({ label })} onDone={() => set({ worded: s.label.trim().length > 2 })} />
+              <Suggest label="Words to use" items={["Study with IOU", "Scan to join us"]} onPick={(label) => set({ label, worded: true })} />
+            </Field>
+          </Spot>
+          <QrCard link={s.link} label={s.label} ink="blue" />
+          <Spot name="get" className="w-fit justify-self-center"><WButton type="button" size="lg" disabled={!s.worded} onClick={() => set({ got: true })}>{s.got ? "Downloaded" : "Picture (PNG)"}</WButton></Spot>
+        </div>
+      ) : null}
+    </Sheet>
+  ),
+});
+
 export const EXERCISES = {
+  "make-a-qr-code": qrCode,
   "earn-your-rewards": rewards, "log-your-hours": log, "check-in": checkIn, "reply-to-an-event": reply, "get-a-certificate": certificate };

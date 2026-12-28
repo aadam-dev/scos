@@ -204,6 +204,7 @@ export const APPS: AppDef[] = [
     destinations: [
       { href: "/visits", label: "Visits", exact: true, keywords: ["school", "mosque", "visit", "field", "people met"] },
       { href: "/visits/people", label: "Follow-ups", badge: "followUps", keywords: ["contacts", "students", "leads", "sheet", "call back", "outreach"] },
+      { href: "/qr", label: "QR codes", keywords: ["flyer", "poster", "referral link", "scan", "print", "barcode"] },
       { href: "/admin/outreach", label: "Volunteer shifts", group: "manage", visible: admin, keywords: ["volunteers", "sign up", "opportunities"] },
     ],
   },

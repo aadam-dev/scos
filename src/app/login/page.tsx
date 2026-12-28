@@ -26,7 +26,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="max-w-md">
           <h1 className="font-display text-5xl leading-[0.95]">Sign in to the committee you keep.</h1>
           <p className="mt-5 text-base leading-relaxed text-white/70">
-            Google for people on a real roster. During the pitch, the demo roles on the right open the same screens with synthetic Accra data.
+            Members sign in with Google. To look around first, open SCOS as one of the demo people. Everything they see is made up.
           </p>
         </div>
         <p className="text-sm text-white/50">© {new Date().getFullYear()} SCOS</p>
@@ -38,7 +38,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             ← Home
           </Link>
           <h2 className="mt-6 font-display text-4xl text-ink">Sign in</h2>
-          <p className="mt-2 text-sm text-ink-2">Use the Google account your chair added to the roster.</p>
+          <p className="mt-2 text-sm text-ink-2">Use the Google account your chair has for you.</p>
 
           {message ? (
             <p role="alert" className="mt-4 rounded-2xl border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ink">

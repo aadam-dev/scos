@@ -1,5 +1,5 @@
+import { ScosMark } from "@/components/layout/scos-mark";
 import type { Metadata } from "next";
-import Image from "next/image";
 import { Target, Shield, Layers } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { PlatformDisclaimer } from "@/components/layout/platform-disclaimer";
@@ -42,8 +42,8 @@ export default function AboutPage() {
             <h1 className="heading-1 mb-6 text-ink-900">Software for student committees</h1>
             <p className="body-large text-ink-600">
               SCOS (Student Committee Operating System) covers meetings, activity logs, planning,
-              and PDF exports. IT support built the first version for the Ghana Accra Student
-              Committee. It remains an independent project, not an official IOU product.
+              and PDF exports. Aadam built the first version for IOU&apos;s Accra, Ghana Student
+              Committee, and has since expanded it for every committee.
             </p>
           </div>
         </div>
@@ -69,7 +69,7 @@ export default function AboutPage() {
             </div>
             <div className="rounded-2xl bg-gradient-to-br from-brand-900 to-brand-700 p-8 text-white">
               <div className="mb-6 flex items-center gap-4">
-                <Image src="/brand/iou-logo.png" alt="" width={48} height={48} />
+                <ScosMark size={48} className="shrink-0" />
                 <div>
                   <p className="font-semibold">SCOS</p>
                   <p className="text-sm text-brand-100/80">Student committee operations</p>
@@ -115,8 +115,8 @@ export default function AboutPage() {
             </h2>
             <p className="body-large mb-8 text-ink-600">
               The Ghana Accra Student Committee needed a single place for minutes, service logs,
-              and semester exports. IT support built SCOS for that. Other committees may adopt it,
-              but the platform is community-maintained and separate from university administration.
+              and semester exports, and SCOS began there. It now covers every Student Committee, the
+              SC Officers who support them, and Awareness Month.
             </p>
             <PlatformDisclaimer variant="full" />
           </div>

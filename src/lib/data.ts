@@ -321,8 +321,9 @@ export async function getCommitteeRoster() {
   await requireAdminProfile();
   const { data } = await supabase
     .from("committee_roster")
-    .select("id, email, full_name, suggested_role, status, claimed_at")
-    .order("created_at", { ascending: false });
+    .select("id, email, full_name, suggested_role, position")
+    .eq("status", "invited")
+    .order("created_at");
 
   return data ?? [];
 }

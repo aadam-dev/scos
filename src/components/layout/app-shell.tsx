@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, LayoutGrid, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
@@ -13,6 +12,7 @@ import { APP_ICONS, locate, type ShellApp, type ShellDestination } from "@/lib/a
 import type { Locale } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/layout/brand-logo";
+import { ScosMark } from "@/components/layout/scos-mark";
 import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { CommandPalette, openPalette } from "@/components/layout/command-palette";
 import { toneOf } from "@/components/layout/app-art";
@@ -188,7 +188,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
               </>
             ) : null}
             <Link href={app?.href ?? home} className="flex min-w-0 flex-1 items-center gap-2 px-1 text-sm font-semibold">
-              {app ? null : <Image src="/brand/iou-logo.png" alt="" width={32} height={32} className="shrink-0" />}
+              {app ? null : <ScosMark size={32} className="shrink-0" />}
               <span className="truncate">{destination && app && destination.label !== app.label ? `${app.label} · ${destination.label}` : (app?.label ?? "SCOS")}</span>
             </Link>
             {apps.length ? (

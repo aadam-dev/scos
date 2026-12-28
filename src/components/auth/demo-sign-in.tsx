@@ -5,9 +5,9 @@ import { DEMO_PERSONAS } from "@/lib/demo-personas";
 export function DemoSignIn() {
   return (
     <div className="mt-8 border-t border-line pt-6">
-      <p className="text-sm font-medium text-ink">Review the interface</p>
+      <p className="text-sm font-medium text-ink">Try it as a demo person</p>
       <p className="mt-1 text-xs leading-relaxed text-ink-3">
-        Synthetic Accra accounts for the pitch. These buttons do not exist once live committee data is switched on.
+        Made-up people and records. These buttons go away before real members join.
       </p>
       <ul className="mt-4 grid gap-2">
         {DEMO_PERSONAS.map((persona) => (

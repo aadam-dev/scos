@@ -29,7 +29,7 @@ const faqs = [
   {
     question: "How do I get access to SCOS?",
     answer:
-      "SCOS is currently available to IOU Student Committee members. Contact your committee chair or secretary to be added to the roster. Once added, you can sign in with your Google account.",
+      "SCOS is currently available to IOU Student Committee members. Contact your committee chair or secretary to add you to the member list. Once added, you can sign in with your Google account.",
   },
   {
     question: "Can my committee use SCOS?",

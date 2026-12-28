@@ -1,6 +1,7 @@
 "use server";
 
 import { POSITIONS } from "@/content/hours-guide";
+import { POSITION_KEYS } from "@/lib/positions";
 import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -11,11 +12,12 @@ import { recordAudit } from "@/lib/audit";
 import { guardMessage } from "@/lib/ops";
 import type { ActionResult } from "@/lib/types";
 
-const rosterSchema = z.object({
-  email: z.email().max(254),
-  fullName: z.string().max(120).optional(),
-  suggestedRole: z.enum(["chair", "secretary", "member"]).default("member"),
-  notes: z.string().max(1000).optional(),
+const placeSchema = z.object({
+  placeId: z.uuid().optional(),
+  fullName: z.string().trim().max(120),
+  email: z.union([z.literal(""), z.email().max(254)]),
+  role: z.enum(["chair", "secretary", "member"]),
+  position: z.enum(POSITION_KEYS),
 });
 
 const requestSchema = z.object({
@@ -24,59 +26,34 @@ const requestSchema = z.object({
   positions: z.array(z.enum(POSITIONS)).length(2).refine((p) => p[0] !== p[1]),
 });
 
-export async function addRosterInvite(formData: FormData) {
-  const parsed = rosterSchema.safeParse({
-    email: String(formData.get("email") || "").trim().toLowerCase(),
-    fullName: String(formData.get("fullName") || "").trim() || undefined,
-    suggestedRole: String(formData.get("suggestedRole") || "member"),
-    notes: String(formData.get("notes") || "").trim() || undefined,
+/** Add someone to the member list, or change their details before they join. The email can come later. */
+export async function saveMemberPlace(f: FormData): Promise<ActionResult> {
+  await requireAdminProfile();
+  const p = placeSchema.safeParse({
+    placeId: f.get("placeId") || undefined,
+    fullName: f.get("fullName") ?? "",
+    email: String(f.get("email") ?? "").trim().toLowerCase(),
+    role: f.get("role"),
+    position: f.get("position"),
   });
-
-  if (!parsed.success) {
-    return redirect("/admin/members?message=Check roster invite details.");
-  }
-
-  const supabase = await createClient();
-  const profile = await requireAdminProfile();
-
-  const { error } = await supabase.from("committee_roster").upsert(
-    {
-      committee_id: profile.committee_id,
-      email: parsed.data.email,
-      full_name: parsed.data.fullName ?? null,
-      suggested_role: parsed.data.suggestedRole,
-      status: "invited",
-      invited_by: profile.id,
-      notes: parsed.data.notes ?? null,
-      claimed_by: null,
-      claimed_at: null,
-    },
-    { onConflict: "committee_id,email" },
-  );
-
-  if (error) {
-    return redirect("/admin/members?message=Could not save roster invite.");
-  }
-
+  if (!p.success) return { ok: false, message: "Check the name and email." };
+  const { data, error } = await (await createClient()).rpc("save_member_place", {
+    p_place: p.data.placeId ?? null, p_name: p.data.fullName, p_email: p.data.email, p_role: p.data.role, p_position: p.data.position,
+  });
+  if (error) return { ok: false, message: guardMessage(error, "That couldn't be saved. Try again.") };
   revalidatePath("/admin/members");
-  return redirect("/admin/members?message=Roster invite saved.");
+  if (data === "joined") return { ok: true, message: "They had already signed in, so they've joined the committee." };
+  return { ok: true, message: p.data.email ? "Saved. They join when they sign in with that email." : "Saved. Add an email when you have it." };
 }
 
-export async function revokeRosterInvite(formData: FormData) {
-  const rosterId = String(formData.get("rosterId") || "");
-  if (!rosterId) return redirect("/admin/members?message=Missing roster row.");
-
-  const supabase = await createClient();
-  const profile = await requireAdminProfile();
-
-  await supabase
-    .from("committee_roster")
-    .update({ status: "revoked" })
-    .eq("id", rosterId)
-    .eq("committee_id", profile.committee_id);
-
+export async function withdrawMemberPlace(f: FormData): Promise<ActionResult> {
+  await requireAdminProfile();
+  const id = z.uuid().safeParse(f.get("placeId"));
+  if (!id.success) return { ok: false, message: "That person was not found." };
+  const { error } = await (await createClient()).rpc("withdraw_member_place", { p_place: id.data });
+  if (error) return { ok: false, message: guardMessage(error, "They couldn't be taken off the list. Try again.") };
   revalidatePath("/admin/members");
-  return redirect("/admin/members?message=Roster invite revoked.");
+  return { ok: true, message: "Taken off the list." };
 }
 
 export async function requestCommitteeMembership(formData: FormData) {
@@ -224,7 +201,7 @@ export async function setMemberStatus(formData: FormData): Promise<ActionResult>
 const roleSchema = z.object({
   memberId: z.string().uuid(),
   role: z.enum(["chair", "secretary", "member"]),
-  position: z.enum(["none", "vice_chair", "assistant_secretary", "treasurer", "outreach", "events", "it"]),
+  position: z.enum(POSITION_KEYS),
   reason: z.string().trim().max(500).optional(),
 });
 

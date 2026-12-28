@@ -12,11 +12,8 @@
   "lang": "en",
   "categories": ["education", "productivity"],
   "icons": [
-    {
-      "src": "/favicon.ico",
-      "sizes": "48x48",
-      "type": "image/x-icon"
-    }
+    { "src": "/brand/scos-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/scos-512.png", "sizes": "512x512", "type": "image/png" }
   ],
   "shortcuts": [
     { "name": "Log hours", "url": "/activities/new" },

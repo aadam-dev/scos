@@ -3,7 +3,7 @@ import { FocusRow } from "@/components/layout/focus-row";
 import { WorkspaceTheme } from "@/components/layout/theme";
 import { AppShell } from "@/components/layout/app-shell";
 import { DemoBanner } from "@/components/layout/demo-banner";
-import { PoweredByAadam } from "@/components/layout/powered-by-aadam";
+import { WorkspaceFooter } from "@/components/layout/workspace-footer";
 import { LiveRefresh } from "@/components/notifications/live-refresh";
 import { isDemoPersonaEmail } from "@/lib/demo-personas";
 import { getRequestLocale } from "@/lib/i18n/locale";
@@ -35,7 +35,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <FocusRow />
       </Suspense>
       {demo ? <DemoBanner /> : null}
-      <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} locale={locale} guide={guide} footer={<PoweredByAadam />}>
+      <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} locale={locale} guide={guide} footer={<WorkspaceFooter />}>
         {children}
       </AppShell>
       {profile?.id ? <LiveRefresh userId={profile.id} /> : null}

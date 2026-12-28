@@ -79,6 +79,15 @@ export const USE_CASES: UseCase[] = [
     where: "Logbook, then My reports",
   },
   {
+    slug: "make-a-qr-code",
+    role: "member",
+    title: "Make a QR code for a flyer",
+    why: "Put your committee's referral link on paper without hunting for a website to make the code.",
+    minutes: 1,
+    finish: { title: "Ready to print", text: "The code holds the link itself, so it keeps working for as long as the link does. SCOS tells you the smallest size to print it." },
+    where: "Outreach, then QR codes",
+  },
+  {
     slug: "earn-your-rewards",
     role: "member",
     title: "See the rewards you've earned",

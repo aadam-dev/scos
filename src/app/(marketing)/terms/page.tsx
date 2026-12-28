@@ -35,8 +35,9 @@ export default function TermsPage() {
             </p>
             <p className="text-ink-600 leading-relaxed">
               SCOS is an independent project and is not affiliated with, endorsed by, or
-              operated by International Open University (IOU). It was initially developed by IT
-              support for the Ghana Accra Student Committee. Use of the Platform does not imply
+              operated by International Open University (IOU). It was built by Aadam
+              (aadambuilds.dev) for IOU&apos;s Accra, Ghana Student Committee, and expanded for every
+              Student Committee. Use of the Platform does not imply
               IOU approval of committee operations or recorded service hours.
             </p>
           </section>

@@ -58,7 +58,7 @@ export const AREAS = {
   money: { label: "Money", types: ["finance_entries"] },
   documents: { label: "Documents", types: ["documents", "document", "committee_assets"] },
   plans: { label: "Events and plans", types: ["events", "announcements", "planning_items"] },
-  outreach: { label: "Outreach", types: ["outreach_visits", "outreach_contacts", "outreach"] },
+  outreach: { label: "Outreach", types: ["outreach_visits", "outreach_contacts", "outreach", "saved_links"] },
   committee: { label: "Committee", types: ["committees", "committee", "committee_semesters", "officer_request"] },
   audit: { label: "Exports", types: ["audit", "report_pack"] },
   notices: { label: "Notices sent", types: ["notification"] },
@@ -136,7 +136,7 @@ const QUIET = new Set([
 const REMINDERS = new Set(["reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on"]);
 
 const ROLE: Record<string, string> = { chair: "Chair", secretary: "Secretary", member: "Member", officer: "IOU officer" };
-const POSITION: Record<string, string> = { none: "None", vice_chair: "Vice chair", assistant_secretary: "Assistant secretary", treasurer: "Treasurer", outreach: "Outreach", events: "Events", it: "IT" };
+const POSITION: Record<string, string> = { none: "None", vice_chair: "Vice chair", assistant_secretary: "Assistant secretary", treasurer: "Treasurer", assistant_treasurer: "Assistant treasurer", outreach: "Outreach", events: "Events", it: "IT" };
 
 const words = (v: string) => {
   const s = v.replaceAll("_", " ");
@@ -249,6 +249,7 @@ const CREATE: Record<string, (c: Ctx) => Said> = {
   planning_items: ({ title }) => ({ did: "added a plan:", record: title }),
   outreach_visits: ({ title }) => ({ did: "recorded a visit:", record: title }),
   outreach_contacts: ({ title }) => ({ did: "added a person met at", record: title }),
+  saved_links: ({ title }) => ({ did: "saved a link:", record: title }),
   committees: ({ title }) => ({ did: "added a committee:", record: title }),
   committee_semesters: ({ title }) => ({ did: "closed the semester", record: title, tone: "warn" }),
 };
@@ -257,7 +258,7 @@ const CREATE: Record<string, (c: Ctx) => Said> = {
 const THING: Record<string, string> = {
   activities: "a log:", activity_participants: "someone's part in a log:", activity_media: "evidence on", attendance: "attendance for", meetings: "a meeting:", meeting_participants: "the invitation for",
   meeting_minutes: "the minutes for", meeting_resolutions: "a decision from", finance_entries: "a ledger entry:", awareness_reports: "the report for", awareness_report_versions: "a filed copy of", awareness_cycles: "an Awareness Month:",
-  awareness_entries: "Awareness evidence:", awareness_entry_members: "the people credited in", membership_requests: "a request to join from", committee_roster: "the member list:", committee_invites: "an invitation:", officer_invites: "an officer invitation:",
+  awareness_entries: "Awareness evidence:", awareness_entry_members: "the people credited in", membership_requests: "a request to join from", committee_roster: "the member list:", saved_links: "a saved link:", committee_invites: "an invitation:", officer_invites: "an officer invitation:",
   documents: "a file:", committee_assets: "an archive item:", events: "an event:", announcements: "an announcement:", planning_items: "a plan:", committees: "committee details:", committee_semesters: "a semester:", outreach_visits: "a visit:", outreach_contacts: "the details of a person met at", profiles: "the account of",
 };
 /** Tables whose rows are about a person, so the person is the record. */

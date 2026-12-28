@@ -1758,6 +1758,7 @@ export type Database = {
         | "vice_chair"
         | "assistant_secretary"
         | "treasurer"
+        | "assistant_treasurer"
         | "outreach"
         | "events"
         | "it"
@@ -1935,6 +1936,7 @@ export const Constants = {
         "vice_chair",
         "assistant_secretary",
         "treasurer",
+        "assistant_treasurer",
         "outreach",
         "events",
         "it",

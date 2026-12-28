@@ -5,6 +5,7 @@ export type CommitteePosition =
   | "vice_chair"
   | "assistant_secretary"
   | "treasurer"
+  | "assistant_treasurer"
   | "outreach"
   | "events"
   | "it";

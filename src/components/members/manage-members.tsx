@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { setMemberRole, setMemberStatus } from "@/actions/membership";
 import { ActionForm } from "@/components/ui/action-form";
 import { StatusChip, WButton } from "@/components/workspace";
+import { POSITION_LABEL as LABELS } from "@/lib/positions";
 
 export type ManagedMember = {
   id: string;
@@ -27,16 +28,8 @@ export type MembershipEvent = {
   created_at: string;
 };
 
+const POSITION_LABEL: Record<string, string> = LABELS;
 const ROLE_LABEL: Record<string, string> = { chair: "Chair", secretary: "Secretary", member: "Member" };
-export const POSITION_LABEL: Record<string, string> = {
-  none: "No position",
-  vice_chair: "Vice chair",
-  assistant_secretary: "Assistant secretary",
-  treasurer: "Treasurer",
-  outreach: "Outreach",
-  events: "Events",
-  it: "IT",
-};
 const EVENT_LABEL: Record<string, string> = {
   approved: "Joined (request approved)",
   rejected: "Request rejected",

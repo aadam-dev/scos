@@ -1,8 +1,8 @@
 "use client";
 
+import { ScosMark } from "@/components/layout/scos-mark";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
@@ -87,7 +87,7 @@ export function HeroSection() {
         >
           <div className="rounded-2xl border border-ink-200 bg-white p-6 shadow-elevation-3">
             <div className="mb-5 flex items-center gap-3">
-              <Image src="/brand/iou-logo.png" alt="" width={40} height={40} className="shrink-0" />
+              <ScosMark size={40} className="shrink-0" />
               <div>
                 <p className="text-sm font-semibold text-ink-900">Accra SC logbook</p>
                 <p className="font-mono text-xs text-ink-500">Semester live</p>

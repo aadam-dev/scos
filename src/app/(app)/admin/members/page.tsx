@@ -1,23 +1,13 @@
-import { addRosterInvite, revokeRosterInvite } from "@/actions/membership";
 import { ManageMembers, type ManagedMember, type MembershipEvent } from "@/components/members/manage-members";
+import { MemberPlaces, PlaceForm, type MemberPlace } from "@/components/members/member-places";
 import { Alert } from "@/components/ui/alert";
-import { Field } from "@/components/ui/field";
-import { FormSubmitButton } from "@/components/ui/form-submit-button";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
-import { ButtonLink, PageHeader, Section, StatusChip, TwoColumn, type StatusTone } from "@/components/workspace";
+import { ButtonLink, PageHeader, Section, TwoColumn } from "@/components/workspace";
 import { getCommitteeRoster, getPendingMembershipRequests } from "@/lib/data";
 import { plural } from "@/lib/dates";
 import { requireAdminProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Members | SCOS" };
-
-const INVITE: Record<string, { label: string; tone: StatusTone }> = {
-  invited: { label: "Not signed in yet", tone: "warn" },
-  claimed: { label: "Joined", tone: "pos" },
-  revoked: { label: "Withdrawn", tone: "neutral" },
-};
 
 /** Request time, so the latest change can be pointed out. */
 const requestTime = () => Date.now();
@@ -42,7 +32,8 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
   // IOU officers oversee the committee; they are not on its team.
   const members = ((everyone ?? []) as (ManagedMember & { platform_role: string | null })[]).filter((m) => m.platform_role !== "officer");
   const names = new Map(members.map((m) => [m.id, m.full_name]));
-  const open = roster.filter((r) => r.status === "invited");
+  const places = roster as MemberPlace[];
+  const needEmail = places.filter((p) => !p.email).length;
 
   return (
     <>
@@ -60,6 +51,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
       {typeof params.message === "string" ? <Alert className="mt-4">{params.message}</Alert> : null}
       <TwoColumn
         main={
+          <>
           <Section id="members" title="The committee" description="Open a name to change a role, or to suspend or remove someone. Their hours and past records always stay.">
             <ManageMembers
               members={members}
@@ -70,53 +62,17 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
               now={requestTime()}
             />
           </Section>
+          {places.length ? (
+            <Section id="roster" title="Still to join" description={needEmail ? `${plural(places.length, "person", "people")}, ${needEmail} still without an email.` : `${plural(places.length, "person", "people")}. They join when they sign in with Google.`}>
+              <MemberPlaces places={places} />
+            </Section>
+          ) : null}
+          </>
         }
         side={
-          <>
-            <Section id="invite" title="Invite someone" description="They join as soon as they sign in with this address.">
-              <form action={addRosterInvite} className="grid gap-4">
-                <Field id="email" label="Gmail address">
-                  <Input id="email" name="email" type="email" required placeholder="name@gmail.com" />
-                </Field>
-                <Field id="fullName" label="Name (optional)">
-                  <Input id="fullName" name="fullName" />
-                </Field>
-                <Field id="suggestedRole" label="Joins as">
-                  <Select id="suggestedRole" name="suggestedRole" defaultValue="member">
-                    <option value="member">Member</option>
-                    <option value="secretary">Secretary</option>
-                    <option value="chair">Chair</option>
-                  </Select>
-                </Field>
-                <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Add to the list</FormSubmitButton>
-              </form>
-            </Section>
-            <Section id="roster" title="Invited" description={open.length ? `${open.length} still to sign in` : "Everyone invited has joined"}>
-              {roster.length ? (
-                <ul role="list" className="grid divide-y divide-line">
-                  {roster.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                      <div className="grid min-w-0 flex-1">
-                        <span className="truncate text-sm font-medium">{r.full_name ?? r.email}</span>
-                        {r.full_name ? <span className="truncate text-xs text-ink-3">{r.email}</span> : null}
-                      </div>
-                      <StatusChip label={INVITE[r.status]?.label ?? r.status} tone={INVITE[r.status]?.tone ?? "neutral"} />
-                      {r.status === "invited" ? (
-                        <form action={revokeRosterInvite}>
-                          <input type="hidden" name="rosterId" value={r.id} />
-                          <FormSubmitButton size="sm" variant="ghost" pendingLabel="..." aria-label={`Withdraw the invitation for ${r.full_name ?? r.email}`}>
-                            Withdraw
-                          </FormSubmitButton>
-                        </form>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-[0.8125rem] text-ink-3">Nobody has been invited yet.</p>
-              )}
-            </Section>
-          </>
+          <Section id="invite" title="Add someone" description="A name is enough to start. They join once their email is here and they sign in with it.">
+            <PlaceForm />
+          </Section>
         }
       />
     </>

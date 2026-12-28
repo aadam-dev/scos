@@ -3,8 +3,6 @@ import { Separator } from "@/components/ui/separator";
 import { PlatformDisclaimer } from "@/components/layout/platform-disclaimer";
 import { BrandLogo } from "@/components/layout/brand-logo";
 
-const AADAM_URL = "https://aadambuilds.dev";
-
 const footerLinks = {
   explore: {
     title: "Explore",
@@ -81,18 +79,7 @@ export function MarketingFooter() {
         <Separator className="my-8 bg-ink-800" />
 
         <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-          <p className="text-sm text-ink-500">&copy; {currentYear} SCOS. All rights reserved.</p>
-          <p className="flex items-center gap-1.5 text-sm text-ink-500">
-            powered by
-            <a
-              href={AADAM_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-brand-400 transition-colors hover:text-brand-300 hover:underline"
-            >
-              aadam
-            </a>
-          </p>
+          <p className="text-sm text-ink-400">&copy; {currentYear} SCOS. All rights reserved.</p>
         </div>
       </div>
     </footer>

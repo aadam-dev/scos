@@ -33,7 +33,7 @@ declare t text;
 begin
   foreach t in array array['awareness_entries','awareness_report_sections','awareness_reports','awareness_cycles','event_rsvps','events','announcements',
     'outreach_follow_ups','outreach_contacts','outreach_visits','planning_items','meeting_resolutions','meeting_minutes','attendance','meeting_participants','meetings','activity_media','hours_log','activity_participants',
-    'activities','finance_entries','membership_requests','notifications','officer_requests','rep_meetings','reward_claims']
+    'activities','finance_entries','membership_requests','notifications','officer_requests','rep_meetings','reward_claims','committee_roster','saved_links']
   loop
     execute format('delete from public.%I where id::text like ''d3e0%%''', t);
   end loop;
@@ -404,6 +404,16 @@ do $$ begin
   perform pg_temp.audit('ann:' || n.id, n.published_at, n.created_by, n.committee_id, 'create', 'announcements', n.id, n.created_by, jsonb_build_object('title', n.title)) from public.announcements n where n.id::text like 'd3e0%';
   perform pg_temp.audit('req:' || q.id, q.created_at, q.user_id, q.committee_id, 'create', 'membership_requests', q.id, q.user_id, '{}'::jsonb) from public.membership_requests q where q.id::text like 'd3e0%';
 end $$;
+
+-- People the chair expects, some without an email yet, and links for the QR code tool.
+insert into public.committee_roster (id, committee_id, email, full_name, suggested_role, "position")
+select ('d3e0a11e-0000-4000-8000-00000000000' || n)::uuid, c.id, v.email, v.name, 'member', v.pos::public.committee_position
+from (values (1, 'Bashir Tetteh', null, 'none'), (2, 'Hawa Quaye', 'hawa.quaye@example.org', 'assistant_treasurer'), (3, 'Idris Lamptey', null, 'it')) v(n, name, email, pos), public.committees c where c.slug = 'accra-sc'
+on conflict (id) do nothing;
+insert into public.saved_links (id, committee_id, owner_id, title, url)
+select 'd3e011c0-0000-4000-8000-000000000001'::uuid, c.id, null, 'Accra referral link', 'https://example.org/join?ref=accra' from public.committees c where c.slug = 'accra-sc'
+union all select 'd3e011c0-0000-4000-8000-000000000002'::uuid, p.committee_id, p.id, 'My referral link', 'https://example.org/join?ref=amina' from public.profiles p where p.email = 'amina.mensah@demo.scos.app'
+on conflict (id) do nothing;
 
 commit;
 

@@ -11,6 +11,7 @@ const POSITION_LABELS: Record<CommitteePosition, string | null> = {
   vice_chair: "Vice-chair",
   assistant_secretary: "Assistant secretary",
   treasurer: "Treasurer",
+  assistant_treasurer: "Assistant treasurer",
   outreach: "Student outreach",
   events: "Events lead",
   it: "IT support",
