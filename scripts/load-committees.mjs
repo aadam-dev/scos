@@ -2,6 +2,8 @@
 //
 //   node scripts/load-committees.mjs <list.csv>          prints the SQL's effect and changes nothing
 //   node scripts/load-committees.mjs <list.csv> --sql    prints the SQL, to be piped into psql
+//   ... --sql --without-contacts                         the committees only, with no names or addresses.
+//                                                        Use this while demo sign-in is on: it lets anyone in as an officer.
 //
 // The list has people's names and addresses and this repository is public, so the file
 // stays outside it. Format: name|title|place|email, with a heading line.
@@ -10,7 +12,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const [file, flag] = process.argv.slice(2);
+const [file, flag, only] = process.argv.slice(2);
+const contacts = only !== "--without-contacts";
+if (only && contacts) throw new Error(`Unknown option ${only}.`);
 if (!file) throw new Error("Say which file to read.");
 if (path.resolve(file).startsWith(path.resolve(import.meta.dirname, "..") + path.sep)) throw new Error("Keep the list outside this repository.");
 
@@ -57,16 +61,16 @@ const sql = `begin;
 create temp table incoming (slug text, name text, city text, country text, country_code text, lat float8, lon float8, area text, branch text) on commit drop;
 insert into incoming values
 ${list.map((c) => `(${[c.slug, c.name, c.city, c.country, c.cc, c.lat, c.lon, c.area, c.branch].map(q).join(", ")})`).join(",\n")};
-create temp table people_in (slug text, full_name text, title text, email text) on commit drop;
+${contacts ? `create temp table people_in (slug text, full_name text, title text, email text) on commit drop;
 insert into people_in values
-${list.flatMap((c) => c.contacts.map((p) => `(${[c.slug, p.name, p.title, p.email].map(q).join(", ")})`)).join(",\n")};
+${list.flatMap((c) => c.contacts.map((p) => `(${[c.slug, p.name, p.title, p.email].map(q).join(", ")})`)).join(",\n")};` : ""}
 insert into public.committees (slug, name, city, country, country_code, lat, lon, area, branch, location, chair_name, secretary_name, semester_start, semester_end, status, is_public, is_active, is_placeholder)
 select i.slug, i.name, i.city, i.country, i.country_code, i.lat, i.lon, i.area, i.branch, i.city || ', ' || i.country, 'TBD', 'TBD', d.semester_start, d.semester_end, 'active', true, true, true
 from incoming i cross join (select semester_start, semester_end from public.committees group by 1, 2 order by count(*) desc, 1 desc limit 1) d
 on conflict (slug) where slug is not null do update set name = excluded.name, country = excluded.country, country_code = excluded.country_code, area = excluded.area, branch = excluded.branch, is_public = true, is_active = true, status = 'active';
-insert into public.committee_contacts (committee_id, full_name, title, email)
+${contacts ? `insert into public.committee_contacts (committee_id, full_name, title, email)
 select c.id, p.full_name, p.title, p.email from people_in p join public.committees c on c.slug = p.slug
-on conflict (committee_id, email) do update set full_name = excluded.full_name, title = excluded.title;
+on conflict (committee_id, email) do update set full_name = excluded.full_name, title = excluded.title;` : ""}
 update public.committees c set is_public = false, is_active = false
 where not exists (select 1 from incoming i where i.slug = c.slug)
   and coalesce(c.country_code, '') <> 'PS' and coalesce(c.slug, '') <> 'accra-sc'
