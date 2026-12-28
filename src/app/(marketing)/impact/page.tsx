@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { COMMITTEE_SEEDS } from "@/content/committees-seed";
+import { getCommitteeMapItems } from "@/lib/committee-map";
 import { buttonVariants } from "@/components/ui/button";
 
 export const metadata: Metadata = {
@@ -14,8 +14,8 @@ function formatNumber(n: number) {
   return new Intl.NumberFormat("en-GB").format(n);
 }
 
-export default function ImpactPage() {
-  const active = COMMITTEE_SEEDS.filter((c) => c.is_public && c.status === "active");
+export default async function ImpactPage() {
+  const active = await getCommitteeMapItems();
   const countries = new Set(active.map((c) => c.country_code));
 
   const totals = [

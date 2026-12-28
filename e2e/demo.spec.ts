@@ -38,7 +38,7 @@ for (const useCase of USE_CASES) {
     for (let i = 0; i < 8 && (await doIt.isEnabled().catch(() => false)); i++) await doIt.click({ timeout: 5_000 }).catch(() => undefined);
     await expect(page.getByRole("heading", { name: useCase.finish.title })).toBeVisible({ timeout: 10_000 });
     const next = USE_CASES[(USE_CASES.indexOf(useCase) + 1) % USE_CASES.length]!;
-    await expect(page.getByRole("link", { name: next.title })).toHaveAttribute("href", `/demo/${next.slug}`);
+    await expect(page.getByRole("main").getByRole("link", { name: next.title })).toHaveAttribute("href", `/demo/${next.slug}`);
     expect(sent).toEqual([]);
   });
 }

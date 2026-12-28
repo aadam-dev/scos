@@ -101,6 +101,37 @@
     ]
   },
   {
+    "slug": "visits",
+    "title": "Record a visit and follow up",
+    "seconds": 29,
+    "cues": [
+      {
+        "at": 0,
+        "text": "After a visit, the names on paper usually get lost."
+      },
+      {
+        "at": 4.5,
+        "text": "Record the visit, then add the people you met."
+      },
+      {
+        "at": 8.7,
+        "text": "Each visit keeps its own list."
+      },
+      {
+        "at": 12.1,
+        "text": "Only people who agreed to be contacted are kept, with a guardian's word for anyone under 18."
+      },
+      {
+        "at": 18.5,
+        "text": "Follow-ups shows who is due a call, and who is making it."
+      },
+      {
+        "at": 23.6,
+        "text": "Contact details stay with the people doing the follow-up and the committee's leads."
+      }
+    ]
+  },
+  {
     "slug": "awareness-report",
     "title": "The Awareness Month report",
     "seconds": 26,
@@ -232,6 +263,69 @@
       {
         "at": 15,
         "text": "It never names members or shows their details."
+      }
+    ]
+  },
+  {
+    "slug": "overview",
+    "title": "SCOS in two minutes",
+    "seconds": 69,
+    "cues": [
+      {
+        "at": 0,
+        "text": "SCOS is one place for everything an IOU Student Committee does."
+      },
+      {
+        "at": 4.8,
+        "text": "Members see what needs them today, and nothing else."
+      },
+      {
+        "at": 9,
+        "text": "They log service in under a minute, from a phone if they like."
+      },
+      {
+        "at": 14.4,
+        "text": "Their hours turn into a report and a certificate anyone can check."
+      },
+      {
+        "at": 19.5,
+        "text": "The chair starts with what is waiting: logs, minutes, people who want to join."
+      },
+      {
+        "at": 25.2,
+        "text": "Logs are checked against their proof, then marked as sent to IOU. IOU decides."
+      },
+      {
+        "at": 30.9,
+        "text": "Meetings keep their agenda, attendance, minutes and decisions together."
+      },
+      {
+        "at": 35.1,
+        "text": "People met on a visit get a follow-up date, so nobody is forgotten."
+      },
+      {
+        "at": 40.5,
+        "text": "The treasurer keeps every entry with its receipt."
+      },
+      {
+        "at": 44.4,
+        "text": "Awareness Month evidence becomes one report, ready for the SC Officers."
+      },
+      {
+        "at": 49.2,
+        "text": "Officers see every committee, and what needs a decision."
+      },
+      {
+        "at": 53.4,
+        "text": "A panel scores the reports on the same questions, and the all-rep meeting agrees the ranking."
+      },
+      {
+        "at": 59.7,
+        "text": "The whole semester is one download."
+      },
+      {
+        "at": 63.1,
+        "text": "Now try it yourself. Nothing you do on the demo page is saved."
       }
     ]
   }

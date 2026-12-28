@@ -13,7 +13,6 @@ export type CommitteeMapItem = {
   country_code: string;
   lat: number;
   lon: number;
-  chair_name?: string;
   is_placeholder?: boolean;
 };
 
@@ -78,7 +77,6 @@ export function CommitteesMap({
                   <p className="font-medium text-foreground">{c.name}</p>
                   <p className="text-muted-foreground">
                     {c.city}, {c.country_code}
-                    {c.chair_name && c.chair_name !== "TBD" ? ` · ${c.chair_name}` : ""}
                     {c.is_placeholder ? " · approximate" : ""}
                   </p>
                 </div>

@@ -2,63 +2,60 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MapPin } from "lucide-react";
-import { COMMITTEE_SEEDS } from "@/content/committees-seed";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { getPublicCommittee } from "@/lib/committee-map";
+import { dayTime } from "@/lib/dates";
+import { createClient } from "@/lib/supabase/server";
 
 type Props = { params: Promise<{ slug: string }> };
-
-export async function generateStaticParams() {
-  return COMMITTEE_SEEDS.map((c) => ({ slug: c.slug }));
-}
+const placeOf = (c: { city: string; country: string }) => [c.city, c.country === c.city ? "" : c.country].filter(Boolean).join(", ");
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
-  const c = COMMITTEE_SEEDS.find((x) => x.slug === slug);
-  if (!c) return { title: "Committee | SCOS" };
-  return {
-    title: `${c.name} | SCOS`,
-    description: `${c.name} in ${c.location} — Student Committee on SCOS.`,
-  };
+  const c = await getPublicCommittee((await params).slug);
+  return c ? { title: `${c.name} | SCOS`, description: `${c.name}, ${placeOf(c)}: upcoming events and how to join.` } : { title: "Committee | SCOS" };
 }
 
 export default async function CommitteeDetailPage({ params }: Props) {
-  const { slug } = await params;
-  const c = COMMITTEE_SEEDS.find((x) => x.slug === slug);
-  if (!c || !c.is_public) notFound();
+  const c = await getPublicCommittee((await params).slug);
+  if (!c) notFound();
+  const { data: events } = c.id
+    ? await (await createClient()).from("events").select("id, title, starts_at, location").eq("committee_id", c.id).eq("published", true).neq("status", "cancelled").gte("starts_at", new Date().toISOString()).order("starts_at").limit(6)
+    : { data: [] };
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8">
-      <p className="text-xs font-medium uppercase tracking-[0.14em] text-[color:var(--brand)]">
-        {c.country_code === "PS" ? "Palestine" : c.country_code}
-      </p>
-      <h1 className="mt-3 text-4xl font-semibold tracking-tight">{c.name}</h1>
+      <p className="text-sm font-medium text-[color:var(--brand)]">{c.country_code === "PS" ? "Palestine" : c.country || c.country_code}</p>
+      <h1 className="mt-2 text-4xl font-semibold tracking-tight text-balance">{c.name}</h1>
       <p className="mt-4 flex items-center gap-2 text-muted-foreground">
-        <MapPin className="h-4 w-4" />
-        {c.location}
-        {c.is_placeholder ? " · approximate location" : ""}
+        <MapPin className="h-4 w-4 shrink-0" aria-hidden />
+        {placeOf(c)}
+        {c.is_placeholder ? " (approximate)" : ""}
       </p>
-      <div className="mt-8 space-y-3 rounded-[16px] border border-border bg-card p-6">
-        <p>
-          <span className="text-muted-foreground">Chair · </span>
-          {c.chair_name}
-        </p>
-        <p>
-          <span className="text-muted-foreground">Secretary · </span>
-          {c.secretary_name}
-        </p>
-        <p>
-          <span className="text-muted-foreground">Status · </span>
-          {c.status}
-        </p>
-      </div>
-      <div className="mt-8 flex gap-3">
-        <Link href="/committees">
-          <Button variant="outline">Back to map</Button>
-        </Link>
-        <Link href="/webinars">
-          <Button>Upcoming events</Button>
-        </Link>
-      </div>
+
+      <section className="mt-10 border-t border-border pt-8">
+        <h2 className="text-xl font-semibold tracking-tight">Upcoming events</h2>
+        {events?.length ? (
+          <ul className="mt-3 divide-y divide-border">
+            {events.map((e) => (
+              <li key={e.id} className="grid gap-0.5 py-3.5">
+                <span className="font-medium">{e.title}</span>
+                <span className="text-sm text-muted-foreground">{[`${dayTime(e.starts_at)} GMT`, e.location].filter(Boolean).join(" · ")}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-muted-foreground">Nothing is planned here yet. <Link href="/events" className="underline underline-offset-4">See events from every committee</Link>.</p>
+        )}
+      </section>
+
+      <section className="mt-10 border-t border-border pt-8">
+        <h2 className="text-xl font-semibold tracking-tight">Join this committee</h2>
+        <p className="mt-3 max-w-prose text-muted-foreground">Sign in, choose this committee and say a little about yourself. The committee answers you in SCOS.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href="/login" className={buttonVariants()}>Sign in to ask</Link>
+          <Link href="/committees" className={buttonVariants({ variant: "outline" })}>Back to the map</Link>
+        </div>
+      </section>
     </div>
   );
 }

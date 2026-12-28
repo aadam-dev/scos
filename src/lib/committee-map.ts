@@ -1,5 +1,6 @@
 import { COMMITTEE_SEEDS } from "@/content/committees-seed";
 import type { CommitteeMapItem } from "@/components/map/committees-map";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 
 type CommitteeRow = {
@@ -9,7 +10,6 @@ type CommitteeRow = {
   country_code: string | null;
   lat: number | null;
   lon: number | null;
-  chair_name: string | null;
   is_placeholder: boolean | null;
 };
 
@@ -35,7 +35,6 @@ export async function getCommitteeMapItems(): Promise<CommitteeMapItem[]> {
         country_code: c.country_code || "XX",
         lat: Number(c.lat),
         lon: Number(c.lon),
-        chair_name: c.chair_name ?? undefined,
         is_placeholder: Boolean(c.is_placeholder),
       }));
     return items.length ? items : COMMITTEE_SEEDS;
@@ -43,3 +42,22 @@ export async function getCommitteeMapItems(): Promise<CommitteeMapItem[]> {
     return COMMITTEE_SEEDS;
   }
 }
+
+export interface CommitteePage {
+  id: string | null;
+  slug: string;
+  name: string;
+  city: string;
+  country: string;
+  country_code: string;
+  is_placeholder: boolean;
+}
+
+/** One committee's public page. Nobody's name is on it. */
+export const getPublicCommittee = cache(async (slug: string): Promise<CommitteePage | null> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("public_committees").select("id, slug, name, city, country, country_code, is_placeholder").eq("slug", slug).maybeSingle();
+  if (!error) return data ? ({ ...data, city: data.city ?? "", country: data.country ?? "", country_code: data.country_code ?? "", is_placeholder: Boolean(data.is_placeholder) } as CommitteePage) : null;
+  const seed = COMMITTEE_SEEDS.find((c) => c.slug === slug && c.is_public);
+  return seed ? { id: null, slug, name: seed.name, city: seed.city, country: "", country_code: seed.country_code, is_placeholder: Boolean(seed.is_placeholder) } : null;
+});

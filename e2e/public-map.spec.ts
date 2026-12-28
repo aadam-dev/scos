@@ -26,9 +26,8 @@ test.describe("public committees map", () => {
   test("UC-P-02: Palestine committee detail page loads", async ({ page }) => {
     const response = await page.goto("/committees/ramallah-sc");
     expect(response?.status()).toBe(200);
-    await expect(
-      page.getByRole("heading", { name: /Palestine Student Committee/i }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /Student Committee/ })).toBeVisible();
+    await expect(page.getByRole("main").getByText("Palestine").first()).toBeVisible();
   });
 
   test("UC-P-03: Palestine stays visible when WebGL is unavailable", async ({ browser }) => {
