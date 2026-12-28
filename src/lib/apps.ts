@@ -50,7 +50,7 @@ export type AppKey =
   | "officer";
 
 /** Counts the shell shows as badges. Filled by the layout. */
-export type BadgeKey = "toReview" | "unread" | "awareness" | "requests" | "followUps";
+export type BadgeKey = "toReview" | "unread" | "awareness" | "requests" | "followUps" | "officerRequests" | "rewards";
 
 /** What the registry needs to know about the person, derived once from the profile. */
 export interface Viewer {
@@ -141,9 +141,11 @@ export const APPS: AppDef[] = [
       { href: "/activities", label: "My logs", exact: true, keywords: ["hours", "activities"] },
       { href: "/activities/new", label: "Log an activity", keywords: ["add hours", "new log"] },
       { href: "/reports", label: "My reports", keywords: ["certificate", "export", "pdf"] },
+      { href: "/rewards", label: "My rewards", keywords: ["incentive", "discount", "office 365", "id card", "darussalam", "claim"] },
       { href: "/admin/activities", label: "Review logs", group: "manage", badge: "toReview", visible: admin, keywords: ["approve", "approvals"] },
       { href: "/admin/reports", label: "Committee reports", group: "manage", visible: admin, keywords: ["logbook export", "excel"] },
       { href: "/admin/certificates", label: "Certificates", group: "manage", visible: admin, keywords: ["withdraw", "verify", "check code"] },
+      { href: "/admin/rewards", label: "Member rewards", group: "manage", visible: admin, keywords: ["incentive", "confirm", "claim"] },
     ],
   },
   {
@@ -160,6 +162,7 @@ export const APPS: AppDef[] = [
       { href: "/meetings/resolutions", label: "Decisions", keywords: ["resolutions", "decision register"] },
       { href: "/meetings/archive", label: "Archive", keywords: ["past meetings", "minutes archive"] },
       { href: "/meetings/live", label: "Check in", keywords: ["attendance code", "live"] },
+      { href: "/meetings/all-rep", label: "All Rep meetings", keywords: ["officers", "every committee", "check in"] },
       { href: "/meetings/new", label: "Schedule a meeting", group: "manage", visible: admin, keywords: ["invite", "rsvp", "repeat"] },
       { href: "/admin/meetings", label: "Manage meetings", group: "manage", visible: admin, keywords: ["schedule", "minutes"] },
       { href: "/admin/attendance", label: "Attendance", group: "manage", visible: admin, keywords: ["register"] },
@@ -255,6 +258,7 @@ export const APPS: AppDef[] = [
     hue: 200,
     visible: member,
     destinations: [
+      { href: "/requests", label: "Ask the officers", keywords: ["speaker", "funding", "budget", "issue", "idea", "request", "approval"] },
       { href: "/archive", label: "Archive", visible: (v) => v.active && !v.admin, keywords: ["photos", "files"] },
       { href: "/admin", label: "Overview", exact: true, group: "manage", visible: admin },
       { href: "/admin/members", label: "Members", group: "manage", visible: admin, keywords: ["roster", "invite"] },
@@ -286,7 +290,10 @@ export const APPS: AppDef[] = [
     visible: (v) => v.officer,
     destinations: [
       { href: "/officer", label: "Officer desk", exact: true, keywords: ["programme"] },
-      { href: "/officer/committees", label: "Committees", keywords: ["compare"] },
+      { href: "/officer/committees", label: "Committees", keywords: ["compare", "contacts", "chair email"] },
+      { href: "/officer/requests", label: "Requests", badge: "officerRequests", keywords: ["speaker", "funding", "issue", "idea", "approve"] },
+      { href: "/officer/all-rep", label: "All Rep meetings", keywords: ["plan", "code", "attendance"] },
+      { href: "/officer/rewards", label: "Rewards", badge: "rewards", keywords: ["incentive", "claims", "places left", "discount"] },
       { href: "/officer/trends", label: "Trends", keywords: ["charts", "semester"] },
       { href: "/officer/report", label: "Report pack", keywords: ["semester report", "export", "pdf", "excel", "download"] },
       { href: "/officer/certificates", label: "Certificates", keywords: ["withdraw", "verify", "check code"] },

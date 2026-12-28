@@ -8,6 +8,7 @@ import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, Section, StatusChip } from "@/components/workspace";
+import { POSITIONS } from "@/content/hours-guide";
 import { getActiveCommittees, getMyMembershipRequest } from "@/lib/data";
 import { getAuthProfileState } from "@/lib/profile";
 
@@ -66,9 +67,18 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
                 ))}
               </Select>
             </Field>
-            <Field id="message" label="Say who you are" hint="Name someone on the committee who knows you, if you can.">
-              <Textarea id="message" name="message" rows={4} required />
+            <Field id="message" label="A little about yourself" hint="Your studies, what you have done before, and anyone on the committee who knows you.">
+              <Textarea id="message" name="message" rows={6} required minLength={40} maxLength={2000} />
             </Field>
+            <fieldset className="grid gap-3 sm:grid-cols-2">
+              <legend className="mb-1.5 text-[0.8125rem] font-medium text-ink-2">Two positions you&apos;d be comfortable with</legend>
+              {["First choice", "Second choice"].map((label, i) => (
+                <Select key={label} name="positions" required defaultValue="" aria-label={label} id={`position-${i}`}>
+                  <option value="" disabled>{label}</option>
+                  {POSITIONS.map((p) => <option key={p}>{p}</option>)}
+                </Select>
+              ))}
+            </fieldset>
             <FormSubmitButton pendingLabel="Sending..." className="justify-self-start">Send request</FormSubmitButton>
           </form>
         </Section>

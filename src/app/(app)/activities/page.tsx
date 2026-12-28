@@ -8,6 +8,7 @@ import { Bullet, ButtonLink, DataList, DataRow, EmptyState, PageHeader, Section,
 import { getMySemesterStats } from "@/lib/data";
 import { hours, monthName, plural, shortDate } from "@/lib/dates";
 import { myLogs } from "@/lib/home";
+import { SEMESTER_TARGET } from "@/content/hours-guide";
 import { STAGE, STAGE_ORDER } from "@/lib/log-stages";
 import { requireProfile } from "@/lib/profile";
 
@@ -24,7 +25,9 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
   if (!profile) redirect("/login");
   const [params, stats, logs] = await Promise.all([searchParams, getMySemesterStats(), myLogs(profile.id)]);
   const show = SHOW.find((s) => s.key === params.show)?.key ?? "all";
-  const target = Number(profile.target_hours ?? 10);
+  const target = SEMESTER_TARGET;
+  const programme = Number(profile.target_hours) || 0;
+  const inAll = logs.reduce((n, l) => n + l.minutes, 0) / 60;
   const claimed = Number(stats.total_hours);
   const canAdd = (stage: string) => stage === "draft" || stage === "logged";
 
@@ -63,6 +66,11 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
             ))}
           </dl>
         </div>
+        {programme ? (
+          <div className="border-t border-line pt-4">
+            <Bullet label={`Towards your ${profile.program_type ?? "programme"}, all semesters`} value={inAll} max={Math.max(programme, inAll)} target={programme} format={(n) => n.toLocaleString("en-GB", { maximumFractionDigits: 1 })} tone={inAll >= programme ? "pos" : "brand"} />
+          </div>
+        ) : null}
       </Section>
 
       <Section

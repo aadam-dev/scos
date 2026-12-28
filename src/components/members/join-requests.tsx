@@ -8,6 +8,7 @@ export interface JoinRequest {
   full_name: string;
   email: string;
   message: string;
+  positions: string[];
 }
 
 /** People who asked to join, each with their note and the two answers. */
@@ -26,6 +27,7 @@ export function JoinRequests({ requests }: { requests: JoinRequest[] }) {
             <p className="font-medium">{r.full_name}</p>
             <p className="text-xs text-ink-3">{r.email}</p>
             <p className="mt-1 max-w-[65ch] whitespace-pre-wrap text-[0.875rem] text-ink-2">{r.message}</p>
+            {r.positions.length ? <p className="mt-1 text-[0.8125rem] text-ink-3">Would like: {r.positions.join(" or ")}</p> : null}
           </div>
           <div className="flex gap-2">
             {(["approved", "rejected"] as const).map((decision) => (

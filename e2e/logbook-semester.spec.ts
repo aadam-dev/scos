@@ -38,7 +38,7 @@ test("a member logs service, is warned about a repeat, adds evidence and can tak
     await page.goto("/activities/new");
     await page.getByLabel("In a few words").fill(name);
     await page.getByLabel("Where").fill("Accra");
-    await page.getByLabel("Kind", { exact: true }).selectOption("Mentorship");
+    await page.getByLabel("Kind", { exact: true }).selectOption("Other on-ground event");
     await page.getByLabel("What happened").fill("Helped two new members set up their logbooks.");
     await page.getByRole("button", { name: "Save to my logbook" }).click();
   };

@@ -8,6 +8,7 @@ import { monthsFor } from "@/lib/home";
 import { requireOfficerProfile } from "@/lib/officer";
 import { loadProgramme } from "@/lib/programme";
 import { pct } from "@/lib/standing";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Committees | SCOS" };
 
@@ -26,6 +27,11 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
   const open = typeof params.c === "string" ? active.find((a) => (a.row.slug ?? a.row.committee_id) === params.c) : undefined;
   const months = open ? await monthsFor(open.row.committee_id) : [];
   const report = open ? reports.find((r) => r.committee_id === open.row.committee_id) : undefined;
+
+  // Names and addresses are readable by SC Officers only; the database returns nothing to anyone else.
+  const { data: contacts } = officer.platform_role === "officer" ? await (await createClient()).from("committee_contacts").select("id, committee_id, full_name, title, email").order("title") : { data: [] };
+  const inTouch = (contacts ?? []) as { id: string; committee_id: string; full_name: string; title: string; email: string }[];
+  const nameOf = new Map([...active, ...waiting].map((c) => [c.row.committee_id, c.row.name]));
 
   return (
     <>
@@ -79,6 +85,23 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
       <Section id="all" title="Side by side" description={plural(list.length, "active committee")} actions={<Segmented label="Show" items={FILTERS.map((f) => ({ href: f.key === "all" ? "/officer/committees" : `/officer/committees?show=${f.key}`, label: f.label, current: f.key === show }))} />}>
         {list.length ? <CommitteeTable items={list} reports={reportOf} /> : <EmptyState title="None right now">No active committee is in this group.</EmptyState>}
       </Section>
+
+      {inTouch.length ? (
+        <Section id="contacts" title="Contacts" description="Only SC Officers can see these. Nobody has been sent an invitation.">
+          <details>
+            <summary className="w-fit cursor-pointer text-sm font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-[var(--focus)]">Show {plural(inTouch.length, "contact")}</summary>
+            <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-8 lg:grid-cols-2">
+              {[...inTouch].sort((a, b) => (nameOf.get(a.committee_id) ?? "").localeCompare(nameOf.get(b.committee_id) ?? "")).map((c) => (
+                <li key={c.id} className="grid gap-0.5 border-b border-line py-2.5">
+                  <span className="text-ink">{nameOf.get(c.committee_id) ?? "Committee"}</span>
+                  <span className="text-[0.8125rem] text-ink-3">{c.full_name}, {c.title}</span>
+                  <a href={`mailto:${c.email}`} className="w-fit max-w-full truncate text-[0.8125rem] text-brand hover:underline">{c.email}</a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </Section>
+      ) : null}
 
       {waiting.length ? (
         <Section id="not-started" title="Not started yet" description="On the programme's list, with no members or records this semester.">

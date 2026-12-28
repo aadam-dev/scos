@@ -25,9 +25,8 @@ export default async function CommitteesPage() {
             Student Committees on the map
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-            Every SC that runs on SCOS. The basemap is OpenStreetMap, and Palestine is drawn
-            and labelled by us. Pins marked approximate are placeholders until chairs confirm
-            coordinates.
+            Every IOU Student Committee on the officers&apos; list. A pin marked approximate shows the main
+            city until the committee confirms where it meets.
           </p>
         </div>
       </section>
@@ -61,7 +60,7 @@ export default async function CommitteesPage() {
                 </span>
               </div>
               {c.is_placeholder ? (
-                <p className="mt-3 text-xs text-muted-foreground">Placeholder location</p>
+                <p className="mt-3 text-xs text-muted-foreground">Approximate location</p>
               ) : null}
             </Link>
           ))}

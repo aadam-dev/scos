@@ -1,5 +1,6 @@
 "use server";
 
+import { POSITIONS } from "@/content/hours-guide";
 import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -19,7 +20,8 @@ const rosterSchema = z.object({
 
 const requestSchema = z.object({
   committeeId: z.string().uuid(),
-  message: z.string().min(10).max(500),
+  message: z.string().min(40).max(2000),
+  positions: z.array(z.enum(POSITIONS)).length(2).refine((p) => p[0] !== p[1]),
 });
 
 export async function addRosterInvite(formData: FormData) {
@@ -81,10 +83,11 @@ export async function requestCommitteeMembership(formData: FormData) {
   const parsed = requestSchema.safeParse({
     committeeId: String(formData.get("committeeId") || ""),
     message: String(formData.get("message") || "").trim(),
+    positions: formData.getAll("positions"),
   });
 
   if (!parsed.success) {
-    return redirect("/membership?message=Select a committee and add a short introduction.");
+    return redirect("/membership?message=Choose a committee, write a few sentences about yourself, and pick two different positions.");
   }
 
   const supabase = await createClient();
@@ -110,6 +113,7 @@ export async function requestCommitteeMembership(formData: FormData) {
       user_id: user.id,
       status: "pending",
       message: parsed.data.message,
+      positions: parsed.data.positions,
       reviewed_by: null,
       reviewed_at: null,
     },

@@ -3,8 +3,10 @@ import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { PageHeader, Section } from "@/components/workspace";
+import { PROGRAMMES, programmeHours } from "@/content/hours-guide";
 import { getCurrentProfile } from "@/lib/profile";
 
 export const metadata = { title: "Your details | SCOS" };
@@ -23,9 +25,13 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/onboa
           <Field id="joinedDate" label="When you joined the committee"><Input id="joinedDate" name="joinedDate" type="date" defaultValue={profile?.joined_date ?? today()} required /></Field>
           <Field id="phone" label="Phone or WhatsApp"><Input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+233" /></Field>
           <Field id="location" label="Where you live"><Input id="location" name="location" placeholder="Accra, Ghana" /></Field>
-          <Field id="programType" label="What you study"><Input id="programType" name="programType" placeholder="Degree, IAP, Masters" /></Field>
-          <Field id="targetHours" label="Hours you are aiming for" hint="In total, for your programme."><Input id="targetHours" name="targetHours" type="number" inputMode="numeric" min={0} placeholder="216" /></Field>
-          <Field id="preferredPositions" label="How you'd like to help" hint="Up to two, with a comma between."><Input id="preferredPositions" name="preferredPositions" placeholder="Events, outreach" /></Field>
+          <Field id="programType" label="What you study" hint="Sets the community service hours you are working towards.">
+            <Select id="programType" name="programType" defaultValue={programmeHours(profile?.program_type) ? profile!.program_type! : ""}>
+              <option value="">Not an IOU student, or something else</option>
+              {PROGRAMMES.map((p) => <option key={p.name} value={p.name}>{p.name}, {p.hours} hours</option>)}
+            </Select>
+          </Field>
+          <Field id="preferredPositions" label="How you'd like to help" hint="Up to two, with a comma between."><Input id="preferredPositions" name="preferredPositions" placeholder="Events, outreach" defaultValue={profile?.preferred_positions?.join(", ") ?? ""} /></Field>
           <Field id="bio" label="A line about you" className="sm:col-span-2"><Textarea id="bio" name="bio" rows={3} defaultValue={profile?.bio ?? ""} /></Field>
           <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Save and continue</FormSubmitButton>
         </form>

@@ -41,7 +41,9 @@ export interface AttentionFacts {
     report: { status: "none" | "draft" | "submitted" | "returned" | "accepted"; deadline: string | null } | null;
   };
   finance: null | { withoutReceipt: number };
-  officer: null | { waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[] };
+  officer: null | { waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
+  /** An Awareness Month prize to choose, and prizes the chair still has to name someone for. */
+  prizes?: { choose: number; name: number };
 }
 
 const names = (list: string[]) => (list.length <= 2 ? list.join(" and ") : `${list.slice(0, 2).join(", ")} and ${list.length - 2} more`);
@@ -60,6 +62,17 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     if (f.officer.quiet.length)
       out.push({ id: "quiet", icon: "committee", tone: "warn", title: `${plural(f.officer.quiet.length, "committee has", "committees have")} gone quiet`, reason: names(f.officer.quiet), pill: "Quiet", href: "/officer/committees", action: "See why", weight: 60 });
   }
+
+  if (f.officer?.requests)
+    out.push({ id: "officer-requests", icon: "committee", tone: "brand", title: `${plural(f.officer.requests, "request")} from committees`, reason: "Speakers, budgets, students' issues and ideas.", pill: "To answer", href: "/officer/requests", action: "Answer", weight: 84 });
+  if (f.officer?.rewards)
+    out.push({ id: "officer-rewards", icon: "people", tone: "brand", title: `${plural(f.officer.rewards, "reward")} to confirm`, reason: "Members who have finished everything on IOU's list.", pill: "To confirm", href: "/officer/rewards", action: "Open", weight: 64 });
+  if (f.officer?.prizes)
+    out.push({ id: "officer-prizes", icon: "awareness", tone: "brand", title: `${plural(f.officer.prizes, "Awareness prize")} to confirm`, reason: "The person is named and has picked.", pill: "To confirm", href: "/officer/awareness/judging", action: "Open", weight: 63 });
+  if (f.prizes?.choose)
+    out.push({ id: "prize-choose", icon: "awareness", tone: "pos", title: "Pick your Awareness Month prize", reason: "Your committee placed in the top, and one of the prizes is yours.", pill: "Yours", href: "/awareness/results", action: "Choose", weight: 82 });
+  if (f.prizes?.name)
+    out.push({ id: "prize-name", icon: "awareness", tone: "brand", title: `Name ${plural(f.prizes.name, "member")} for a prize`, reason: "Choose the active members who earned it.", pill: "To name", href: "/awareness/results", action: "Name", weight: 81 });
 
   if (f.admin) {
     const { report } = f.admin;

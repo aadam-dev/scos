@@ -28,19 +28,24 @@ export function CommitteesMap({
   const [fallback, setFallback] = useState(false);
   const list = committees?.length ? committees : COMMITTEE_SEEDS;
 
-  const points: MapPoint[] = useMemo(
-    () =>
-      list.map((c) => ({
+  const points: MapPoint[] = useMemo(() => {
+      // Brothers and Sisters committees meet in the same city. Side by side, each can be opened.
+      const at = new Map<string, number>();
+      return list.map((c) => {
+        const spot = `${c.lat},${c.lon}`;
+        const nth = at.get(spot) ?? 0;
+        at.set(spot, nth + 1);
+        return {
         id: c.slug,
         lat: c.lat,
-        lon: c.lon,
+        lon: c.lon + nth * 0.35,
         color: c.country_code === "PS" ? "var(--brass, #c9a227)" : "var(--brand, #1f6fd4)",
         approximate: Boolean(c.is_placeholder),
         keep: c.country_code === "PS",
         label: `${c.name} · ${c.city}`,
-      })),
-    [list]
-  );
+        };
+      });
+    }, [list]);
 
   const byId = useMemo(() => new Map(list.map((c) => [c.slug, c])), [list]);
 

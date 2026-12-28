@@ -65,6 +65,22 @@ const RULES: Rule[] = [
   { table: "awareness_honours", op: "select", allow: ["officer"] },
   { table: "awareness_results", op: "select", allow: ["officer"] },
 
+  // Prizes, requests, All Rep meetings and rewards: read only. Every change goes through a database function.
+  { table: "prize_awards", op: "select", when: "own row", allow: SIGNED_IN },
+  { table: "prize_awards", op: "select", when: "someone else's row", allow: MANAGERS },
+  { table: "officer_requests", op: "select", when: "own row", allow: SIGNED_IN },
+  { table: "officer_requests", op: "select", when: "someone else's row", allow: MANAGERS },
+  { table: "rep_meetings", op: "select", allow: SIGNED_IN },
+  { table: "rep_meeting_codes", op: "select", allow: ["officer"] },
+  { table: "rep_attendance", op: "select", when: "own row", allow: SIGNED_IN },
+  { table: "rep_attendance", op: "select", when: "someone else's row", allow: MANAGERS },
+  { table: "reward_checks", op: "select", when: "own row", allow: SIGNED_IN },
+  { table: "reward_checks", op: "select", when: "someone else's row", allow: MANAGERS },
+  { table: "reward_claims", op: "select", when: "own row", allow: SIGNED_IN },
+  { table: "reward_claims", op: "select", when: "someone else's row", allow: MANAGERS },
+  // Chairs' names and addresses. Not even another chair.
+  { table: "committee_contacts", op: "select", allow: ["officer"] },
+
   // committee_semesters: read only. Closing, setting and reopening go through database functions.
   { table: "committee_semesters", op: "select", allow: COMMITTEE_A_READERS },
 

@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dayTime } from "@/lib/dates";
 import { sendEmailEvent } from "@/lib/email";
 
 /**
@@ -67,6 +68,14 @@ export type NotifyEvent =
   | { kind: "awareness.deadline_extended"; committeeId: string; cycleTitle: string; due: string }
   | { kind: "awareness.officer_digest"; title: string; body: string }
   | { kind: "awareness.results"; cycleId: string; title: string }
+  | { kind: "prize.named"; committeeId: string; memberId: string; cycleId: string; place: number; choose: boolean }
+  | { kind: "request.sent"; what: string; committeeName: string }
+  | { kind: "request.answered"; committeeId: string; memberId: string; title: string; outcome: "approved" | "declined" | "answered" }
+  | { kind: "rep_meeting.planned"; title: string; startsAt: string }
+  | { kind: "reward.claimed"; memberName: string; reward: string }
+  | { kind: "reward.moved"; committeeId: string; memberId: string; reward: string; to: "confirmed" | "declined" | "sent" | "given"; note: string | null }
+  | { kind: "log.send_point"; committeeId: string; memberId: string; hours: number }
+  | { kind: "prize.moved"; committeeId: string; memberId: string; cycleId: string; prize: string; to: "confirmed" | "sent" | "given" }
   | {
       kind: "awareness.reviewed";
       committeeId: string;
@@ -378,6 +387,52 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         title: `The results are in: ${event.title}`,
         body: "See the top reports, the honourable mentions and your own committee's scores.",
         href: `/awareness/results?cycle=${event.cycleId}`,
+      };
+    case "request.sent":
+      return { ...base, audience: "officers", category: "record", type: event.kind, title: `${event.committeeName} sent a request`, body: `${event.what}. It is waiting for an answer.`, href: "/officer/requests" };
+    case "request.answered":
+      return { ...base, audience: "member", category: "record", type: event.kind, title: `“${event.title}” was ${event.outcome}`, body: "Open it to read what the SC Officers said.", href: "/requests", committeeId: event.committeeId, memberId: event.memberId };
+    case "rep_meeting.planned":
+      return { ...base, audience: "everyone", category: "meetings", type: event.kind, title: event.title, body: `${dayTime(event.startsAt)} GMT, for every committee. Being there counts towards your rewards.`, href: "/meetings/all-rep" };
+    case "reward.claimed":
+      return { ...base, audience: "officers", category: "record", type: event.kind, title: `${event.memberName} asked for a reward`, body: `${event.reward}. SCOS has checked it against IOU's list.`, href: "/officer/rewards" };
+    case "reward.moved":
+      return {
+        ...base,
+        audience: "member",
+        category: "record",
+        type: event.kind,
+        title: { confirmed: "Your reward is confirmed", declined: "Your reward was declined", sent: "Your reward has gone to IOU", given: "Your reward has been given" }[event.to],
+        body: event.note ? `${event.reward}. ${event.note}` : `${event.reward}.`,
+        href: "/rewards",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "log.send_point":
+      return { ...base, audience: "member", category: "record", type: event.kind, title: `You have logged ${event.hours} hours`, body: "IOU asks for your record at this point. Check your evidence, and your chair can send it.", href: "/activities", committeeId: event.committeeId, memberId: event.memberId };
+    case "prize.named":
+      return {
+        ...base,
+        audience: "member",
+        category: "awareness",
+        type: event.kind,
+        title: "You have an Awareness Month prize",
+        body: `Your committee came in place ${event.place}, and your chair named you.${event.choose ? " Pick your prize." : ""}`,
+        href: `/awareness/results?cycle=${event.cycleId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "prize.moved":
+      return {
+        ...base,
+        audience: "member",
+        category: "awareness",
+        type: event.kind,
+        title: { confirmed: "Your prize is confirmed", sent: "Your prize has gone to IOU", given: "Your prize has been given" }[event.to],
+        body: `${event.prize}.${event.to === "confirmed" ? " The SC Officers send it to IOU next." : event.to === "sent" ? " IOU will arrange it." : ""}`,
+        href: `/awareness/results?cycle=${event.cycleId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
       };
     case "awareness.due":
       return {

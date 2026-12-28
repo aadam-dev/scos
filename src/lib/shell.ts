@@ -66,7 +66,7 @@ export const getShellData = cache(async function getShellData(): Promise<{
 
   const supabase = await createClient();
   const committeeId = profile.committee_id;
-  const [committee, unread, toReview, requests, returned, followUps] = await Promise.all([
+  const [committee, unread, toReview, requests, returned, followUps, officerRequests, rewards] = await Promise.all([
     committeeId
       ? supabase.from("committees").select("name").eq("id", committeeId).maybeSingle().then((r) => (r.data?.name as string | undefined) ?? null)
       : Promise.resolve(null),
@@ -83,9 +83,11 @@ export const getShellData = cache(async function getShellData(): Promise<{
     active
       ? count(supabase.from("outreach_contacts").select("id", { count: "exact", head: true }).eq("assigned_to", profile.id).in("status", OPEN_STATUSES).lte("next_on", new Date().toISOString().slice(0, 10)))
       : Promise.resolve(0),
+    viewer.officer ? count(supabase.from("officer_requests").select("id", { count: "exact", head: true }).eq("status", "open")) : Promise.resolve(0),
+    viewer.officer ? count(supabase.from("reward_claims").select("id", { count: "exact", head: true }).eq("status", "claimed")) : Promise.resolve(0),
   ]);
 
-  const badges = { unread, toReview, requests, awareness: returned, followUps };
+  const badges = { unread, toReview, requests, awareness: returned, followUps, officerRequests, rewards };
   return {
     profile,
     viewer,

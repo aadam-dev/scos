@@ -136,7 +136,18 @@ export async function loadHome() {
   const { data: closed } = viewer.admin && committeeId ? await supabase.from("committee_semesters").select("starts_on, ends_on, reopened_at").eq("committee_id", committeeId) : { data: [] };
   const semester = viewer.admin && term?.semester_start && term.semester_end ? semesterStage(term, closed ?? [], now.slice(0, 10)) : null;
 
+  type Award = { profile_id: string | null; committee_id: string; choice: string | null; part: string };
+  const [awards, askedOfficers, rewards] = await Promise.all([
+    rows<Award>(supabase.from("prize_awards").select("profile_id, committee_id, choice, part").eq("status", "named")),
+    viewer.officer ? rows<{ id: string }>(supabase.from("officer_requests").select("id").eq("status", "open")) : none,
+    viewer.officer ? rows<{ id: string }>(supabase.from("reward_claims").select("id").eq("status", "claimed")) : none,
+  ]);
+
   const facts: AttentionFacts = {
+    prizes: {
+      choose: awards.filter((a) => a.profile_id === profile.id && !a.choice).length,
+      name: profile.role === "chair" ? awards.filter((a) => a.committee_id === committeeId && a.part === "member" && !a.profile_id).length : 0,
+    },
     openMeetings: viewer.officer ? [] : open.filter((m) => !attended.has(m.id)),
     invites: viewer.officer ? [] : invites.flatMap((i) => (i.rsvp === "pending" && i.meetings ? [{ id: i.meetings.id, title: i.meetings.title, at: i.meetings.scheduled_at }] : [])).sort((a, b) => a.at.localeCompare(b.at)),
     myLogsWithoutEvidence: logs.filter((l) => !l.hasEvidence && ["draft", "logged"].includes(l.stage)).length,
@@ -161,6 +172,9 @@ export async function loadHome() {
           waiting: reports.filter((r) => r.status === "submitted").map((r) => ({ id: r.id, committee: shortName(r.committees?.name ?? "A committee"), at: r.submitted_at })),
           late: reports.filter((r) => ["draft", "returned"].includes(r.status) && (r.deadline_override ?? cycle?.deadline) && new Date((r.deadline_override ?? cycle!.deadline)!).getTime() < today).map((r) => shortName(r.committees?.name ?? "")),
           quiet: active.filter((s) => s.standing.key === "quiet").map((s) => shortName(s.row.name)),
+          requests: askedOfficers.length,
+          rewards: rewards.length,
+          prizes: awards.filter((a) => a.choice && a.profile_id !== profile.id).length,
         }
       : null,
   };

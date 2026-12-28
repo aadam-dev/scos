@@ -1,5 +1,6 @@
 "use server";
 
+import { programmeHours } from "@/content/hours-guide";
 import { takeReturnPath } from "@/lib/return-to";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -17,7 +18,6 @@ const profileSchema = z.object({
   bio: z.string().max(2000).optional(),
   joinedDate: z.iso.date(),
   programType: z.string().max(120).optional(),
-  targetHours: z.coerce.number().min(0).max(1000).optional(),
   location: z.string().max(160).optional(),
   phone: z.string().max(40).optional(),
   preferredPositions: z.string().max(300).optional(),
@@ -86,7 +86,6 @@ export async function updateOnboardingProfile(formData: FormData) {
     bio: formData.get("bio"),
     joinedDate: formData.get("joinedDate"),
     programType: formData.get("programType") || undefined,
-    targetHours: formData.get("targetHours") || undefined,
     location: formData.get("location") || undefined,
     phone: formData.get("phone") || undefined,
     preferredPositions: formData.get("preferredPositions") || undefined,
@@ -110,7 +109,7 @@ export async function updateOnboardingProfile(formData: FormData) {
       bio: parsed.data.bio || null,
       joined_date: parsed.data.joinedDate,
       program_type: parsed.data.programType || null,
-      target_hours: parsed.data.targetHours || null,
+      target_hours: programmeHours(parsed.data.programType),
       location: parsed.data.location || null,
       phone: parsed.data.phone || null,
       preferred_positions: parsed.data.preferredPositions

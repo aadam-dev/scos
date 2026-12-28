@@ -1,4 +1,5 @@
 import { Award, Trophy } from "lucide-react";
+import { AWARD_COLUMNS, CommitteeAwards, type Award } from "@/components/judging/awards";
 import { Marks } from "@/components/judging/marks";
 import { EmptyState, PageHeader, Section, Segmented, TwoColumn } from "@/components/workspace";
 import { mark, maxTotal, type PublishedResults } from "@/lib/awareness/judging";
@@ -10,10 +11,11 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Awareness results - SCOS" };
 
 export default async function AwarenessResultsPage({ searchParams }: PageProps<"/awareness/results">) {
-  await requireProfile();
+  const profile = await requireProfile();
   const asked = (await searchParams).cycle;
   const cycle = typeof asked === "string" && /^[0-9a-f-]{36}$/i.test(asked) ? asked : null;
-  const { data, error } = await (await createClient()).rpc("awareness_results_for_me", { p_cycle: cycle });
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("awareness_results_for_me", { p_cycle: cycle });
   if (error) throw new Error("The results could not be read.");
   const r = data as PublishedResults | null;
 
@@ -28,6 +30,14 @@ export default async function AwarenessResultsPage({ searchParams }: PageProps<"
     );
   }
   const out = maxTotal(r.criteria);
+
+  // A chair or secretary sees all of the committee's prizes. Anyone else sees only their own.
+  const { data: judging } = await supabase.from("prize_awards").select(`${AWARD_COLUMNS}, awareness_judging!inner(cycle_id)`).eq("awareness_judging.cycle_id", r.cycle_id).eq("committee_id", profile.committee_id ?? "00000000-0000-0000-0000-000000000000");
+  const awards = (judging ?? []) as unknown as Award[];
+  const naming = profile.role === "chair" && awards.some((a) => a.part === "member" && a.status === "named");
+  const { data: people } = naming
+    ? await supabase.from("profiles").select("id, full_name").eq("committee_id", profile.committee_id!).eq("membership_status", "active").neq("role", "chair").order("full_name")
+    : { data: [] };
 
   return (
     <>
@@ -72,6 +82,12 @@ export default async function AwarenessResultsPage({ searchParams }: PageProps<"
           </>
         }
         side={
+          <>
+          {awards.length ? (
+            <Section id="prizes" title={profile.role === "chair" || profile.role === "secretary" ? "Your committee's prizes" : "Your prize"} description="IOU grants the prizes, and its terms apply. SCOS keeps track of each one.">
+              <CommitteeAwards awards={awards} me={profile.id} naming={naming} members={(people ?? []) as { id: string; full_name: string }[]} />
+            </Section>
+          ) : null}
           <Section id="mine" title="Your committee" description={r.mine ? "Only your committee and the officers see these scores." : undefined}>
             {r.mine ? (
               <>
@@ -92,6 +108,7 @@ export default async function AwarenessResultsPage({ searchParams }: PageProps<"
               </>
             ) : <p className="text-[0.875rem] text-ink-2">Your committee had no accepted report in this Awareness Month, so it wasn&apos;t scored.</p>}
           </Section>
+          </>
         }
       />
     </>

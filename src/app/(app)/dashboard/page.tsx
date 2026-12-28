@@ -1,3 +1,4 @@
+import { SEMESTER_TARGET } from "@/content/hours-guide";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarDays, CalendarRange, ClipboardList, Plus } from "lucide-react";
@@ -33,7 +34,7 @@ export default async function HomePage() {
   const { profile, viewer, apps, stats, team, committee, logs, needs, upNext, cycle, reports, standing, months, balance, signals } = home;
   if (!viewer.active && !viewer.officer) redirect("/membership");
 
-  const target = Number(profile.target_hours ?? 10);
+  const target = SEMESTER_TARGET;
   const myHours = Number(stats?.total_hours ?? 0);
   const attendance = Math.round(Number(stats?.attendance_rate ?? 0));
   const weeksLeft = committee ? Math.max(0, Math.ceil(daysTo(committee.semester_end) / 7)) : null;

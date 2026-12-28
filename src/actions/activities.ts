@@ -6,6 +6,7 @@ import { addActivityToAwareness } from "@/lib/awareness/from-activity";
 import { recordAudit } from "@/lib/audit";
 import { shortDate } from "@/lib/dates";
 import { storeDocument } from "@/lib/documents";
+import { COMMITTEE_WORK, COMMITTEE_WORK_LIMIT, longestLog, passedSendPoint, SEND_AT_HOURS } from "@/content/hours-guide";
 import { evidencedLogs } from "@/lib/home";
 import { notify, notifyAll, type NotifyEvent } from "@/lib/notify";
 import { guardMessage } from "@/lib/ops";
@@ -13,15 +14,17 @@ import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/lib/types";
 
-const activitySchema = z.object({
+const activitySchema = z
+  .object({
   title: z.string().trim().min(3, "Give it a name of at least three letters.").max(200),
   date: z.iso.date("Choose the day it happened."),
   category: z.string().trim().min(2, "Choose what kind of activity it was.").max(80),
   description: z.string().trim().min(10, "Say a little more about what happened.").max(5000),
-  durationMinutes: z.coerce.number().int().min(1, "Say how long it took.").max(1440, "One log covers a single day, so up to 24 hours."),
+  durationMinutes: z.coerce.number().int().min(1, "Say how long it took.").max(2160, "One log covers a single day, so up to 24 hours."),
   location: z.string().trim().min(2, "Say where it was.").max(300),
   participationType: z.enum(["on_ground", "virtual"]),
-});
+})
+  .refine((l) => l.durationMinutes <= longestLog(l.category) * 60, "One log covers a single day, so up to 24 hours.");
 
 /** `where` sends the reader on once it worked; `same` asks before writing the same day twice. */
 export type LogResult = ActionResult & { where?: string; same?: string };
@@ -110,9 +113,26 @@ export async function createActivity(formData: FormData): Promise<LogResult> {
   }
 
   await notify(supabase, { kind: "log.recorded", committeeId: profile.committee_id, memberName: profile.full_name, title: log.title, activityId: activity.id, hasEvidence: hasFile && !evidenceProblem });
+  const totals = await myTotals(supabase, profile.id, profile.committee_id);
+  if (passedSendPoint(totals.all - log.durationMinutes, totals.all)) {
+    await notify(supabase, { kind: "log.send_point", committeeId: profile.committee_id, memberId: profile.id, hours: Math.floor(totals.all / 60) });
+    awarenessNote = [awarenessNote, `You have now logged ${Math.floor(totals.all / 60)} hours. IOU asks for your record every ${SEND_AT_HOURS}, so let your chair know.`].filter(Boolean).join(" ");
+  }
+  if (log.category === COMMITTEE_WORK && totals.committeeWork > COMMITTEE_WORK_LIMIT * 60) awarenessNote = [awarenessNote, `That is more than ${COMMITTEE_WORK_LIMIT} hours of committee work this semester, and IOU gives up to ${COMMITTEE_WORK_LIMIT}.`].filter(Boolean).join(" ");
   refreshLogs();
   const message = [evidenceProblem ? `Saved, but the evidence wasn't attached: ${evidenceProblem}` : hasFile ? "Saved to your logbook." : "Saved to your logbook. Add a photo or file when you have one: IOU asks for it.", awarenessNote].filter(Boolean).join(" ");
   return { ok: true, message, where: `/activities?message=${encodeURIComponent(message)}` };
+}
+
+/** Minutes logged altogether, and on committee work this semester. */
+async function myTotals(supabase: Awaited<ReturnType<typeof createClient>>, me: string, committee: string) {
+  const [{ data: rows }, { data: term }] = await Promise.all([
+    supabase.from("activity_participants").select("claimed_minutes, activities!inner(category, date)").eq("member_id", me),
+    supabase.from("committees").select("semester_start, semester_end").eq("id", committee).maybeSingle(),
+  ]);
+  const logs = (rows ?? []) as unknown as { claimed_minutes: number; activities: { category: string; date: string } }[];
+  const sum = (list: typeof logs) => list.reduce((n, l) => n + l.claimed_minutes, 0);
+  return { all: sum(logs), committeeWork: term ? sum(logs.filter((l) => l.activities.category === COMMITTEE_WORK && l.activities.date >= term.semester_start && l.activities.date <= term.semester_end)) : 0 };
 }
 
 function refreshLogs() {

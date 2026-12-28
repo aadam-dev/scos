@@ -40,7 +40,7 @@ const FILMS = {
       await s(p, "She writes what she did in a few words.", p.getByLabel("In a few words"));
       await p.getByLabel("Hours").first().fill("3");
       await p.getByLabel("Where").fill("Madina, Accra");
-      await p.getByLabel("Kind", { exact: true }).selectOption("Outreach");
+      await p.getByLabel("Kind", { exact: true }).selectOption("Jummah booth");
       await s(p, "How long it took, where it was, and the kind of work.", p.getByLabel("Kind", { exact: true }));
       await p.getByLabel("What happened").fill("Answered questions about studying with IOU. Eleven people took a leaflet.");
       await s(p, "A line about what happened, and a photo if she has one.", p.getByText("Photo or file").first());

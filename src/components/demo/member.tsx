@@ -12,6 +12,7 @@ import { Choices, DemoText, Facts, SampleFile, Sheet, Suggest, Tick } from "./pa
 
 const h = (n: number) => `${n} ${n === 1 ? "hour" : "hours"}`;
 const HOURS = [1, 2, 3, 4];
+const kindFor = (title: string) => (/flyer|leaflet/i.test(title) ? "Flyer drop" : /booth|table|jummah/i.test(title) ? "Jummah booth" : /school/i.test(title) ? "Presentation about IOU" : "Other on-ground event");
 
 // ── Log your service hours ───────────────────────────────────────────────────
 
@@ -35,7 +36,7 @@ const log = exercise<LogState>({
     { key: "agreed", say: "People can be recognised in it, so confirm that they agreed.", done: (s) => s.agreed, auto: (s) => ({ ...s, agreed: true }) },
     { key: "save", say: "Save it to your logbook.", done: (s) => s.saved, auto: (s) => ({ ...s, saved: true }) },
   ],
-  remember: (s) => ({ log: { title: s.title, kind: "Outreach", hours: s.hours ?? 3 } }),
+  remember: (s) => ({ log: { title: s.title, kind: kindFor(s.title), hours: s.hours ?? 3 } }),
   Screen: ({ s, set }) =>
     s.saved ? (
       <Sheet title="My logs">
@@ -43,7 +44,7 @@ const log = exercise<LogState>({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="grid gap-0.5">
             <p className="font-medium text-ink">{s.title}</p>
-            <p className="text-xs text-ink-3">Today · Outreach · {h(s.hours ?? 0)} · 1 photo</p>
+            <p className="text-xs text-ink-3">Today · {kindFor(s.title)} · {h(s.hours ?? 0)} · 1 photo</p>
           </div>
           <StatusChip label="Logged" tone="brand" />
         </div>
@@ -235,4 +236,55 @@ const certificate = exercise<{ hours: boolean; made: boolean; checked: boolean }
   ),
 });
 
-export const EXERCISES = { "log-your-hours": log, "check-in": checkIn, "reply-to-an-event": reply, "get-a-certificate": certificate };
+const LEFT = [
+  ["Every committee meeting, or a reason given for up to 3", "6 held, 1 with a reason"],
+  ["Both All Rep meetings", "2 of 2"],
+  ["Took part in Awareness Month", "Confirmed by your chair"],
+  ["Carried out your role", "Confirmed by your chair"],
+] as const;
+const rewards = exercise<{ seen: boolean; hours: boolean; reward: string | null; asked: boolean }>({
+  screen: "My rewards",
+  initial: () => ({ seen: false, hours: false, reward: null, asked: false }),
+  steps: [
+    { key: "list", say: "Open the list of what IOU asks for.", done: (s) => s.seen, auto: (s) => ({ ...s, seen: true }) },
+    { key: "hours", say: "One thing is still open. See if IOU has reviewed your last log.", done: (s) => s.hours, auto: (s) => ({ ...s, hours: true }) },
+    { key: "reward", say: "Everything is done. Choose a reward.", done: (s) => s.reward !== null, auto: (s) => ({ ...s, reward: "Office 365 for a year" }) },
+    { key: "ask", say: "Ask for it.", done: (s) => s.asked, auto: (s) => ({ ...s, asked: true }) },
+  ],
+  Screen: ({ s, set }) => (
+    <>
+      <Sheet title="Your first six months" actions={<StatusChip label={s.hours ? "All done" : "One left"} tone={s.hours ? "pos" : "warn"} />}>
+        {s.seen ? (
+          <ul className="step-in grid gap-3 text-sm">
+            {LEFT.map(([label, have]) => (
+              <li key={label} className="flex justify-between gap-4"><span>{label}</span><span className="shrink-0 text-right text-pos">{have}</span></li>
+            ))}
+            <li>
+              <Spot name="hours">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span>36 hours reviewed by IOU</span>
+                  {s.hours ? <span className="num text-pos">37 of 36</span> : <span className="flex items-center gap-3"><span className="num text-warn">34 of 36</span><WButton type="button" variant="secondary" onClick={() => set({ hours: true })}>Check again</WButton></span>}
+                </div>
+              </Spot>
+            </li>
+          </ul>
+        ) : (
+          <Spot name="list" className="w-fit"><WButton type="button" variant="secondary" size="lg" onClick={() => set({ seen: true })}>Show what is needed</WButton></Spot>
+        )}
+      </Sheet>
+      {s.hours ? (
+        <Sheet title="Rewards" className="step-in mt-4">
+          <Spot name="reward">
+            <Choices name="demo-reward" legend="You can ask for" value={s.reward} options={["Office 365 for a year", "Student Committee ID card", "Skills workshops", "Dawah training"].map((v) => ({ value: v, label: v }))} onPick={(reward) => set({ reward })} />
+          </Spot>
+          <Spot name="ask" className="w-fit">
+            {s.asked ? <StatusChip label="With the SC Officers" tone="warn" /> : <WButton type="button" size="lg" disabled={!s.reward} onClick={() => set({ asked: true })}>Ask for this reward</WButton>}
+          </Spot>
+        </Sheet>
+      ) : null}
+    </>
+  ),
+});
+
+export const EXERCISES = {
+  "earn-your-rewards": rewards, "log-your-hours": log, "check-in": checkIn, "reply-to-an-event": reply, "get-a-certificate": certificate };

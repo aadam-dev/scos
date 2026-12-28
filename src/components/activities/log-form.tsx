@@ -10,9 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { WButton } from "@/components/workspace/button";
+import { kindOf, longestLog, SERVICE_KINDS } from "@/content/hours-guide";
 import { countQueuedActivities, queueOfflineActivity } from "@/lib/offline-queue";
-
-const KINDS = ["Outreach", "Webinar", "Mentorship", "Community Visit", "Administration"];
 
 /**
  * Writing a log. What was typed stays put when something is wrong, and with no
@@ -21,6 +20,9 @@ const KINDS = ["Outreach", "Webinar", "Mentorship", "Community Visit", "Administ
 export function LogForm({ today, cycle }: { today: string; cycle: { title: string; allow_individual: boolean } | null }) {
   const router = useRouter();
   const [image, setImage] = useState(false);
+  const [kind, setKind] = useState(SERVICE_KINDS[0]!.name);
+  const [spent, setSpent] = useState("1");
+  const guide = kindOf(kind);
   const [saved, setSaved] = useState(0);
   const [state, submit, pending] = useActionState<LogResult | null, FormData>(async (_, form) => {
     if (!navigator.onLine) {
@@ -66,6 +68,19 @@ export function LogForm({ today, cycle }: { today: string; cycle: { title: strin
       <Field id="title" label="In a few words" className="sm:col-span-2">
         <Input id="title" name="title" required minLength={3} placeholder="Info booth at the Friday prayer" />
       </Field>
+      <div className="grid content-start gap-2 sm:col-span-2">
+        <Field id="category" label="Kind">
+          <Select id="category" name="category" value={kind} onChange={(e) => setKind(e.target.value)}>
+            {SERVICE_KINDS.map((k) => (
+              <option key={k.name}>{k.name}</option>
+            ))}
+          </Select>
+        </Field>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-ink-3" aria-live="polite">
+          {guide?.guide}
+          {guide?.hours && spent !== String(guide.hours) ? <button type="button" onClick={() => setSpent(String(guide.hours))} className="font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-[var(--focus)]">Use {guide.hours} hours</button> : null}
+        </p>
+      </div>
       <Field id="date" label="Date">
         <Input id="date" name="date" type="date" required max={today} defaultValue={today} />
       </Field>
@@ -73,12 +88,12 @@ export function LogForm({ today, cycle }: { today: string; cycle: { title: strin
         <legend className="mb-1.5 text-[0.8125rem] font-medium text-ink-2">How long</legend>
         <div className="grid grid-cols-2 gap-2">
           {[
-            { name: "hours", unit: "h", max: 24, start: 1 },
-            { name: "minutes", unit: "min", max: 59, start: 0 },
+            { name: "hours", unit: "h", max: longestLog(kind) },
+            { name: "minutes", unit: "min", max: 59 },
           ].map((f) => (
             <label key={f.name} className="relative block">
               <span className="sr-only">{f.name === "hours" ? "Hours" : "Minutes"}</span>
-              <Input id={f.name} name={f.name} type="number" inputMode="numeric" min={0} max={f.max} defaultValue={f.start} required className="pr-11" />
+              <Input id={f.name} name={f.name} type="number" inputMode="numeric" min={0} max={f.max} {...(f.name === "hours" ? { value: spent, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSpent(e.target.value) } : { defaultValue: 0 })} required className="pr-11" />
               <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 grid place-items-center text-[0.8125rem] text-ink-3">{f.unit}</span>
             </label>
           ))}
@@ -86,13 +101,6 @@ export function LogForm({ today, cycle }: { today: string; cycle: { title: strin
       </fieldset>
       <Field id="location" label="Where">
         <Input id="location" name="location" required minLength={2} />
-      </Field>
-      <Field id="category" label="Kind">
-        <Select id="category" name="category" defaultValue="Outreach">
-          {KINDS.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </Select>
       </Field>
       <fieldset className="grid gap-2 sm:col-span-2">
         <legend className="mb-1.5 text-[0.8125rem] font-medium text-ink-2">How did you take part?</legend>

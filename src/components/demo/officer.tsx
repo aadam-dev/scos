@@ -243,4 +243,40 @@ const pack = exercise<{ period: string | null; made: string | null }>({
   ),
 });
 
-export const EXERCISES = { "compare-committees": compare, "return-a-report": giveBack, "agree-the-ranking": ranking, "read-the-audit-trail": audit, "download-the-report-pack": pack };
+const allRep = exercise<{ when: string | null; planned: boolean; open: boolean }>({
+  screen: "All Rep meetings",
+  initial: () => ({ when: null, planned: false, open: false }),
+  steps: [
+    { key: "when", say: "Choose when every committee can meet.", done: (s) => s.when !== null, auto: (s) => ({ ...s, when: "Saturday, 14:00 GMT" }) },
+    { key: "plan", say: "Plan it. Everyone is told.", done: (s) => s.planned, auto: (s) => ({ ...s, planned: true }) },
+    { key: "open", say: "The meeting has started. Open check-in.", done: (s) => s.open, auto: (s) => ({ ...s, open: true }) },
+  ],
+  Screen: ({ s, set }) =>
+    s.planned ? (
+      <Sheet title="All Rep meeting" className="step-in" actions={<StatusChip label={s.open ? "Check-in is open" : "Planned"} tone={s.open ? "pos" : "brand"} />}>
+        <p className="text-sm text-ink-2">{s.when}. Online, for every committee.</p>
+        {s.open ? (
+          <div className="step-in grid gap-1 border-t border-line pt-4" aria-live="polite">
+            <p className="text-[0.8125rem] text-ink-3">Read this code out</p>
+            <p className="num text-[2.5rem] leading-none font-light tracking-[0.12em] text-ink">4K7PXM</p>
+            <p className="mt-2 text-sm text-ink-2">23 people from 9 committees have checked in.</p>
+          </div>
+        ) : null}
+        <Spot name="open" className="w-fit">
+          {s.open ? null : <WButton type="button" size="lg" onClick={() => set({ open: true })}>Open check-in</WButton>}
+        </Spot>
+      </Sheet>
+    ) : (
+      <Sheet title="Plan an All Rep meeting">
+        <Spot name="when">
+          <Choices name="demo-rep-when" legend="When" value={s.when} options={["Saturday, 14:00 GMT", "Sunday, 17:00 GMT"].map((v) => ({ value: v, label: v }))} onPick={(when) => set({ when })} />
+        </Spot>
+        <Spot name="plan" className="w-fit">
+          <WButton type="button" size="lg" disabled={!s.when} onClick={() => set({ planned: true })}>Plan the meeting</WButton>
+        </Spot>
+      </Sheet>
+    ),
+});
+
+export const EXERCISES = {
+  "all-rep-meeting": allRep, "compare-committees": compare, "return-a-report": giveBack, "agree-the-ranking": ranking, "read-the-audit-trail": audit, "download-the-report-pack": pack };

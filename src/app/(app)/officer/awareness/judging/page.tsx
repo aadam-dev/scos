@@ -2,6 +2,9 @@ import { ArrowRight, Check, Scale, Trophy } from "lucide-react";
 import { addOfficerJudge, moveJudging, removeJudge, saveJudgingSetup, startJudging } from "@/actions/judging";
 import { CriteriaEditor } from "@/components/judging/criteria-editor";
 import { AddJudge, RenewLink, selectClass } from "@/components/judging/judge-link";
+import { AWARD_COLUMNS, OfficerAwards, type Award } from "@/components/judging/awards";
+import { PrizeEditor } from "@/components/judging/prize-editor";
+import { PrizeTable } from "@/components/judging/prize-table";
 import { Ranking, type Sheet } from "@/components/judging/ranking";
 import { Levels } from "@/components/judging/criterion-field";
 import { ActionForm } from "@/components/ui/action-form";
@@ -9,6 +12,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ButtonLink, EmptyState, PageHeader, Section, Segmented, StatusChip, WButton } from "@/components/workspace";
 import { countsText, ENOUGH_JUDGES, maxTotal, mentionIdeas, type Criterion, type Standing } from "@/lib/awareness/judging";
+import type { PlacePrize } from "@/lib/awareness/prizes";
 import { ago } from "@/lib/awareness/labels";
 import { longDate, plural } from "@/lib/dates";
 import { requireOfficerProfile } from "@/lib/officer";
@@ -18,7 +22,7 @@ import { cn } from "@/lib/utils";
 export const metadata = { title: "Judging - Officer console" };
 
 type Status = "setup" | "open" | "review" | "published";
-interface Judging { id: string; cycle_id: string; status: Status; criteria: Criterion[]; winners: number; closes_at: string | null; published_at: string | null }
+interface Judging { id: string; cycle_id: string; status: Status; criteria: Criterion[]; winners: number; prizes: PlacePrize[]; closes_at: string | null; published_at: string | null }
 interface Judge { id: string; name: string; profile_id: string | null; committee_id: string | null; last_seen_at: string | null }
 interface Progress { judges: Record<string, { done: number; of: number; started: boolean }>; reports: { id: string; committee: string; scored: number }[]; started: boolean }
 
@@ -45,7 +49,7 @@ export default async function JudgingPage({ searchParams }: PageProps<"/officer/
   const supabase = await createClient();
   const [cycleRows, judgingRows] = await Promise.all([
     supabase.from("awareness_cycles").select("id, title").order("created_at", { ascending: false }),
-    supabase.from("awareness_judging").select("id, cycle_id, status, criteria, winners, closes_at, published_at"),
+    supabase.from("awareness_judging").select("id, cycle_id, status, criteria, winners, prizes, closes_at, published_at"),
   ]);
   if (cycleRows.error || judgingRows.error) throw new Error("The judging could not be read.");
   const cycles = cycleRows.data as { id: string; title: string }[];
@@ -82,7 +86,7 @@ export default async function JudgingPage({ searchParams }: PageProps<"/officer/
   }
 
   const closed = g.status === "review" || g.status === "published";
-  const [judgeRows, progressRow, committeeRows, officerRows, standingRows, sheetRows, honourRows] = await Promise.all([
+  const [judgeRows, progressRow, committeeRows, officerRows, standingRows, sheetRows, honourRows, awardRows] = await Promise.all([
     supabase.from("awareness_judges").select("id, name, profile_id, committee_id, last_seen_at").eq("judging_id", g.id).is("removed_at", null).order("created_at"),
     supabase.rpc("judging_progress", { p_judging: g.id }),
     supabase.from("committees").select("id, name").eq("is_active", true).order("name"),
@@ -90,8 +94,9 @@ export default async function JudgingPage({ searchParams }: PageProps<"/officer/
     closed ? supabase.rpc("judging_standings", { p_judging: g.id }) : Promise.resolve({ data: [], error: null }),
     closed ? supabase.from("awareness_scores").select("judge_id, report_id, scores, comment, complete, changes").eq("judging_id", g.id) : Promise.resolve({ data: [], error: null }),
     closed ? supabase.from("awareness_honours").select("report_id, citation").eq("judging_id", g.id) : Promise.resolve({ data: [], error: null }),
+    g.status === "published" ? supabase.from("prize_awards").select(AWARD_COLUMNS).eq("judging_id", g.id) : Promise.resolve({ data: [], error: null }),
   ]);
-  if ([judgeRows, progressRow, committeeRows, officerRows, standingRows, sheetRows, honourRows].some((r) => r.error)) throw new Error("The judging could not be read.");
+  if ([judgeRows, progressRow, committeeRows, officerRows, standingRows, sheetRows, honourRows, awardRows].some((r) => r.error)) throw new Error("The judging could not be read.");
   const judges = judgeRows.data as Judge[];
   const progress = progressRow.data as Progress;
   const committees = committeeRows.data as { id: string; name: string }[];
@@ -99,6 +104,7 @@ export default async function JudgingPage({ searchParams }: PageProps<"/officer/
   const freeOfficers = (officerRows.data as { id: string; full_name: string }[]).filter((o) => !judges.some((j) => j.profile_id === o.id));
   const standings = standingRows.data as Standing[];
   const honours = new Map((honourRows.data as { report_id: string; citation: string }[]).map((h) => [h.report_id, h.citation]));
+  const awards = awardRows.data as unknown as Award[];
   const undecided = standings.filter((s) => s.undecided && s.level! <= g.winners);
   const unscored = standings.filter((s) => s.judges === 0);
   const me = judges.find((j) => j.profile_id === officer.id);
@@ -169,6 +175,12 @@ export default async function JudgingPage({ searchParams }: PageProps<"/officer/
               <ActionForm action={moveJudging}>{hidden}<input type="hidden" name="to" value="published" /><WButton type="submit" size="lg"><Trophy aria-hidden /> Publish the results</WButton></ActionForm>
             </div>
           )}
+        </Section>
+      ) : null}
+
+      {awards.length ? (
+        <Section id="awards" title="Prizes" description="Each chair names their members, and each person picks what they want. Confirm it, then record when it went to IOU and when it was given. IOU grants the prizes.">
+          <OfficerAwards awards={awards} committees={committeeName} me={officer.id} />
         </Section>
       ) : null}
 
@@ -255,6 +267,16 @@ export default async function JudgingPage({ searchParams }: PageProps<"/officer/
           </details>
         ) : null}
       </Section>
+
+      {g.status !== "published" ? (
+        <Section id="prizes" title="Prizes" description="From IOU's orientation document. You can change them until the results are published. Honourable mentions carry no prize.">
+          <PrizeTable prizes={g.prizes} upTo={g.winners} />
+          <details className="border-t border-line pt-3">
+            <summary className="w-fit cursor-pointer text-sm font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-[var(--focus)]">Change the prizes</summary>
+            <div className="mt-3"><PrizeEditor judgingId={g.id} initial={g.prizes} /></div>
+          </details>
+        </Section>
+      ) : null}
 
       {g.status !== "published" ? (
         <Section id="timing" title="Places and closing day">

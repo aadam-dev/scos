@@ -1,3 +1,5 @@
+import { optionText } from "@/lib/awareness/prizes";
+import { rewardTitle } from "@/lib/rewards";
 import { dayTime, hours, longDate, plural } from "@/lib/dates";
 import { STAGE } from "@/lib/log-stages";
 
@@ -50,14 +52,14 @@ export interface AuditLine {
 
 export const AREAS = {
   logbook: { label: "Logbook", types: ["activities", "activity_participants", "activity_media", "certificates"] },
-  meetings: { label: "Meetings", types: ["meetings", "meeting", "meeting_minutes", "meeting_participants", "meeting_resolutions", "attendance"] },
-  members: { label: "Members", types: ["profiles", "profile", "membership_requests", "committee_roster", "committee_invites", "officer_invites"] },
-  awareness: { label: "Awareness Month", types: ["awareness_reports", "awareness_report", "awareness_report_versions", "awareness_cycles", "awareness_programme", "awareness_entries", "awareness_entry", "awareness_entry_members", "awareness_judging"] },
+  meetings: { label: "Meetings", types: ["meetings", "meeting", "meeting_minutes", "meeting_participants", "meeting_resolutions", "attendance", "rep_meeting"] },
+  members: { label: "Members", types: ["profiles", "profile", "membership_requests", "committee_roster", "committee_invites", "officer_invites", "reward"] },
+  awareness: { label: "Awareness Month", types: ["awareness_reports", "awareness_report", "awareness_report_versions", "awareness_cycles", "awareness_programme", "awareness_entries", "awareness_entry", "awareness_entry_members", "awareness_judging", "prize_award"] },
   money: { label: "Money", types: ["finance_entries"] },
   documents: { label: "Documents", types: ["documents", "document", "committee_assets"] },
   plans: { label: "Events and plans", types: ["events", "announcements", "planning_items"] },
   outreach: { label: "Outreach", types: ["outreach_visits", "outreach_contacts", "outreach"] },
-  committee: { label: "Committee", types: ["committees", "committee", "committee_semesters"] },
+  committee: { label: "Committee", types: ["committees", "committee", "committee_semesters", "officer_request"] },
   audit: { label: "Exports", types: ["audit", "report_pack"] },
   notices: { label: "Notices sent", types: ["notification"] },
 } as const;
@@ -304,6 +306,30 @@ const APP: Record<string, (c: Ctx) => Said> = {
     details: [`${String(row.meta?.criterion ?? "Score")}: ${String(row.meta?.from ?? "")} → ${String(row.meta?.to ?? "")}`, `Judge: ${String(row.meta?.judge ?? "")}`, ...reason(row)],
   }),
   "judging.tie_settled": ({ row }) => ({ did: "settled a tie in favour of", record: text(row.meta?.committee) }),
+  "request.sent": ({ row }) => ({ did: "sent the SC Officers a request:", record: text(row.meta?.title) ?? "a student's issue" }),
+  "request.withdrawn": () => ({ did: "took back a request to the SC Officers" }),
+  "request.approved": ({ row }) => ({ did: "approved the request", record: text(row.meta?.title), tone: "pos" }),
+  "request.declined": ({ row }) => ({ did: "declined the request", record: text(row.meta?.title), tone: "warn" }),
+  "request.answered": ({ row }) => ({ did: "answered", record: text(row.meta?.title) ?? "a student's issue" }),
+  "rep_meeting.planned": ({ row }) => ({ did: "planned", record: text(row.meta?.title) }),
+  "rep_meeting.open": ({ row }) => ({ did: "opened check-in for", record: text(row.meta?.title) }),
+  "rep_meeting.close": ({ row }) => ({ did: "closed check-in for", record: text(row.meta?.title) }),
+  "rep_meeting.cancel": ({ row }) => ({ did: "removed the meeting", record: text(row.meta?.title), tone: "warn" }),
+  "reward.item_confirmed": ({ row, who }) => ({ did: `confirmed “${CHECK[String(row.meta?.item)] ?? "an item"}” for`, record: who, tone: "pos" }),
+  "reward.item_cleared": ({ row, who }) => ({ did: `took back “${CHECK[String(row.meta?.item)] ?? "an item"}” for`, record: who, tone: "warn" }),
+  "reward.claimed": ({ row }) => ({ did: "asked for", record: rewardTitle(String(row.meta?.reward)) }),
+  "reward.confirmed": ({ row }) => ({ did: "confirmed the reward of", record: text(row.meta?.person), tone: "pos", details: [rewardTitle(String(row.meta?.reward))] }),
+  "reward.declined": ({ row }) => ({ did: "declined the reward of", record: text(row.meta?.person), tone: "warn", details: [rewardTitle(String(row.meta?.reward)), ...reason(row)] }),
+  "reward.sent": ({ row }) => ({ did: "sent to IOU the reward of", record: text(row.meta?.person), details: [rewardTitle(String(row.meta?.reward))] }),
+  "reward.given": ({ row }) => ({ did: "marked as given the reward of", record: text(row.meta?.person), tone: "pos", details: [rewardTitle(String(row.meta?.reward))] }),
+  "judging.prizes": ({ title }) => ({ did: "changed the prizes for", record: title }),
+  "prize.named": ({ row }) => ({ did: "named someone for a prize:", record: text(row.meta?.person), details: prize(row) }),
+  "prize.cleared": ({ row }) => ({ did: "took a name off a prize", tone: "warn", details: prize(row) }),
+  "prize.chosen": ({ row }) => ({ did: "chose a prize", details: prize(row) }),
+  "prize.confirmed": ({ row }) => ({ did: "confirmed the prize of", record: text(row.meta?.person), tone: "pos", details: prize(row) }),
+  "prize.reopened": ({ row }) => ({ did: "opened again the prize of", record: text(row.meta?.person), tone: "warn", details: prize(row) }),
+  "prize.sent": ({ row }) => ({ did: "sent to IOU the prize of", record: text(row.meta?.person), details: prize(row) }),
+  "prize.given": ({ row }) => ({ did: "marked as given the prize of", record: text(row.meta?.person), tone: "pos", details: prize(row) }),
   "judging.honour": ({ row }) => ({ did: "gave an honourable mention to", record: text(row.meta?.committee), tone: "pos", details: text(row.meta?.citation) ? [`For: ${clip(String(row.meta!.citation), 200)}`] : [] }),
   "judging.honour_removed": ({ row }) => ({ did: "removed the honourable mention of", record: text(row.meta?.committee), tone: "warn" }),
   "export.outreach": ({ row }) => ({ did: "exported the list of people met on visits", details: typeof row.meta?.rows === "number" ? [plural(row.meta.rows, "person", "people")] : [] }),
@@ -328,6 +354,8 @@ const APP: Record<string, (c: Ctx) => Said> = {
     details: typeof row.meta?.recipients === "number" ? [`To ${row.meta.recipients} ${row.meta.recipients === 1 ? "person" : "people"}`] : [],
   }),
 };
+const CHECK: Record<string, string> = { awareness: "Took part in Awareness Month", role: "Carried out their role", active: "Active" };
+const prize = (row: AuditRow) => [...(row.meta?.place ? [`Place ${String(row.meta.place)}`] : []), ...(text(row.meta?.choice) ? [optionText(String(row.meta!.choice))] : [])];
 const reason = (row: AuditRow) => (text(row.meta?.reason) ? [`Reason: ${clip(String(row.meta!.reason), 400)}`] : []);
 
 function say(row: AuditRow, people: People): Said {

@@ -35,7 +35,7 @@ export default async function CommitteeDetailPage({ params }: Props) {
       <p className="mt-4 flex items-center gap-2 text-muted-foreground">
         <MapPin className="h-4 w-4" />
         {c.location}
-        {c.is_placeholder ? " · placeholder coordinates" : ""}
+        {c.is_placeholder ? " · approximate location" : ""}
       </p>
       <div className="mt-8 space-y-3 rounded-[16px] border border-border bg-card p-6">
         <p>

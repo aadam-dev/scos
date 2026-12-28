@@ -6,6 +6,7 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
 import { WButton } from "@/components/workspace/button";
+import { DEFAULT_PRIZES, optionsText, optionText } from "@/lib/awareness/prizes";
 import { exercise, Spot, type Story } from "./engine";
 import { Choices, DemoText, Facts, SampleFile, Sheet, Suggest, Tick } from "./parts";
 
@@ -21,7 +22,7 @@ interface SendState {
 
 const send = exercise<SendState>({
   screen: "Review logs",
-  initial: (story) => ({ log: story.log ?? { title: "Info booth after Friday prayer", kind: "Outreach", hours: 3 }, seen: false, picked: [], sent: false, asked: false }),
+  initial: (story) => ({ log: story.log ?? { title: "Info booth after Friday prayer", kind: "Jummah booth", hours: 3 }, seen: false, picked: [], sent: false, asked: false }),
   steps: [
     { key: "see", say: "Open the photo on Amina's log to check it.", done: (s) => s.seen, auto: (s) => ({ ...s, seen: true }) },
     { key: "pick", say: "Choose the two logs that have proof.", done: (s) => s.picked.length === 2 || s.sent, auto: (s) => ({ ...s, picked: ["amina", "nana"] }) },
@@ -50,7 +51,7 @@ const send = exercise<SendState>({
               <WButton type="button" size="sm" variant="secondary" onClick={() => set({ seen: true })}>Open the photo</WButton>
             )}
           </Spot>
-          {row("nana", "Tutoring at the community centre", "Nana Adjei · Mentorship · 2 h")}
+          {row("nana", "Tutoring at the community centre", "Nana Adjei · Other on-ground event · 2 h")}
         </Spot>
         <Spot name="send" className="w-fit">
           <WButton type="button" size="lg" disabled={!s.picked.length || s.sent} onClick={() => set({ sent: true, picked: ["amina", "nana"] })}>
@@ -60,7 +61,7 @@ const send = exercise<SendState>({
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <div>
             <p className="text-sm font-medium text-ink">Handed out flyers</p>
-            <p className="text-xs text-ink-3">Ibrahim Owusu · Outreach · 2 h</p>
+            <p className="text-xs text-ink-3">Ibrahim Owusu · Flyer drop · 2 h</p>
           </div>
           <Spot name="ask">
             {s.asked ? <StatusChip label="Asked for proof" tone="brand" /> : <WButton type="button" variant="secondary" onClick={() => set({ asked: true })}>Ask for evidence</WButton>}
@@ -325,7 +326,91 @@ const close = exercise<{ minutes: boolean; sure: boolean; closed: boolean }>({
   ),
 });
 
+const REQUESTS = { speaker: "Approve a speaker", funding: "Funding", issue: "A student's issue", idea: "An idea" } as const;
+const ask = exercise<{ kind: keyof typeof REQUESTS | null; title: string; titled: boolean; when: string | null; sent: boolean }>({
+  screen: "Requests",
+  initial: () => ({ kind: null, title: "", titled: false, when: null, sent: false }),
+  steps: [
+    { key: "kind", say: "You'd like to invite a guest speaker. Choose what to ask for.", done: (s) => s.kind !== null, auto: (s) => ({ ...s, kind: "speaker" }) },
+    { key: "title", say: "Say it in a few words.", done: (s) => s.titled, auto: (s) => ({ ...s, title: "Guest speaker on studying while working", titled: true }) },
+    { key: "when", say: "Say when you need an answer.", done: (s) => s.when !== null, auto: (s) => ({ ...s, when: "In two weeks" }) },
+    { key: "send", say: "Send it.", done: (s) => s.sent, auto: (s) => ({ ...s, sent: true }) },
+  ],
+  Screen: ({ s, set }) =>
+    s.sent ? (
+      <Sheet title="Your committee's requests" className="step-in">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>{s.title}<span className="mt-0.5 block text-[0.8125rem] text-ink-3">{REQUESTS[s.kind ?? "speaker"]}. Answer needed {(s.when ?? "").toLowerCase()}.</span></span>
+          <StatusChip label="Waiting" tone="warn" />
+        </div>
+      </Sheet>
+    ) : (
+      <Sheet title="Ask the SC Officers">
+        <Spot name="kind">
+          <Choices name="demo-request" legend="What is it about?" value={s.kind} options={(Object.keys(REQUESTS) as (keyof typeof REQUESTS)[]).map((v) => ({ value: v, label: REQUESTS[v] }))} onPick={(kind) => set({ kind })} />
+        </Spot>
+        <Spot name="title">
+          <Field id="demo-request-title" label="In a few words">
+            <DemoText id="demo-request-title" value={s.title} maxLength={80} placeholder="Guest speaker on studying while working" onChange={(title) => set({ title, titled: s.titled && title.trim().length > 3 })} onDone={() => set({ titled: s.title.trim().length > 3 })} />
+            <Suggest label="Example" items={["Guest speaker on studying while working"]} onPick={(title) => set({ title, titled: true })} />
+          </Field>
+        </Spot>
+        <Spot name="when">
+          <Choices name="demo-request-when" legend="Answer needed" columns={3} value={s.when} options={["This week", "In two weeks", "No hurry"].map((v) => ({ value: v, label: v }))} onPick={(when) => set({ when })} />
+        </Spot>
+        <Spot name="send" className="w-fit">
+          <WButton type="button" size="lg" disabled={!s.kind || !s.titled || !s.when} onClick={() => set({ sent: true })}>Send to the SC Officers</WButton>
+        </Spot>
+      </Sheet>
+    ),
+});
+
+const TEAM = ["Amina Mensah", "Salma Osei", "Yusuf Rahman", "Rukaya Lawal", "Ibrahim Tetteh", "Fatima Diallo"];
+const FIRST = DEFAULT_PRIZES[0]!;
+const prizes = exercise<{ own: string | null; members: string[]; saved: boolean }>({
+  screen: "Awareness results",
+  initial: () => ({ own: null, members: [], saved: false }),
+  steps: [
+    { key: "own", say: "Your committee came 1st. Pick your own prize as chair.", done: (s) => s.own !== null, auto: (s) => ({ ...s, own: FIRST.chair[0]! }) },
+    { key: "members", say: "Choose the four members who did the most.", done: (s) => s.members.length === FIRST.members.count, auto: (s) => ({ ...s, members: TEAM.slice(0, FIRST.members.count) }) },
+    { key: "save", say: "Save the names.", done: (s) => s.saved, auto: (s) => ({ ...s, saved: true }) },
+  ],
+  Screen: ({ s, set }) => (
+    <>
+      <Sheet title="1st place" actions={<StatusChip label="Awareness Month, spring" tone="brand" />}>
+        <Spot name="own">
+          <Choices name="demo-own-prize" legend="Your prize" value={s.own} options={FIRST.chair.map((v) => ({ value: v as string, label: optionText(v) }))} onPick={(own) => set({ own })} />
+        </Spot>
+      </Sheet>
+      <Sheet title={`${FIRST.members.count} active members`} className="mt-4">
+        <p className="text-sm text-ink-2">Each picks one: {optionsText(FIRST.members.options)}.</p>
+        {s.saved ? (
+          <ul className="step-in grid gap-2 text-sm">
+            {s.members.map((m) => <li key={m} className="flex items-center justify-between gap-3">{m}<StatusChip label="Choosing" tone="warn" /></li>)}
+          </ul>
+        ) : (
+          <>
+            <Spot name="members">
+              <fieldset className="grid gap-x-6 sm:grid-cols-2">
+                <legend className="mb-1 text-[0.8125rem] font-medium text-ink-2">{s.members.length} of {FIRST.members.count} chosen</legend>
+                {TEAM.map((m) => (
+                  <Tick key={m} checked={s.members.includes(m)} disabled={!s.members.includes(m) && s.members.length >= FIRST.members.count} onChange={(on) => set({ members: on ? [...s.members, m] : s.members.filter((x) => x !== m) })}>{m}</Tick>
+                ))}
+              </fieldset>
+            </Spot>
+            <Spot name="save" className="w-fit">
+              <WButton type="button" size="lg" disabled={!s.own || s.members.length !== FIRST.members.count} onClick={() => set({ saved: true })}>Save the names</WButton>
+            </Spot>
+          </>
+        )}
+      </Sheet>
+    </>
+  ),
+});
+
 export const EXERCISES = {
+  "ask-the-officers": ask,
+  "name-prize-winners": prizes,
   "send-logs-to-iou": send,
   "schedule-a-meeting": schedule,
   "write-the-minutes": minutes,
