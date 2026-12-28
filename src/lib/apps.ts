@@ -223,7 +223,9 @@ export const APPS: AppDef[] = [
     destinations: [
       { href: "/awareness", label: "My evidence", visible: member, exact: true, keywords: ["awareness month", "outreach", "photos", "screenshots", "promo"] },
       { href: "/awareness/report", label: "Our report", visible: member, badge: "awareness", keywords: ["awareness month", "table of contents", "sign off"] },
+      { href: "/awareness/results", label: "Results", visible: member, keywords: ["awareness month", "winners", "top 10", "honourable mentions", "ranking", "scores"] },
       { href: "/officer/awareness", label: "All committees", group: "manage", visible: (v) => v.officer, keywords: ["accept", "return", "nudge", "tracker"] },
+      { href: "/officer/awareness/judging", label: "Judging", group: "manage", visible: (v) => v.officer, keywords: ["judges", "criteria", "score", "rank", "top 10", "honourable mentions", "all rep meeting"] },
     ],
   },
   {

@@ -261,6 +261,38 @@ select pg_temp.did('entry:' || c.city || t.k), pg_temp.did('cycle'), c.id, t.kin
 from c, (values (2, 'team_activity', 'School visit: caring for our neighbours', 180), (4, 'team_activity', 'Street stall outside the market', 240), (5, 'individual_outreach', 'Talk with my study group', 14), (1, 'promo_post', 'Poster shared on our page', 206)) t(k, kind, title, reach)
 where exists (select 1 from public.awareness_reports r where r.id = pg_temp.did('aw:' || c.city)) and exists (select 1 from p where p.committee = c.id and p.n = t.k);
 
+-- An earlier Awareness Month, every report accepted and scored: the ranking is waiting for the all-rep meeting.
+insert into public.awareness_cycles (id, title, theme, starts_on, ends_on, deadline, opened_by, created_at)
+values (pg_temp.did('cycle0'), 'Awareness Month, spring', 'Learning at any age', current_date - 230, current_date - 200, (current_date - 190)::timestamptz, (select id from p where platform = 'officer'), now() - interval '244 days');
+insert into public.awareness_reports (id, cycle_id, committee_id, status, internal_status, submitted_at, reviewed_at, reviewed_by, lessons, prepared_by)
+select pg_temp.did('aw0:' || c.city), pg_temp.did('cycle0'), c.id, 'accepted', 'ready', now() - interval '195 days', now() - interval '188 days', (select id from p where platform = 'officer'), 'Booking the hall early helped.', (select id from p where p.committee = c.id and role = 'secretary' limit 1) from c;
+insert into public.awareness_entries (id, cycle_id, committee_id, kind, title, happened_on, place, description, reach_estimate, status, author_id)
+select pg_temp.did('entry0:' || c.city || t.k), pg_temp.did('cycle0'), c.id, t.kind, t.title, current_date - t.ago, t.place, t.words, (t.reach * (0.6 + pg_temp.r('reach0' || c.city || t.k)))::int, 'included', (select id from p where p.committee = c.id and p.n = t.k limit 1)
+from c, (values
+  (2, 'team_activity', 'Open evening for adult learners', 224, 'Community library', 'Two short talks, then questions. Most who came had left school early and wanted to know if they could still study.', 90),
+  (4, 'team_activity', 'Stall at the weekend market', 215, 'Weekend market', 'We answered questions about free courses and handed out the course list.', 160),
+  (1, 'promo_post', 'Three short videos from students who work', 210, null, 'Shared on our page and in the neighbourhood groups.', 240),
+  (3, 'individual_outreach', 'Helped my neighbour sign up for a free course', 206, null, 'She finished the first lesson the same evening.', 1)) t(k, kind, title, ago, place, words, reach)
+where exists (select 1 from p where p.committee = c.id and p.n = t.k);
+insert into public.awareness_judging (id, cycle_id, status, winners, closes_at, opened_at, closed_at, created_by, created_at, criteria)
+select pg_temp.did('judging0'), pg_temp.did('cycle0'), 'review', 5, now() - interval '1 day', now() - interval '15 days', now() - interval '20 hours', (select id from p where platform = 'officer'), now() - interval '16 days', jsonb_agg(jsonb_build_object('key', k, 'title', t, 'about', a, 'weight', w, 'levels', to_jsonb(l)) order by n)
+from (values
+  (1, 'activities', 'Activities', 'How varied and well planned the activities were, and how well they fit the theme.', 2, array['No activity is described.', 'One small activity, with little planning or link to the theme.', 'A few activities, but alike or loosely linked to the theme.', 'Several activities that fit the theme and were planned.', 'Varied, well planned activities that clearly serve the theme.', 'Varied and original activities, very well planned and true to the theme throughout.']),
+  (2, 'reach', 'Reach and impact', 'How many people were reached for a committee of this size, and what changed for them.', 1, array['Nothing shows who was reached.', 'Very few people reached, with no sign of a difference.', 'Some people reached, but the difference made is unclear.', 'Fair reach for the committee''s size, with some difference shown.', 'Good reach for its size, with a clear difference shown.', 'Strong reach for its size, with a clear and lasting difference for people.']),
+  (3, 'teamwork', 'Teamwork', 'How many members took part, and how the work was shared.', 1, array['Nothing shows who took part.', 'One or two people did everything.', 'A small group did most of the work.', 'About half the members took part.', 'Most members took part, with the work shared.', 'Nearly everyone took part, and the work was shared well.']),
+  (4, 'evidence', 'Evidence', 'How well photos, dates and figures back up what the report says.', 1, array['No evidence.', 'Very little evidence, or it doesn''t match the report.', 'Some activities have evidence, but with gaps.', 'Most activities have evidence.', 'Nearly every activity has clear evidence with captions.', 'Every activity is backed by clear photos or records, with captions.']),
+  (5, 'report', 'Report and lessons', 'How clear and honest the report is, and how useful its lessons are to others.', 1, array['The written parts are missing.', 'Hard to follow, with no lessons.', 'Readable, but thin or missing lessons.', 'Clear, with some lessons.', 'Clear and honest, with useful lessons.', 'Very clear and honest, with lessons other committees can use.'])) q(n, k, t, a, w, l);
+insert into public.awareness_judges (id, judging_id, name, profile_id, committee_id, link_hash, last_seen_at, created_at)
+select pg_temp.did('judge:' || k), pg_temp.did('judging0'), n, o, (select id from c where city = skips), case when o is null then encode(extensions.gen_random_bytes(32), 'hex') end, now() - k * interval '1 day', now() - interval '16 days'
+from (values (1, 'Halima Yusuf', null::uuid, null), (2, 'Idris Cole', null, 'Lagos'), (3, 'Maryam Khan', null, null), (4, 'Sister Noor', (select id from p where platform = 'officer'), 'Accra')) j(k, n, o, skips);
+insert into public.awareness_scores (judging_id, judge_id, report_id, scores, complete, comment)
+select pg_temp.did('judging0'), pg_temp.did('judge:' || j), pg_temp.did('aw0:' || t.city),
+  case when t.city = 'Cairo' and j = 3 then '{"activities":5,"reach":5,"teamwork":4,"evidence":5,"report":5}'::jsonb
+    else (select jsonb_object_agg(k, greatest(0, least(5, v + case when (j + n) % 4 = 0 then 1 when (j + 2 * n) % 5 = 0 then -1 else 0 end))) from (values (1, 'activities', a), (2, 'reach', b), (3, 'teamwork', d), (4, 'evidence', e), (5, 'report', f)) q(n, k, v)) end,
+  true, case when j = 1 and t.city = 'Accra' then 'The open evening was the strongest part. Next time, say how many people went on to sign up.' when j = 3 and t.city = 'Accra' then 'Clear photos, and every one had a caption.' when j = 2 and t.city = 'London' then 'You can see that everyone took a share of the work.' end
+from (values ('Nairobi', 5, 4, 5, 4, 5), ('Lagos', 4, 5, 4, 4, 4), ('Accra', 4, 4, 4, 5, 4), ('Kuala Lumpur', 4, 4, 3, 4, 4), ('Dakar', 3, 4, 4, 4, 3), ('Jakarta', 3, 4, 4, 4, 3), ('London', 3, 3, 5, 3, 3), ('Cairo', 2, 3, 3, 2, 3), ('Dhaka', 2, 2, 2, 3, 2)) t(city, a, b, d, e, f), generate_series(1, 4) j
+where not (j = 2 and t.city = 'Lagos') and not (j = 4 and t.city = 'Accra');
+
 -- The written part of each report. Without these rows the report page has nothing to open.
 insert into public.awareness_report_sections (id, report_id, key, title, position, source, required, hint, body, complete)
 select pg_temp.did('sec:' || r.id || s.key), r.id, s.key, s.title, s.pos, s.source, s.required, s.hint,

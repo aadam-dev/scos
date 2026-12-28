@@ -66,6 +66,7 @@ export type NotifyEvent =
   | { kind: "awareness.nudge"; committeeId: string; cycleTitle: string; due: string; message: string | null }
   | { kind: "awareness.deadline_extended"; committeeId: string; cycleTitle: string; due: string }
   | { kind: "awareness.officer_digest"; title: string; body: string }
+  | { kind: "awareness.results"; cycleId: string; title: string }
   | {
       kind: "awareness.reviewed";
       committeeId: string;
@@ -367,6 +368,16 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         title: `${event.title} is open`,
         body: `Reports are due ${event.due}.`,
         href: "/awareness",
+      };
+    case "awareness.results":
+      return {
+        ...base,
+        audience: "everyone",
+        category: "awareness",
+        type: event.kind,
+        title: `The results are in: ${event.title}`,
+        body: "See the top reports, the honourable mentions and your own committee's scores.",
+        href: `/awareness/results?cycle=${event.cycleId}`,
       };
     case "awareness.due":
       return {

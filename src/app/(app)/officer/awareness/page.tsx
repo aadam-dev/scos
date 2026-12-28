@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CalendarPlus, FileSpreadsheet, HeartHandshake } from "lucide-react";
+import { Bell, CalendarPlus, FileSpreadsheet, HeartHandshake, Scale } from "lucide-react";
 import { extendAwarenessDeadline, nudgeAwarenessCommittee, openAwarenessCycle } from "@/actions/awareness";
 import { AwarenessLive } from "@/components/awareness/awareness-live";
 import { ActionForm } from "@/components/ui/action-form";
@@ -84,9 +84,14 @@ export default async function OfficerAwarenessPage({ searchParams }: Props) {
         description="Every committee's progress, live. See who is working on their report, who hasn't started, and review what comes in."
         actions={
           current && isOfficer ? (
-            <ButtonLink href={`/api/awareness/programme?cycle=${current.id}`} variant="secondary" prefetch={false}>
-              <FileSpreadsheet aria-hidden /> Programme summary
-            </ButtonLink>
+            <>
+              <ButtonLink href={`/officer/awareness/judging?cycle=${current.id}`} variant="secondary">
+                <Scale aria-hidden /> Judging
+              </ButtonLink>
+              <ButtonLink href={`/api/awareness/programme?cycle=${current.id}`} variant="secondary" prefetch={false}>
+                <FileSpreadsheet aria-hidden /> Programme summary
+              </ButtonLink>
+            </>
           ) : null
         }
       />

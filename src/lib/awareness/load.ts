@@ -189,6 +189,7 @@ export async function loadReportContext(
   const missing = new Set<string>();
   for (const e of entryRows) if (!people.has(e.author_id)) missing.add(e.author_id);
   for (const c of commentRows) if (!people.has(c.author_id)) missing.add(c.author_id);
+  for (const t of (tags ?? []) as ReportContext["tags"]) if (!people.has(t.profile_id)) missing.add(t.profile_id);
   if (missing.size) {
     // Officers read every profile; members only see their own, so others stay unnamed.
     const { data: extra } = await supabase.from("profiles").select("id, full_name, role, position, avatar_url").in("id", [...missing]);

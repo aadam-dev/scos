@@ -59,6 +59,8 @@ export const PAGE_GUIDE: Record<string, string> = {
   "/announcements": "Notices from your committee and from the programme, newest first.",
   "/awareness": "Add your part to Awareness Month: photos, numbers and a sentence on what you did. It feeds the committee's report.",
   "/awareness/report": "The committee's Awareness Month report, built from everyone's evidence. Sections fill in as people add to them, then the chair signs it off.",
+  "/awareness/results": "The top reports of each Awareness Month and the honourable mentions, once the officers publish them. Your own committee's scores and the judges' comments are here too.",
+  "/officer/awareness/judging": "Choose who judges the reports and what they score. When judging closes, settle the ranking here at the all-rep meeting and publish it.",
   "/officer/awareness": "Every committee's Awareness report side by side: who has submitted, who is late, and which are waiting for your decision.",
   "/finance": "Money in and out by campaign, with a receipt for each entry and a running balance.",
   "/documents": "Every file you may open, from evidence and receipts to minutes and reports. Search by name or pick a folder, and each download is recorded.",

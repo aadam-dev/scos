@@ -22,6 +22,7 @@ const PUBLIC_PREFIXES = [
   "/impact",
   "/map",
   "/verify",
+  "/judge",
 ];
 const MEMBERSHIP_PATHS = ["/membership"];
 
@@ -110,6 +111,9 @@ export async function updateSession(request: NextRequest) {
     }
     return NextResponse.redirect(url);
   }
+
+  // A judge's link works whoever is signed in on that device, and wherever their own joining stands.
+  if (pathname.startsWith("/judge/")) return response;
 
   if (user && !isAsset && !isApiRoute) {
     const { data: profile } = await supabase

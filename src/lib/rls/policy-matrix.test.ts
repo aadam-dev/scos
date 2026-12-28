@@ -57,6 +57,14 @@ const RULES: Rule[] = [
   { table: "certificates", op: "select", when: "own row", allow: SIGNED_IN },
   { table: "certificates", op: "select", when: "someone else's row", allow: MANAGERS },
 
+  // Judging: only officers read it, nobody writes it directly. Scores stay hidden from officers too until judging closes,
+  // and committees see their own results through awareness_results_for_me().
+  { table: "awareness_judging", op: "select", allow: ["officer"] },
+  { table: "awareness_judges", op: "select", when: "all but the link's hash", allow: ["officer"] },
+  { table: "awareness_scores", op: "select", when: "once judging has closed", allow: ["officer"] },
+  { table: "awareness_honours", op: "select", allow: ["officer"] },
+  { table: "awareness_results", op: "select", allow: ["officer"] },
+
   // committee_semesters: read only. Closing, setting and reopening go through database functions.
   { table: "committee_semesters", op: "select", allow: COMMITTEE_A_READERS },
 
@@ -195,6 +203,12 @@ describe("RLS policy matrix (documented expectations)", () => {
       "outreach_follow_ups",
     ]);
     expect(RULES.filter((r) => sensitive.has(r.table) && r.allow.includes("anon"))).toEqual([]);
+  });
+
+  it("lets nobody write judging directly, and only officers read it", () => {
+    const judging = RULES.filter((r) => /^awareness_(judging|judges|scores|honours|results)$/.test(r.table));
+    expect(judging).toHaveLength(5);
+    for (const r of judging) expect([r.op, r.allow], key(r)).toEqual(["select", ["officer"]]);
   });
 
   it("reserves cycles, review transitions and review notes for officers (UC-X-05/06)", () => {
