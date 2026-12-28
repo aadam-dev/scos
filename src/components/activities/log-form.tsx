@@ -11,13 +11,13 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { WButton } from "@/components/workspace/button";
 import { kindOf, longestLog, SERVICE_KINDS } from "@/content/hours-guide";
-import { countQueuedActivities, queueOfflineActivity } from "@/lib/offline-queue";
+import { countQueuedActivities, FLUSHED, queueOfflineActivity } from "@/lib/offline-queue";
 
 /**
  * Writing a log. What was typed stays put when something is wrong, and with no
  * connection it is kept on the phone and sent when the connection returns.
  */
-export function LogForm({ today, cycle }: { today: string; cycle: { title: string; allow_individual: boolean } | null }) {
+export function LogForm({ userId, today, cycle }: { userId: string; today: string; cycle: { title: string; allow_individual: boolean } | null }) {
   const router = useRouter();
   const [image, setImage] = useState(false);
   const [kind, setKind] = useState(SERVICE_KINDS[0]!.name);
@@ -36,6 +36,7 @@ export function LogForm({ today, cycle }: { today: string; cycle: { title: strin
           location: String(form.get("location")),
           participationType: form.get("participationType") === "virtual" ? "virtual" : "on_ground",
           queuedAt: new Date().toISOString(),
+          owner: userId,
         });
         setSaved(await countQueuedActivities());
         return { ok: true, message: "You're offline, so this is kept on this device. It goes to your logbook when you're back online. Add the photo then." };
@@ -52,7 +53,10 @@ export function LogForm({ today, cycle }: { today: string; cycle: { title: strin
     }
   }, null);
   useEffect(() => {
-    countQueuedActivities().then(setSaved, () => undefined);
+    const count = () => void countQueuedActivities().then(setSaved, () => undefined);
+    count();
+    window.addEventListener(FLUSHED, count);
+    return () => window.removeEventListener(FLUSHED, count);
   }, []);
 
   return (

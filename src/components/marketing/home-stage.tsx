@@ -143,7 +143,7 @@ export function HomeStage() {
       <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
         <div className="grid gap-10 lg:grid-cols-[0.7fr_1.3fr] lg:gap-16">
           <h2 className="font-display text-4xl leading-tight text-ink md:text-5xl">
-            Twenty-five committees. Palestine included.
+            Every committee on one map. Palestine included.
           </h2>
           <div>
             <p className="max-w-prose text-ink-2">

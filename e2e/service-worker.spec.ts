@@ -45,3 +45,56 @@ test("a second visit shows today's data and sign-out leaves no pages behind", as
   await admin.from("announcements").delete().eq("title", title);
   await context.close();
 });
+
+test("a log written offline is sent once, by the person who wrote it, without background sync", async ({ browser }) => {
+  const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
+  const context = await browser.newContext();
+  // As on an iPhone.
+  await context.addInitScript(() => { delete (window as { SyncManager?: unknown }).SyncManager; });
+  const page = await context.newPage();
+  const signIn = async (who: string) => {
+    await page.goto("/login");
+    await page.getByRole("button", { name: new RegExp(`^${who}`) }).click();
+    await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+    await expect(page.locator("main h1")).toBeVisible({ timeout: 30_000 });
+  };
+  const title = `Offline ${Date.now()}`;
+  const stored = async () => (await admin.from("activities").select("id, created_by").eq("title", title)).data ?? [];
+  const kept = page.getByText(/One log is kept on this device/);
+  try {
+    await signIn("Amina");
+    await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active));
+    await page.goto("/activities/new");
+    await page.getByLabel("In a few words").fill(title);
+    await page.getByLabel("Where").fill("Accra");
+    await page.getByLabel("What happened").fill("Written with no connection.");
+    // Leaves the sending to a later visit, so the wrong person gets a chance first.
+    await context.route("**/api/offline/activities", (r) => r.abort());
+    await context.setOffline(true);
+    await page.getByRole("button", { name: "Save to my logbook" }).click();
+    await expect(page.getByText(/You're offline, so this is kept/)).toBeVisible();
+    await context.setOffline(false);
+    await page.waitForTimeout(1500);
+    await context.unroute("**/api/offline/activities");
+    const early = await stored(); // the worker's own requests may pass the block above
+    if (!early.length) {
+      await context.clearCookies();
+      await signIn("Kwame");
+      await page.goto("/activities/new");
+      await expect(kept).toBeVisible();
+      await page.waitForTimeout(2000);
+      expect(await stored()).toEqual([]);
+      await context.clearCookies();
+      await signIn("Amina");
+    }
+    await expect.poll(stored, { timeout: 20_000 }).toHaveLength(1);
+    const { data: amina } = await admin.from("profiles").select("id").eq("full_name", "Amina Mensah").single();
+    expect((await stored())[0]!.created_by).toBe(amina!.id);
+    await page.goto("/activities/new");
+    await expect(kept).toHaveCount(0);
+  } finally {
+    await admin.from("activities").delete().eq("title", title);
+    await admin.from("notifications").delete().like("body", `%${title}%`);
+    await context.close();
+  }
+});

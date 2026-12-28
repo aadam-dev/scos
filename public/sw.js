@@ -124,9 +124,25 @@ self.addEventListener("sync", (event) => {
   }
 });
 
-async function flushQueue() {
+/* iPhones and some other browsers have no background sync, so an open page asks instead. */
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "flush-activities") return;
+  event.waitUntil(flushQueue().then((sent) => event.ports[0]?.postMessage({ sent }), () => event.ports[0]?.postMessage({ sent: 0 })));
+});
+
+/* One run at a time, so a log can't be sent twice when both ask together. */
+let flushing = null;
+function flushQueue() {
+  flushing ??= sendQueue().finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+async function sendQueue() {
   const db = await openQueue();
   const items = await readAll(db);
+  let sent = 0;
   for (const item of items) {
     try {
       const res = await fetch("/api/offline/activities", {
@@ -134,12 +150,17 @@ async function flushQueue() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(item.payload),
         credentials: "include",
+        // Signed out: a redirect to the sign-in page is not a saved log.
+        redirect: "manual",
       });
-      if (res.ok) await remove(db, item.id);
+      if (!res.ok) continue;
+      await remove(db, item.id);
+      sent += 1;
     } catch {
       // stay queued
     }
   }
+  return sent;
 }
 
 function openQueue() {

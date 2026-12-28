@@ -12,6 +12,7 @@ const schema = z.object({
   durationMinutes: z.coerce.number().int().min(1).max(1440),
   location: z.string().trim().min(2).max(300),
   participationType: z.enum(["on_ground", "virtual"]),
+  owner: z.uuid().optional(),
 });
 
 /** Flushes a single offline-queued hour log. Used by the service worker sync. */
@@ -25,6 +26,11 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+  }
+
+  // Kept on this device by someone else: it waits for them.
+  if (parsed.data.owner && parsed.data.owner !== profile.id) {
+    return NextResponse.json({ error: "This log belongs to someone else." }, { status: 409 });
   }
 
   const supabase = await createClient();

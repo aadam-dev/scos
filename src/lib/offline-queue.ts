@@ -12,6 +12,8 @@ export type OfflineActivityPayload = {
   location: string;
   participationType: "on_ground" | "virtual";
   queuedAt: string;
+  /** Who wrote it, so nobody else who signs in on this device sends it as their own. */
+  owner: string;
 };
 
 function openDb(): Promise<IDBDatabase> {
@@ -25,7 +27,28 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-/** Queue an hour log while offline; flushed by the service worker / sync tag. */
+/** Fired on the window once kept logs have reached the logbook. */
+export const FLUSHED = "scos:activities-sent";
+
+/** Asks the worker to send what is kept here. Needed on iPhones, which have no background sync. */
+export async function flushOfflineActivities(): Promise<number> {
+  if (!("serviceWorker" in navigator) || !navigator.onLine || !(await countQueuedActivities())) return 0;
+  const worker = (await navigator.serviceWorker.ready).active;
+  if (!worker) return 0;
+  const sent = await new Promise<number>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    const give = setTimeout(() => resolve(0), 30_000);
+    port1.onmessage = (e) => {
+      clearTimeout(give);
+      resolve(Number(e.data?.sent) || 0);
+    };
+    worker.postMessage({ type: "flush-activities" }, [port2]);
+  });
+  if (sent) window.dispatchEvent(new Event(FLUSHED));
+  return sent;
+}
+
+/** Queue an hour log while offline; the service worker sends it once there is a connection. */
 export async function queueOfflineActivity(payload: OfflineActivityPayload) {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
@@ -34,10 +57,12 @@ export async function queueOfflineActivity(payload: OfflineActivityPayload) {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+  // The log is safe by now. A browser that refuses background sync must not turn that into an error.
   if ("serviceWorker" in navigator && "SyncManager" in window) {
-    const reg = await navigator.serviceWorker.ready;
-    // @ts-expect-error SyncManager is not in all TS lib DOM versions
-    await reg.sync?.register?.("scos-flush-activities");
+    void navigator.serviceWorker.ready
+      // @ts-expect-error SyncManager is not in all TS lib DOM versions
+      .then((reg) => reg.sync?.register?.("scos-flush-activities"))
+      .catch(() => undefined);
   }
 }
 
