@@ -251,9 +251,10 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
   );
 }
 
-/** Home, Logbook, Meetings and Events first: the member's daily four. */
+/** The four apps used daily: a member's own record and dates, or an officer's desk. */
 function mobileTabs(apps: ShellApp[]) {
-  const order = ["home", "logbook", "meetings", "events"];
+  const officer = apps.some((a) => a.key === "officer");
+  const order = officer ? ["home", "officer", "awareness", "meetings"] : ["home", "logbook", "meetings", "events"];
   return order.map((k) => apps.find((a) => a.key === k)).filter((a): a is ShellApp => Boolean(a));
 }
 

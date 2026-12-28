@@ -4,8 +4,8 @@ SCOS, the Student Committee Operating System, is where IOU Student Committees ke
 
 Built by Aadam ([aadambuilds.dev](https://aadambuilds.dev)) for IOU's Accra, Ghana Student Committee, and expanded for every Student Committee. It is not yet an official IOU service. SCOS never approves service hours; IOU does.
 
-- Live site: https://scos-ten.vercel.app
-- Try it without an account: https://scos-ten.vercel.app/demo
+- Live site: https://scos.aadambuilds.dev
+- Try it without an account: https://scos.aadambuilds.dev/demo
 
 ## Stack
 

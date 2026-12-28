@@ -159,3 +159,45 @@ test("rewards show what is done and what is left", async ({ browser }) => {
   await expect(chair.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(chair.getByText("Amina Mensah").first()).toBeVisible();
 });
+
+test("a new officer is shown an officer's work, and a member a member's", async ({ browser }) => {
+  const officer = await persona(browser, "Sister Noor");
+  const { data: before } = await admin.from("profiles").select("*").eq("platform_role", "officer").like("email", "%@demo.scos.app").single();
+  try {
+    await admin.from("profiles").update({ orientation_completed_at: null, joined_date: null }).eq("id", before!.id);
+    await officer.goto("/officer");
+    await officer.waitForURL("**/orientation");
+    await expect(officer.getByRole("heading", { level: 1, name: "How you look after the committees" })).toBeVisible();
+    await expect(officer.getByText("Aim for 60% attendance")).toHaveCount(0);
+    await officer.getByLabel("I have read this and I agree.").check();
+    await officer.getByRole("button", { name: "Finish orientation" }).click();
+    await officer.waitForURL("**/onboarding**");
+    await expect(officer.getByLabel("When you became an officer")).toBeVisible();
+    await expect(officer.getByLabel("What you study")).toHaveCount(0);
+    await officer.getByRole("button", { name: "Save and continue" }).click();
+    await officer.waitForURL((u) => !u.pathname.startsWith("/onboarding"));
+    await officer.goto("/orientation");
+    await officer.getByRole("link", { name: "Go to the officer desk" }).click();
+    await officer.waitForURL("**/officer");
+  } finally {
+    await admin
+      .from("profiles")
+      .update({
+        orientation_completed_at: before!.orientation_completed_at,
+        joined_date: before!.joined_date,
+        full_name: before!.full_name,
+        bio: before!.bio,
+        phone: before!.phone,
+        location: before!.location,
+        program_type: before!.program_type,
+        target_hours: before!.target_hours,
+        preferred_positions: before!.preferred_positions,
+      })
+      .eq("id", before!.id);
+  }
+  await officer.setViewportSize({ width: 390, height: 844 });
+  await expect(officer.getByRole("navigation", { name: "Apps" }).getByRole("link", { name: /^Officer/ })).toBeVisible();
+  const member = await persona(browser, "Amina");
+  await member.goto("/orientation");
+  await expect(member.getByRole("heading", { level: 1, name: "How the committee works" })).toBeVisible();
+});
