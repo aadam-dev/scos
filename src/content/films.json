@@ -1,1 +1,332 @@
-[]
+[
+  {
+    "slug": "log-hours",
+    "title": "Log your service hours",
+    "seconds": 33,
+    "cues": [
+      {
+        "at": 0,
+        "text": "Amina has just finished a morning at the information table."
+      },
+      {
+        "at": 4.5,
+        "text": "She writes what she did in a few words."
+      },
+      {
+        "at": 8.7,
+        "text": "How long it took, where it was, and the kind of work."
+      },
+      {
+        "at": 13.8,
+        "text": "A line about what happened, and a photo if she has one."
+      },
+      {
+        "at": 18.9,
+        "text": "One press puts it in her logbook."
+      },
+      {
+        "at": 22.5,
+        "text": "It shows what is still missing, so nothing is a surprise later."
+      },
+      {
+        "at": 27.6,
+        "text": "IOU makes the final decision on hours. SCOS keeps the record ready."
+      }
+    ]
+  },
+  {
+    "slug": "run-a-meeting",
+    "title": "Run a meeting",
+    "seconds": 31,
+    "cues": [
+      {
+        "at": 0,
+        "text": "Every meeting is in one place, with what is still to do."
+      },
+      {
+        "at": 5.1,
+        "text": "Kwame names it and sets the time."
+      },
+      {
+        "at": 8.7,
+        "text": "The agenda becomes the outline for the minutes."
+      },
+      {
+        "at": 12.6,
+        "text": "One press invites the whole committee."
+      },
+      {
+        "at": 16,
+        "text": "Members answer in one tap. At the meeting they check in with a code."
+      },
+      {
+        "at": 21.7,
+        "text": "Afterwards SCOS shows whose minutes are waiting."
+      },
+      {
+        "at": 25.3,
+        "text": "Once the chair signs them off, every member can read what was decided."
+      }
+    ]
+  },
+  {
+    "slug": "publish-an-event",
+    "title": "Publish an event",
+    "seconds": 27,
+    "cues": [
+      {
+        "at": 0,
+        "text": "Events show who is coming, as the replies arrive."
+      },
+      {
+        "at": 4.2,
+        "text": "To add one, say what it is and what will happen."
+      },
+      {
+        "at": 9,
+        "text": "Choose who it is for: everyone, or only your members."
+      },
+      {
+        "at": 13.5,
+        "text": "Publish it now, or save it for later."
+      },
+      {
+        "at": 17.4,
+        "text": "SCOS writes the WhatsApp message for you to send."
+      },
+      {
+        "at": 21.6,
+        "text": "Members reply on their own page and get a reminder before it starts."
+      }
+    ]
+  },
+  {
+    "slug": "visits",
+    "title": "Record a visit and follow up",
+    "seconds": 29,
+    "cues": [
+      {
+        "at": 0,
+        "text": "After a visit, the names on paper usually get lost."
+      },
+      {
+        "at": 4.5,
+        "text": "Record the visit, then add the people you met."
+      },
+      {
+        "at": 8.7,
+        "text": "Each visit keeps its own list."
+      },
+      {
+        "at": 12.1,
+        "text": "Only people who agreed to be contacted are kept, with a guardian's word for anyone under 18."
+      },
+      {
+        "at": 18.5,
+        "text": "Follow-ups shows who is due a call, and who is making it."
+      },
+      {
+        "at": 23.6,
+        "text": "Contact details stay with the people doing the follow-up and the committee's leads."
+      }
+    ]
+  },
+  {
+    "slug": "awareness-report",
+    "title": "The Awareness Month report",
+    "seconds": 26,
+    "cues": [
+      {
+        "at": 0,
+        "text": "During Awareness Month, members add evidence as they go."
+      },
+      {
+        "at": 4.2,
+        "text": "It gathers into one report, already in the right sections."
+      },
+      {
+        "at": 8.7,
+        "text": "Activities, photos and the people who took part are filled in from the evidence."
+      },
+      {
+        "at": 14.4,
+        "text": "The committee writes the parts only it can: challenges, lessons and recommendations."
+      },
+      {
+        "at": 19.5,
+        "text": "When it is ready, it goes to the chair for sign-off, then to the SC Officers."
+      }
+    ]
+  },
+  {
+    "slug": "judging",
+    "title": "Judge the reports",
+    "seconds": 28,
+    "cues": [
+      {
+        "at": 0,
+        "text": "Every accepted report is scored by the same panel, on the same questions."
+      },
+      {
+        "at": 5.4,
+        "text": "Judges don't need an account. Each gets a private link that opens only the reports."
+      },
+      {
+        "at": 11.4,
+        "text": "Each question is scored from 0 to 5, and every score has a description."
+      },
+      {
+        "at": 17.1,
+        "text": "When judging closes, the averages make a ranking. SCOS points out ties and wide disagreement."
+      },
+      {
+        "at": 23.1,
+        "text": "The all-rep meeting settles it, then an officer publishes the results."
+      }
+    ]
+  },
+  {
+    "slug": "treasurer",
+    "title": "Keep the ledger",
+    "seconds": 22,
+    "cues": [
+      {
+        "at": 0,
+        "text": "The ledger shows where the money stands."
+      },
+      {
+        "at": 3.6,
+        "text": "One entry has no receipt, and SCOS says so."
+      },
+      {
+        "at": 7.8,
+        "text": "A new expense needs an amount and what it was for."
+      },
+      {
+        "at": 12.6,
+        "text": "Add the receipt at the same time, then save."
+      },
+      {
+        "at": 16.8,
+        "text": "Every change keeps its history, so a handover takes minutes."
+      }
+    ]
+  },
+  {
+    "slug": "officer-desk",
+    "title": "The officer desk",
+    "seconds": 27,
+    "cues": [
+      {
+        "at": 0,
+        "text": "SC Officers see every committee on one page."
+      },
+      {
+        "at": 3.9,
+        "text": "What needs a decision comes first."
+      },
+      {
+        "at": 7.3,
+        "text": "Committees are compared by the same written rules, with the reasons shown."
+      },
+      {
+        "at": 12.4,
+        "text": "So an officer knows who to call, and why."
+      },
+      {
+        "at": 16.6,
+        "text": "The audit trail answers who changed what, and when. Nobody can edit it."
+      },
+      {
+        "at": 22,
+        "text": "The semester report is one download, as a PDF or for Excel."
+      }
+    ]
+  },
+  {
+    "slug": "map",
+    "title": "Find a committee",
+    "seconds": 19,
+    "cues": [
+      {
+        "at": 0,
+        "text": "Anyone can find a Student Committee on the map, without an account."
+      },
+      {
+        "at": 5.1,
+        "text": "Palestine is drawn and labelled, and it always will be."
+      },
+      {
+        "at": 9.6,
+        "text": "Each committee has a public page with its events and how to join."
+      },
+      {
+        "at": 15,
+        "text": "It never names members or shows their details."
+      }
+    ]
+  },
+  {
+    "slug": "overview",
+    "title": "SCOS in two minutes",
+    "seconds": 69,
+    "cues": [
+      {
+        "at": 0,
+        "text": "SCOS is one place for everything an IOU Student Committee does."
+      },
+      {
+        "at": 4.8,
+        "text": "Members see what needs them today, and nothing else."
+      },
+      {
+        "at": 9,
+        "text": "They log service in under a minute, from a phone if they like."
+      },
+      {
+        "at": 14.4,
+        "text": "Their hours turn into a report and a certificate anyone can check."
+      },
+      {
+        "at": 19.5,
+        "text": "The chair starts with what is waiting: logs, minutes, people who want to join."
+      },
+      {
+        "at": 25.2,
+        "text": "Logs are checked against their proof, then marked as sent to IOU. IOU decides."
+      },
+      {
+        "at": 30.9,
+        "text": "Meetings keep their agenda, attendance, minutes and decisions together."
+      },
+      {
+        "at": 35.1,
+        "text": "People met on a visit get a follow-up date, so nobody is forgotten."
+      },
+      {
+        "at": 40.5,
+        "text": "The treasurer keeps every entry with its receipt."
+      },
+      {
+        "at": 44.4,
+        "text": "Awareness Month evidence becomes one report, ready for the SC Officers."
+      },
+      {
+        "at": 49.2,
+        "text": "Officers see every committee, and what needs a decision."
+      },
+      {
+        "at": 53.4,
+        "text": "A panel scores the reports on the same questions, and the all-rep meeting agrees the ranking."
+      },
+      {
+        "at": 59.7,
+        "text": "The whole semester is one download."
+      },
+      {
+        "at": 63.1,
+        "text": "Now try it yourself. Nothing you do on the demo page is saved."
+      }
+    ]
+  }
+]

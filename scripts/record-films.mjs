@@ -236,7 +236,12 @@ async function record(browser, slug) {
       await p.waitForFunction(() => !document.querySelector("main .skeleton"), null, { timeout: 15000 }).catch(() => {});
       // The floating Guide button has its own place in SCOS, but here it would sit on top of tables.
       await p.evaluate(() => { for (const b of document.querySelectorAll("button")) if (/^Guide\b/.test(b.innerText.trim())) b.style.visibility = "hidden"; });
-      await p.waitForTimeout(500);
+      await p.waitForTimeout(p.url().endsWith("/dashboard") ? 1500 : 500);
+      const later = p.getByRole("button", { name: /^Not now/ }).first();
+      if (await later.isVisible().catch(() => false)) {
+        await later.click();
+        await p.waitForTimeout(500);
+      }
     };
     const as = async (name, where) => {
       let ctx = contexts.get(name);
