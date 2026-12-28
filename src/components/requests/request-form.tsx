@@ -1,6 +1,5 @@
 "use client";
 
-import { CURRENCY_HINT } from "@/lib/money";
 import { useState } from "react";
 import { sendRequest } from "@/actions/requests";
 import { ActionForm } from "@/components/ui/action-form";
@@ -28,13 +27,14 @@ export function RequestForm({ kinds }: { kinds: RequestKind[] }) {
         <p className="text-[0.8125rem] text-ink-3" aria-live="polite">{k.hint}</p>
       </fieldset>
       <Field id="title" label="In a few words" className="sm:col-span-2"><Input id="title" name="title" required minLength={3} maxLength={160} /></Field>
-      {kind === "funding" ? (
-        <>
-          <Field id="amount" label="How much, USD" hint={CURRENCY_HINT} className="sm:col-span-2"><Input id="amount" name="amount" type="number" inputMode="decimal" min={0.01} step="0.01" required /></Field>
-        </>
-      ) : null}
       <Field id="details" label="Details" className="sm:col-span-2"><Textarea id="details" name="details" required minLength={10} maxLength={4000} rows={5} placeholder={k.placeholder} /></Field>
-      {kind === "speaker" || kind === "funding" ? <Field id="neededBy" label="Answer needed by"><Input id="neededBy" name="neededBy" type="date" /></Field> : null}
+      {kind === "speaker" ? <Field id="neededBy" label="Answer needed by"><Input id="neededBy" name="neededBy" type="date" /></Field> : null}
+      {kind === "issue" ? (
+        <label className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm text-ink sm:col-span-2">
+          <input type="checkbox" name="urgent" className="mt-0.5 size-4 accent-[var(--brand)]" />
+          <span>It is urgent<span className="block text-[0.8125rem] text-ink-3">The student could miss an exam, a payment or a deadline.</span></span>
+        </label>
+      ) : null}
       <WButton type="submit" size="lg" className="justify-self-start sm:col-span-2">Send to the SC Officers</WButton>
     </ActionForm>
   );

@@ -50,7 +50,7 @@ export type AppKey =
   | "officer";
 
 /** Counts the shell shows as badges. Filled by the layout. */
-export type BadgeKey = "toReview" | "unread" | "awareness" | "requests" | "followUps" | "officerRequests" | "rewards";
+export type BadgeKey = "toReview" | "unread" | "awareness" | "requests" | "followUps" | "funding" | "officerRequests" | "officerFunding" | "rewards";
 
 /** What the registry needs to know about the person, derived once from the profile. */
 export interface Viewer {
@@ -235,12 +235,12 @@ export const APPS: AppDef[] = [
   {
     key: "finance",
     label: "Finance",
-    description: "Committee income and expenses, with receipts and a running balance.",
+    description: "The committee's money: the ledger with its receipts, and budgets for IOU to approve.",
     icon: Wallet,
     hue: 128,
     // A committee keeps its own money: the page turns officers away, so they are not offered it.
     visible: (v) => v.admin || v.treasurer,
-    destinations: [{ href: "/finance", label: "Ledger", keywords: ["money", "treasurer", "balance", "receipts"] }],
+    destinations: [{ href: "/finance", label: "Ledger", keywords: ["money", "treasurer", "balance", "receipts", "exchange rate"] }, { href: "/funding", label: "Funding", badge: "funding", keywords: ["budget", "apply", "grant", "outreach funds", "money", "approve"] }],
   },
   {
     key: "documents",
@@ -259,7 +259,7 @@ export const APPS: AppDef[] = [
     hue: 200,
     visible: member,
     destinations: [
-      { href: "/requests", label: "Ask the officers", keywords: ["speaker", "funding", "budget", "issue", "idea", "request", "approval"] },
+      { href: "/requests", label: "Ask the officers", keywords: ["speaker", "issue", "idea", "request", "approval", "escalate"] },
       { href: "/archive", label: "Archive", visible: (v) => v.active && !v.admin, keywords: ["photos", "files"] },
       { href: "/admin", label: "Overview", exact: true, group: "manage", visible: admin },
       { href: "/admin/members", label: "Members", group: "manage", visible: admin, keywords: ["roster", "invite"] },
@@ -292,7 +292,8 @@ export const APPS: AppDef[] = [
     destinations: [
       { href: "/officer", label: "Officer desk", exact: true, keywords: ["programme"] },
       { href: "/officer/committees", label: "Committees", keywords: ["compare", "contacts", "chair email"] },
-      { href: "/officer/requests", label: "Requests", badge: "officerRequests", keywords: ["speaker", "funding", "issue", "idea", "approve"] },
+      { href: "/officer/requests", label: "Requests", badge: "officerRequests", keywords: ["speaker", "issue", "idea", "approve", "student"] },
+      { href: "/officer/funding", label: "Funding", badge: "officerFunding", keywords: ["budget", "money", "approve", "funds", "reports"] },
       { href: "/officer/all-rep", label: "All Rep meetings", keywords: ["plan", "code", "attendance"] },
       { href: "/officer/rewards", label: "Rewards", badge: "rewards", keywords: ["incentive", "claims", "places left", "discount"] },
       { href: "/officer/trends", label: "Trends", keywords: ["charts", "semester"] },

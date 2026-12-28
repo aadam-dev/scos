@@ -41,7 +41,11 @@ export interface AttentionFacts {
     report: { status: "none" | "draft" | "submitted" | "returned" | "accepted"; deadline: string | null } | null;
   };
   finance: null | { withoutReceipt: number };
-  officer: null | { waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
+  /** Our own funding requests that need a step from us. */
+  funding?: { id: string; title: string; step: "send" | "question" | "arrived" | "report"; due?: string; late?: boolean }[];
+  /** My issues, or my committee's, that an officer is waiting on. */
+  issuesWaiting?: { id: string; title: string }[];
+  officer: null | { issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
   /** An Awareness Month prize to choose, and prizes the chair still has to name someone for. */
   prizes?: { choose: number; name: number };
 }
@@ -63,8 +67,16 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
       out.push({ id: "quiet", icon: "committee", tone: "warn", title: `${plural(f.officer.quiet.length, "committee has", "committees have")} gone quiet`, reason: names(f.officer.quiet), pill: "Quiet", href: "/officer/committees", action: "See why", weight: 60 });
   }
 
+  if (f.officer?.issues?.overdue) {
+    const { urgent, overdue } = f.officer.issues;
+    out.push({ id: "officer-issues", icon: "people", tone: "neg", title: `${plural(overdue, "student's issue", "students' issues")} with no reply`, reason: urgent ? `${urgent === overdue ? (urgent === 1 ? "It is" : "All are") : `${urgent} of them ${urgent === 1 ? "is" : "are"}`} marked urgent.` : "Sent three days ago or more.", pill: urgent ? "Urgent" : "Overdue", href: "/officer/requests", action: "Reply", weight: 94 });
+  }
+  if (f.officer?.budgets?.decide)
+    out.push({ id: "officer-budgets", icon: "money", tone: "brand", title: `${plural(f.officer.budgets.decide, "budget")} to decide`, reason: "A committee is waiting before it spends anything.", pill: "To decide", href: "/officer/funding", action: "Open", weight: 85 });
+  if (f.officer?.budgets?.reports)
+    out.push({ id: "officer-funding-reports", icon: "money", tone: "brand", title: `${plural(f.officer.budgets.reports, "funding report")} to check`, reason: "See what was spent against the budget.", pill: "To check", href: "/officer/funding", action: "Open", weight: 65 });
   if (f.officer?.requests)
-    out.push({ id: "officer-requests", icon: "committee", tone: "brand", title: `${plural(f.officer.requests, "request")} from committees`, reason: "Speakers, budgets, students' issues and ideas.", pill: "To answer", href: "/officer/requests", action: "Answer", weight: 84 });
+    out.push({ id: "officer-requests", icon: "committee", tone: "brand", title: `${plural(f.officer.requests, "request")} from committees`, reason: "Speakers, students' issues and ideas.", pill: "To answer", href: "/officer/requests", action: "Answer", weight: 84 });
   if (f.officer?.rewards)
     out.push({ id: "officer-rewards", icon: "people", tone: "brand", title: `${plural(f.officer.rewards, "reward")} to confirm`, reason: "Members who have finished everything on IOU's list.", pill: "To confirm", href: "/officer/rewards", action: "Open", weight: 64 });
   if (f.officer?.prizes)
@@ -107,6 +119,18 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     if (f.admin.logsToSend)
       out.push({ id: "logs", icon: "log", tone: "neutral", title: `${plural(f.admin.logsToSend, "log")} not yet sent to IOU`, reason: "Check the evidence, then export and mark them as sent.", pill: "To send", href: "/admin/activities", action: "Check", weight: 50 });
   }
+
+  for (const r of f.funding ?? []) {
+    const say = {
+      send: { reason: "The budget is written. Look it over and send it to the officers.", pill: "Draft", action: "Look over", weight: 48, tone: "neutral" as const },
+      question: { reason: "The officers asked something before they decide.", pill: "Question", action: "Answer", weight: 87, tone: "warn" as const },
+      arrived: { reason: "Funding is approved. Confirm here when the money reaches you.", pill: "Approved", action: "Open", weight: 57, tone: "pos" as const },
+      report: { reason: "Tell the officers what you spent and how it went.", pill: r.late ? "Overdue" : "Report due", action: "Report", weight: r.late ? 85 : 67, tone: r.late ? ("neg" as const) : ("warn" as const) },
+    }[r.step];
+    out.push({ id: `funding:${r.id}`, icon: "money", title: r.title, href: `/funding/${r.id}`, due: r.due ? { label: shortDate(r.due), overdue: r.late } : undefined, at: r.due, ...say });
+  }
+  for (const i of f.issuesWaiting ?? [])
+    out.push({ id: `issue:${i.id}`, icon: "people", tone: "warn", title: i.title, reason: "An officer needs something from you before they can go on.", pill: "To answer", href: `/requests/${i.id}`, action: "Answer", weight: 83 });
 
   if (f.finance?.withoutReceipt)
     out.push({ id: "receipts", icon: "money", tone: "warn", title: `${plural(f.finance.withoutReceipt, "expense")} without a receipt`, reason: "Add a photo of each receipt so the ledger can be checked.", pill: "Receipt missing", href: "/finance?show=missing", action: "Add", weight: 66 });

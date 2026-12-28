@@ -71,6 +71,13 @@ export type NotifyEvent =
   | { kind: "prize.named"; committeeId: string; memberId: string; cycleId: string; place: number; choose: boolean }
   | { kind: "request.sent"; what: string; committeeName: string }
   | { kind: "request.answered"; committeeId: string; memberId: string; title: string; outcome: "approved" | "declined" | "answered" }
+  | { kind: "funding.sent"; requestId: string; title: string; committeeName: string; amount: string }
+  | { kind: "funding.reported"; requestId: string; title: string; committeeName: string }
+  | { kind: "funding.decided"; committeeId: string; requestId: string; title: string; outcome: "approved" | "question" | "declined" | "reopen" | "closed" | "report_returned"; reduced: boolean; amount: string | null; note: string | null }
+  /** An issue's title is about a student, so it stays out of notifications and email. */
+  | { kind: "issue.to_officers"; requestId: string; committeeName: string; urgent: boolean }
+  | { kind: "issue.to_owner"; memberId: string; requestId: string; committeeName: string; urgent: boolean; handed: boolean }
+  | { kind: "issue.reply"; committeeId: string; memberId: string; requestId: string; to: "looking" | "waiting" | "solved" }
   | { kind: "rep_meeting.planned"; title: string; startsAt: string }
   | { kind: "reward.claimed"; memberName: string; reward: string }
   | { kind: "reward.moved"; committeeId: string; memberId: string; reward: string; to: "confirmed" | "declined" | "sent" | "given"; note: string | null }
@@ -392,6 +399,27 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
       return { ...base, audience: "officers", category: "record", type: event.kind, title: `${event.committeeName} sent a request`, body: `${event.what}. It is waiting for an answer.`, href: "/officer/requests" };
     case "request.answered":
       return { ...base, audience: "member", category: "record", type: event.kind, title: `“${event.title}” was ${event.outcome}`, body: "Open it to read what the SC Officers said.", href: "/requests", committeeId: event.committeeId, memberId: event.memberId };
+    case "funding.sent":
+      return { ...base, audience: "officers", category: "record", type: event.kind, title: `${event.committeeName} asked for ${event.amount}`, body: `For “${event.title}”. The budget is ready to look at.`, href: `/officer/funding/${event.requestId}` };
+    case "funding.reported":
+      return { ...base, audience: "officers", category: "record", type: event.kind, title: `${event.committeeName} sent a funding report`, body: `For “${event.title}”. Check what was spent against the budget.`, href: `/officer/funding/${event.requestId}` };
+    case "funding.decided": {
+      const title = {
+        approved: `Funding approved: ${event.amount ?? ""}`,
+        question: "The officers have a question about your budget",
+        declined: "Your funding request was declined",
+        reopen: "The officers are looking at your budget again",
+        closed: "Your funding report was accepted",
+        report_returned: "Your funding report needs something more",
+      }[event.outcome];
+      return { ...base, audience: "treasurer", category: "record", type: event.kind, title, body: [`“${event.title}”.`, event.reduced ? "Less than you asked for." : null, event.note].filter(Boolean).join(" "), href: `/funding/${event.requestId}`, committeeId: event.committeeId };
+    }
+    case "issue.to_officers":
+      return { ...base, audience: "officers", category: "record", type: event.kind, title: `${event.urgent ? "Urgent: " : ""}${event.committeeName} sent a student's issue`, body: "Nobody has taken it yet.", href: `/officer/requests/${event.requestId}` };
+    case "issue.to_owner":
+      return { ...base, audience: "member", category: "record", type: event.kind, title: event.handed ? "An issue was given to you" : `${event.committeeName} answered on an issue`, body: event.urgent ? "It is marked urgent." : "Open it to read the conversation.", href: `/officer/requests/${event.requestId}`, memberId: event.memberId };
+    case "issue.reply":
+      return { ...base, audience: "member", category: "record", type: event.kind, title: { looking: "An officer replied to your issue", waiting: "An officer needs something from you", solved: "Your issue was marked as solved" }[event.to], body: event.to === "solved" ? "Reply if it isn't." : "Open it to read the conversation.", href: `/requests/${event.requestId}`, committeeId: event.committeeId, memberId: event.memberId };
     case "rep_meeting.planned":
       return { ...base, audience: "everyone", category: "meetings", type: event.kind, title: event.title, body: `${dayTime(event.startsAt)} GMT, for every committee. Being there counts towards your rewards.`, href: "/meetings/all-rep" };
     case "reward.claimed":

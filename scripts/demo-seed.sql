@@ -33,7 +33,7 @@ declare t text;
 begin
   foreach t in array array['awareness_entries','awareness_report_sections','awareness_reports','awareness_cycles','event_rsvps','events','announcements',
     'outreach_follow_ups','outreach_contacts','outreach_visits','planning_items','meeting_resolutions','meeting_minutes','attendance','meeting_participants','meetings','activity_media','hours_log','activity_participants',
-    'activities','finance_entries','membership_requests','notifications','officer_requests','rep_meetings','reward_claims','committee_roster','saved_links']
+    'activities','finance_entries','membership_requests','notifications','officer_requests','rep_meetings','reward_claims','committee_roster','saved_links','officer_messages','funding_lines','funding_requests']
   loop
     execute format('delete from public.%I where id::text like ''d3e0%%''', t);
   end loop;
@@ -321,10 +321,46 @@ select pg_temp.did('ask:' || t.k), p.committee, p.id, p.name, t.kind, t.title, t
   case when t.reply is not null then (select id from p where platform = 'officer') end, case when t.reply is not null then now() - t.ago * interval '1 day' + interval '26 hours' end, now() - t.ago * interval '1 day'
 from (values
   (1, 'Accra', 'chair', 'speaker', 'Speaker for our study evening', 'A lecturer from the nursing school would speak for 30 minutes about studying while working shifts. The talk is online and open to everyone.', null::numeric, null, 18, 'approved', 'Approved. Please send us the recording afterwards.', 9),
-  (2, 'Accra', 'chair', 'funding', 'Printing for the open day', '400 leaflets and two banners for the open day. The printer needs a week.', 85, 'USD', 12, 'open', null, 2),
   (3, 'Lagos', 'chair', 'idea', 'A shared list of radio stations', 'Three committees near us have been on local radio. A shared list of contacts would save everyone the first week of calls.', null, null, null, 'open', null, 1),
   (4, 'Nairobi', 'secretary', 'issue', 'Two students can''t open their course', 'They paid on time and still see the payment page. Both have written to support and had no answer for a week.', null, null, null, 'open', null, 3)
 ) t(k, city, role, kind, title, details, amount, cur, due, status, reply, ago) join p on p.city = t.city and p.role = t.role and p.platform <> 'officer';
+update public.officer_requests set urgent = true where id = pg_temp.did('ask:4');
+insert into public.officer_requests (id, committee_id, author_id, author_name, kind, title, details, status, owner_id, first_reply_at, created_at)
+select pg_temp.did('ask:5'), a.committee, a.id, a.name, 'issue', 'A certificate with the old name on it', 'One of our members changed their name last year. The certificate they downloaded this week still shows the old one, and they need it for a job application.', 'waiting', o.id, now() - interval '3 days', now() - interval '4 days'
+from p a, p o where a.email = 'amina.mensah@demo.scos.app' and o.platform = 'officer';
+insert into public.officer_messages (id, request_id, author_id, author_name, from_officer, body, created_at)
+select pg_temp.did('msg:1'), pg_temp.did('ask:5'), o.id, o.name, true, 'Thank you for sending this. Has the member changed the name on their student profile, or only told the committee?', now() - interval '3 days' from p o where o.platform = 'officer';
+
+-- ── Funding: one request at each stage ───────────────────────────────────────
+delete from public.funding_pots where updated_by in (select id from p);
+delete from public.committee_rates where committee_id = (select id from c where city = 'Accra');
+insert into public.committee_rates select (select id from c where city = 'Accra'), 'GHS', 12.5, current_date - 9, (select id from p where email = 'fatima.diallo@demo.scos.app');
+insert into public.funding_pots (half_year, amount, updated_by) select distinct public.half_year(current_date + d), 2500, (select id from p where platform = 'officer') from (values (0), (12), (24)) v(d) on conflict (half_year) do nothing;
+insert into public.funding_requests (id, committee_id, author_id, author_name, title, programme_on, half_year, place, audience, goal, price_currency, rate, rate_on, own_share, asked, approved, status, sent_by, sent_at, needed_by, received_on, received_amount, report, report_people, reported_by, reported_at, closed_at, decided_by, decided_at, created_at)
+select pg_temp.did('fund:' || t.k), w.committee, w.id, w.name, t.title, current_date + t.day, public.half_year(current_date + t.day), t.place, t.audience, t.goal, t.cur, t.rate, current_date - t.ago, t.own, t.asked, t.approved, t.status,
+  s.id, now() - t.ago * interval '1 day', case when t.k = 1 then current_date + 5 end,
+  case when t.status in ('received', 'closed') then current_date - t.ago + 6 end, case when t.status in ('received', 'closed') then t.approved end,
+  t.report, t.people, case when t.report is not null then s.id end, case when t.report is not null then now() - interval '9 days' end, case when t.status = 'closed' then now() - interval '7 days' end,
+  case when t.status in ('received', 'closed', 'declined') then (select id from p where platform = 'officer') end, case when t.status in ('received', 'closed', 'declined') then now() - (t.ago - 2) * interval '1 day' end, now() - (t.ago + 1) * interval '1 day'
+from (values
+  (1, 'Accra', 'fatima.diallo@demo.scos.app', 'Open day at the community hall', 12, 'Community hall, Madina', 'About 80 school leavers and their parents', 'Show what studying with IOU is like, help people apply on the day, and follow up with everyone who leaves a number.', 'GHS', 12.5, 40, 200, null::numeric, 'sent', null, null::int, 2),
+  (2, 'Accra', 'fatima.diallo@demo.scos.app', 'Study evenings before exams', -4, 'Library, Legon', '30 IOU students in Accra', 'Three quiet evenings with a tutor, so nobody studies for the exams alone.', 'GHS', 12.5, 0, 96, 84, 'received', null, null, 24),
+  (3, 'Lagos', null, 'A month on local radio', 24, 'Three stations in Lagos', 'Listeners who have not heard of IOU', 'Four short programmes, each with a student who can say how they study while working.', 'USD', 1, 100, 520, null, 'question', null, null, 5),
+  (4, 'Nairobi', null, 'Booth at the education fair', -23, 'Exhibition centre, Nairobi', 'Visitors to the fair, over two days', 'Speak to 200 people and collect the details of those who want to hear from us.', 'USD', 1, 0, 240, 240, 'received', null, null, 44),
+  (5, 'Lagos', null, 'Flyers for ten schools', -30, 'Ten schools in Ikeja', 'Final-year pupils', 'Leave flyers and a short talk in each school.', 'USD', 1, 0, 130, 130, 'closed', 'We reached all ten schools. Two asked us back for a parents'' evening.', 640, 50)
+) t(k, city, writer, title, day, place, audience, goal, cur, rate, own, asked, approved, status, report, people, ago)
+join p s on s.city = t.city and s.role = 'chair' and s.platform <> 'officer' join p w on w.id = coalesce((select id from p where email = t.writer), s.id);
+insert into public.funding_lines (id, request_id, sort, item, quantity, unit_cost, usd, approved)
+select pg_temp.did('line:' || k || '.' || n), pg_temp.did('fund:' || k), n, item, q, cost, round(q * cost / (select rate from public.funding_requests where id = pg_temp.did('fund:' || k)), 2), approved
+from (values (1, 1, 'Hall hire, one day', 1, 1250, null::numeric), (1, 2, 'Flyers', 400, 2.5, null), (1, 3, 'Banners', 2, 375, null),
+  (2, 1, 'Tutor, three evenings', 3, 250, 60), (2, 2, 'Snacks and water', 3, 150, 24),
+  (3, 1, 'Air time, four programmes', 4, 130, null), (3, 2, 'Recording', 1, 100, null), (4, 1, 'Booth, two days', 1, 180, 180), (4, 2, 'Printing', 300, 0.2, 60), (5, 1, 'Flyers', 1000, 0.13, 130)) v(k, n, item, q, cost, approved);
+insert into public.officer_messages (id, funding_id, author_id, author_name, from_officer, body, created_at)
+select pg_temp.did('fmsg:' || k), pg_temp.did('fund:' || f), o.id, o.name, true, body, now() - ago * interval '1 day'
+from (values (1, 2, 'Approved. We lowered the snacks, as the library sells water at cost.', 22), (2, 3, 'Which stations are these, and have they agreed a price? Please attach the quote.', 3)) v(k, f, body, ago), p o where o.platform = 'officer';
+insert into public.finance_entries (id, committee_id, campaign, entry_type, amount, currency, note, created_by, created_at, funding_id, funding_line_id, local_currency, local_amount, rate)
+select pg_temp.did('ffin:' || k), (select id from c where city = 'Accra'), 'Study evenings before exams', kind, amt, 'USD', note, (select id from p where email = 'fatima.diallo@demo.scos.app'), now() - ago * interval '1 day', pg_temp.did('fund:2'), case when line > 0 then pg_temp.did('line:2.' || line) end, case when line > 0 then 'GHS' end, loc, case when line > 0 then 12.5 end
+from (values (1, 'in', 84, 'Funding from IOU', 18, 0, null::numeric), (2, 'out', 60, 'Tutor, three evenings', 4, 1, 750)) v(k, kind, amt, note, ago, line, loc);
 
 insert into public.rep_meetings (id, title, starts_at, link, agenda, created_by, opened_at, closed_at, created_at)
 select pg_temp.did('rep:' || k), title, at, 'https://meet.example.com/all-rep', agenda, (select id from p where platform = 'officer'), case when k = 1 then at end, case when k = 1 then at + interval '80 minutes' end, at - interval '16 days'

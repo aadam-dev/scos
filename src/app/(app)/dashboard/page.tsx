@@ -58,7 +58,7 @@ export default async function HomePage() {
   const needsYou = (
     <div data-tour="needs-you">
       <Section id="needs-you" title="Needs you" actions={needs.length ? <span className="num text-[0.8125rem] text-ink-3">{needs.length}</span> : null} bodyClassName="p-2 sm:p-3">
-        <NeedsYouList label="Needs you" max={6} items={needs.map((n) => ({ ...n, icon: needIcon(n.icon) }))} moreHref={needs.length > 6 ? "/notifications" : undefined} moreLabel="Everything SCOS has told you" empty="Nothing is waiting on you." />
+        <NeedsYouList label="Needs you" max={6} items={needs.map((n) => ({ ...n, icon: needIcon(n.icon) }))} empty="Nothing is waiting on you." />
       </Section>
     </div>
   );

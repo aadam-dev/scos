@@ -278,5 +278,61 @@ const allRep = exercise<{ when: string | null; planned: boolean; open: boolean }
     ),
 });
 
+const BUDGET = [{ item: "Hall hire", usd: 100 }, { item: "400 flyers", usd: 80 }];
+const decide = exercise<{ looked: boolean; flyers: number | null; why: string | null; done: boolean }>({
+  screen: "Funding",
+  initial: () => ({ looked: false, flyers: null, why: null, done: false }),
+  steps: [
+    { key: "look", say: "See what this committee has had before.", done: (s) => s.looked, auto: (s) => ({ ...s, looked: true }) },
+    { key: "flyers", say: "They still have flyers left. Lower that line.", done: (s) => s.flyers !== null, auto: (s) => ({ ...s, flyers: 40 }) },
+    { key: "why", say: "Say why, so they can plan.", done: (s) => s.why !== null, auto: (s) => ({ ...s, why: "Use last term's flyers first" }) },
+    { key: "approve", say: "Approve it.", done: (s) => s.done, auto: (s) => ({ ...s, done: true }) },
+  ],
+  Screen: ({ s, set }) => {
+    const total = 100 + (s.flyers ?? 80);
+    return (
+      <Sheet title="Open day, Accra" actions={<StatusChip label={s.done ? "Approved" : "To decide"} tone={s.done ? "pos" : "warn"} />}>
+        <Spot name="look">
+          {s.looked ? (
+            <dl className="step-in grid grid-cols-3 gap-4 text-sm">{[["Left to give", `USD ${(2500 - (s.done ? total : 0)).toLocaleString("en-GB")}`], ["Had this year", "USD 84"], ["Reports owed", "None"]].map(([k, v]) => <div key={k}><dt className="text-xs text-ink-3">{k}</dt><dd className="num text-ink">{v}</dd></div>)}</dl>
+          ) : <WButton type="button" size="sm" variant="secondary" onClick={() => set({ looked: true })}>Before you decide</WButton>}
+        </Spot>
+        <ul className="divide-y divide-line border-y border-line text-sm">
+          {BUDGET.map((l, i) => <li key={l.item} className="flex items-center justify-between gap-3 py-2.5"><span>{l.item}<span className="num block text-xs text-ink-3">Asked USD {l.usd}</span></span><span className="num text-ink">USD {i ? (s.flyers ?? l.usd) : l.usd}</span></li>)}
+        </ul>
+        {s.done ? null : (
+          <>
+            <Spot name="flyers"><Choices name="demo-flyers" legend="Approve for flyers" columns={3} value={s.flyers === null ? null : String(s.flyers)} options={["60", "40", "0"].map((v) => ({ value: v, label: `USD ${v}` }))} onPick={(v) => set({ flyers: Number(v) })} /></Spot>
+            <Spot name="why"><Choices name="demo-why" legend="Note to the committee" value={s.why} options={["Use last term's flyers first", "Print fewer and share the link"].map((v) => ({ value: v, label: v }))} onPick={(why) => set({ why })} /></Spot>
+          </>
+        )}
+        <Spot name="approve" className="w-fit">
+          {s.done ? <p className="step-in text-sm text-ink-2">{`USD ${total} approved. “${s.why}”`}</p> : <WButton type="button" size="lg" disabled={s.flyers === null || !s.why} onClick={() => set({ done: true })}>{`Approve USD ${total}`}</WButton>}
+        </Spot>
+      </Sheet>
+    );
+  },
+});
+
+const issue = exercise<{ taken: boolean; reply: string | null; solved: boolean }>({
+  screen: "Requests",
+  initial: () => ({ taken: false, reply: null, solved: false }),
+  steps: [
+    { key: "take", say: "Nobody has this one. Take it.", done: (s) => s.taken, auto: (s) => ({ ...s, taken: true }) },
+    { key: "reply", say: "Reply, so they know it is being looked at.", done: (s) => s.reply !== null, auto: (s) => ({ ...s, reply: "I have asked the finance team to match the payments." }) },
+    { key: "solve", say: "The payments are matched. Mark it as solved.", done: (s) => s.solved, auto: (s) => ({ ...s, solved: true }) },
+  ],
+  Screen: ({ s, set }) => (
+    <Sheet title="Two students can't open their course" actions={<StatusChip label={s.solved ? "Solved" : s.taken ? "Being looked at" : "Urgent"} tone={s.solved ? "pos" : s.taken ? "brand" : "neg"} />}>
+      <p className="max-w-[88%] rounded-[16px] bg-surface-2 px-3.5 py-2.5 text-sm text-ink">They paid on time and still see the payment page. Exams start next week.<span className="mt-1 block text-xs text-ink-3">Nairobi, 3 days ago</span></p>
+      {s.reply ? <p className="step-in max-w-[88%] justify-self-end rounded-[16px] bg-brand-tint px-3.5 py-2.5 text-sm text-ink">{s.reply}</p> : null}
+      <Spot name="take" className="w-fit">{s.taken ? <p className="text-[0.8125rem] text-ink-3">You have this one.</p> : <WButton type="button" size="lg" onClick={() => set({ taken: true })}>I&apos;ll take it</WButton>}</Spot>
+      {s.taken && !s.reply ? <Spot name="reply" className="step-in"><Choices name="demo-reply" legend="Your reply" value={s.reply} options={["I have asked the finance team to match the payments.", "Please send me the two receipt numbers."].map((v) => ({ value: v, label: v }))} onPick={(reply) => set({ reply })} /></Spot> : null}
+      {s.reply ? <Spot name="solve" className="w-fit">{s.solved ? null : <WButton type="button" size="lg" onClick={() => set({ solved: true })}>Mark as solved</WButton>}</Spot> : null}
+    </Sheet>
+  ),
+});
+
 export const EXERCISES = {
+  "decide-a-budget": decide, "answer-an-issue": issue,
   "all-rep-meeting": allRep, "compare-committees": compare, "return-a-report": giveBack, "agree-the-ranking": ranking, "read-the-audit-trail": audit, "download-the-report-pack": pack };

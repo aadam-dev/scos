@@ -22,6 +22,7 @@ import { isRichDoc, plainText } from "@/lib/awareness/richtext";
 import { canSignOff, currentCycle, isCurator, loadReportContext, openCommentCount, toReportInput, type CycleRow, type ReportRow } from "@/lib/awareness/load";
 import { finaliseSubmission } from "@/lib/awareness/submit";
 import { CURRENCY } from "@/lib/money";
+import { localFrom, moneyFrom, rememberRate } from "@/lib/rates";
 import type { ActionResult } from "@/lib/types";
 
 type Result = ActionResult & { id?: string };
@@ -452,10 +453,12 @@ export async function saveAwarenessFunds(formData: FormData): Promise<ActionResu
   if (!isCurator(profile) && profile.position !== "treasurer") {
     return { ok: false, message: "The chair, secretary or treasurer records the funds." };
   }
+  const local = localFrom(formData);
+  if (local === false) return { ok: false, message: "Fill in the exchange rate." };
   const parsed = fundsSchema.safeParse({
     reportId: formData.get("reportId"),
-    collected: formData.get("collected") || 0,
-    spent: formData.get("spent") || 0,
+    collected: moneyFrom(formData, "collected", local)?.usd ?? 0,
+    spent: moneyFrom(formData, "spent", local)?.usd ?? 0,
   });
   if (!parsed.success) return { ok: false, message: "Check the amounts." };
   const { reportId, collected, spent } = parsed.data;
@@ -466,6 +469,7 @@ export async function saveAwarenessFunds(formData: FormData): Promise<ActionResu
     .eq("committee_id", profile.committee_id)
     .select("id");
   if (error || !data?.length) return { ok: false, message: "Couldn't save the funds. Only the chair or secretary can edit the report record." };
+  await rememberRate(supabase, local);
   refresh();
   return { ok: true, message: "Funds saved." };
 }

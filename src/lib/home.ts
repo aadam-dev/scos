@@ -1,3 +1,5 @@
+import { reportDue, reportIsLate } from "@/lib/funding";
+import { isOverdue } from "@/lib/requests";
 import { OPEN_STATUSES } from "@/lib/outreach";
 import "server-only";
 import { attentionFrom, type AttentionFacts, type Need } from "@/lib/attention";
@@ -137,10 +139,16 @@ export async function loadHome() {
   const semester = viewer.admin && term?.semester_start && term.semester_end ? semesterStage(term, closed ?? [], now.slice(0, 10)) : null;
 
   type Award = { profile_id: string | null; committee_id: string; choice: string | null; part: string };
-  const [awards, askedOfficers, rewards] = await Promise.all([
+  const seesMoney = viewer.admin || viewer.treasurer;
+  const [awards, askedOfficers, rewards, ourFunding, budgets, issuesWaiting] = await Promise.all([
     rows<Award>(supabase.from("prize_awards").select("profile_id, committee_id, choice, part").eq("status", "named")),
-    viewer.officer ? rows<{ id: string }>(supabase.from("officer_requests").select("id").eq("status", "open")) : none,
+    viewer.officer ? rows<{ id: string; kind: string; urgent: boolean; first_reply_at: string | null; created_at: string }>(supabase.from("officer_requests").select("id, kind, urgent, first_reply_at, created_at").eq("status", "open")) : none,
     viewer.officer ? rows<{ id: string }>(supabase.from("reward_claims").select("id").eq("status", "claimed")) : none,
+    seesMoney && committeeId
+      ? rows<{ id: string; title: string; status: "draft" | "question" | "approved" | "received"; programme_on: string }>(supabase.from("funding_requests").select("id, title, status, programme_on").eq("committee_id", committeeId).in("status", ["draft", "question", "approved", "received"]))
+      : none,
+    viewer.officer ? rows<{ status: string }>(supabase.from("funding_requests").select("status").in("status", ["sent", "reported"])) : none,
+    viewer.officer ? none : rows<{ id: string; title: string }>(supabase.from("officer_requests").select("id, title").eq("committee_id", committeeId).eq("status", "waiting")),
   ]);
 
   const facts: AttentionFacts = {
@@ -166,13 +174,23 @@ export async function loadHome() {
           report: cycle ? { status: (ourReport?.status ?? "none") as "none", deadline: ourReport?.deadline_override ?? cycle.deadline } : null,
         }
       : null,
+    issuesWaiting,
+    funding: ourFunding.flatMap((r): NonNullable<AttentionFacts["funding"]> => {
+      const day = now.slice(0, 10);
+      if (r.status === "draft") return viewer.admin ? [{ id: r.id, title: r.title, step: "send" as const }] : [];
+      if (r.status === "question") return [{ id: r.id, title: r.title, step: "question" as const }];
+      if (r.status === "approved") return [{ id: r.id, title: r.title, step: "arrived" as const }];
+      return r.programme_on <= day ? [{ id: r.id, title: r.title, step: "report" as const, due: reportDue(r), late: reportIsLate(r, day) }] : [];
+    }),
     finance: viewer.treasurer || viewer.admin ? { withoutReceipt } : null,
     officer: viewer.officer
       ? {
           waiting: reports.filter((r) => r.status === "submitted").map((r) => ({ id: r.id, committee: shortName(r.committees?.name ?? "A committee"), at: r.submitted_at })),
           late: reports.filter((r) => ["draft", "returned"].includes(r.status) && (r.deadline_override ?? cycle?.deadline) && new Date((r.deadline_override ?? cycle!.deadline)!).getTime() < today).map((r) => shortName(r.committees?.name ?? "")),
           quiet: active.filter((s) => s.standing.key === "quiet").map((s) => shortName(s.row.name)),
-          requests: askedOfficers.length,
+          requests: askedOfficers.filter((r) => r.kind !== "issue" || !isOverdue(r)).length,
+          issues: { overdue: askedOfficers.filter((r) => r.kind === "issue" && isOverdue(r)).length, urgent: askedOfficers.filter((r) => r.kind === "issue" && isOverdue(r) && r.urgent).length },
+          budgets: { decide: budgets.filter((r) => r.status === "sent").length, reports: budgets.filter((r) => r.status === "reported").length },
           rewards: rewards.length,
           prizes: awards.filter((a) => a.choice && a.profile_id !== profile.id).length,
         }

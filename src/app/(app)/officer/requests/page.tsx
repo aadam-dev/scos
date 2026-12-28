@@ -1,12 +1,13 @@
 import { Inbox } from "lucide-react";
+import Link from "next/link";
 import { answerRequest } from "@/actions/requests";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
-import { EmptyState, PageHeader, Section, Segmented, StatusChip, WButton } from "@/components/workspace";
-import { plural, shortDate } from "@/lib/dates";
+import { DataList, DataRow, EmptyState, PageHeader, Section, Segmented, StatusChip, WButton } from "@/components/workspace";
+import { plural, shortDate, whenText } from "@/lib/dates";
 import { requireOfficerProfile } from "@/lib/officer";
-import { isDecision, money, REQUEST_COLUMNS, REQUEST_KINDS, REQUEST_STATUS, type OfficerRequest } from "@/lib/requests";
+import { byNeed, isDecision, isOverdue, money, officerStage, REQUEST_COLUMNS, REQUEST_KINDS, REQUEST_STATUS, type OfficerRequest } from "@/lib/requests";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Requests - Officer console" };
@@ -15,22 +16,33 @@ export default async function OfficerRequestsPage({ searchParams }: PageProps<"/
   const [officer, params] = await Promise.all([requireOfficerProfile(), searchParams]);
   const done = params.show === "answered";
   const db = await createClient();
-  let query = db.from("officer_requests").select(`${REQUEST_COLUMNS}, committees(name)`).limit(200);
-  query = done ? query.in("status", ["approved", "declined", "answered"]).order("decided_at", { ascending: false }) : query.eq("status", "open").order("created_at");
+  let query = db.from("officer_requests").select(`${REQUEST_COLUMNS}, committees(name), owner:profiles!officer_requests_owner_id_fkey(full_name)`).limit(200);
+  query = done ? query.in("status", ["approved", "declined", "answered", "solved"]).order("decided_at", { ascending: false }) : query.in("status", ["open", "looking", "waiting"]).order("created_at");
   const { data, error } = await query;
   if (error) throw new Error("The requests could not be read.");
-  const list = data as unknown as (OfficerRequest & { committees: { name: string } | null })[];
+  const everything = data as unknown as (OfficerRequest & { committees: { name: string } | null; owner: { full_name: string } | null })[];
+  const issues = done ? [] : byNeed(everything.filter((r) => r.kind === "issue"));
+  const list = done ? everything : everything.filter((r) => r.kind !== "issue");
   const isOfficer = officer.platform_role === "officer";
   return (
     <>
-      <PageHeader title="Requests" description="Speakers and budgets to approve, students' issues and ideas, from every committee." />
-      <Section id="list" title={done ? "Answered" : "Waiting for an answer"} description={done ? undefined : `${plural(list.length, "request")}, oldest first`} actions={<Segmented label="Show" items={[{ href: "/officer/requests", label: "Waiting", current: !done }, { href: "/officer/requests?show=answered", label: "Answered", current: done }]} />}>
+      <PageHeader title="Requests" description="Students' issues, speakers to approve and ideas, from every committee." actions={<Segmented label="Show" items={[{ href: "/officer/requests", label: "Open", current: !done }, { href: "/officer/requests?show=answered", label: "Answered", current: done }]} />} />
+      {!done ? (
+        <Section id="issues" title="Students' issues" description={issues.length ? "Urgent and unanswered ones first" : undefined}>
+          {issues.length ? (
+            <DataList label="Students' issues">
+              {issues.map((r) => <DataRow key={r.id} id={r.id} href={`/officer/requests/${r.id}`} title={r.title} meta={[r.committees?.name, whenText(r.created_at), r.owner ? `with ${r.owner_id === officer.id ? "you" : r.owner.full_name}` : null]} status={<>{r.urgent ? <StatusChip label="Urgent" tone="neg" /> : isOverdue(r) ? <StatusChip label="No reply yet" tone="neg" /> : null}<StatusChip {...officerStage(r.status)} /></>} />)}
+            </DataList>
+          ) : <EmptyState icon={<Inbox />} title="No open issues">New ones appear here, and you are told about each one.</EmptyState>}
+        </Section>
+      ) : null}
+      <Section id="list" title={done ? "Answered" : "Speakers and ideas"} description={done ? undefined : `${plural(list.length, "request")}, oldest first`}>
         {list.length ? (
           <ul className="divide-y divide-line">
             {list.map((r) => (
               <li key={r.id} className="grid gap-2 py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h3 className="min-w-0 font-medium break-words text-ink">{r.title}</h3>
+                  <h3 className="min-w-0 font-medium break-words text-ink">{r.kind === "issue" ? <Link href={`/officer/requests/${r.id}`} className="underline decoration-line-strong underline-offset-4 hover:decoration-brand">{r.title}</Link> : r.title}</h3>
                   <StatusChip label={done ? REQUEST_STATUS[r.status].label : REQUEST_KINDS[r.kind].label} tone={done ? REQUEST_STATUS[r.status].tone : "brand"} />
                 </div>
                 <p className="text-[0.8125rem] text-ink-3">{[r.committees?.name, r.author_name, shortDate(r.created_at), r.needed_by ? `needed by ${shortDate(r.needed_by)}` : null].filter(Boolean).join(" · ")}</p>

@@ -326,7 +326,7 @@ const close = exercise<{ minutes: boolean; sure: boolean; closed: boolean }>({
   ),
 });
 
-const REQUESTS = { speaker: "Approve a speaker", funding: "Funding", issue: "A student's issue", idea: "An idea" } as const;
+const REQUESTS = { speaker: "Approve a speaker", issue: "A student's issue", idea: "An idea" } as const;
 const ask = exercise<{ kind: keyof typeof REQUESTS | null; title: string; titled: boolean; when: string | null; sent: boolean }>({
   screen: "Requests",
   initial: () => ({ kind: null, title: "", titled: false, when: null, sent: false }),

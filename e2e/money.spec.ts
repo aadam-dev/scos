@@ -17,6 +17,8 @@ async function persona(browser: Browser, who: string): Promise<Page> {
   await page.goto("/login");
   await page.getByRole("button", { name: new RegExp(`^${who}`) }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
+  // Let the first page finish arriving, or it can replace the page the test opens next.
+  await expect(page.locator("main h1")).toBeVisible({ timeout: 30_000 });
   return page;
 }
 
@@ -25,13 +27,21 @@ test.beforeAll(() => {
 });
 test.afterAll(async () => {
   await admin.from("finance_entries").delete().like("note", `%${stamp}%`);
+  await admin.from("funding_requests").delete().like("title", `%${stamp}%`);
+  await admin.from("finance_entries").delete().like("campaign", `%${stamp}%`);
   await admin.from("officer_requests").delete().like("title", `%${stamp}%`);
 });
 
 test("the treasurer records an expense in dollars", async ({ browser }) => {
   const page = await persona(browser, "Fatima");
+  const broken: string[] = [];
+  page.on("pageerror", (e) => broken.push(e.message));
+  await page.goto("/funding/new");
   await page.goto("/finance");
-  await expect(page.getByLabel("Currency")).toHaveCount(0);
+  await expect(page.getByLabel("Amount, USD")).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(broken, "the server and the browser draw the same page").toEqual([]);
+  await expect(page.getByLabel("Currency")).toHaveValue("USD");
   await page.getByLabel("Amount, USD").fill("12.50");
   await page.getByLabel("What was it?").fill(`Flyers ${stamp}`);
   await page.getByLabel("For which project").fill("Open day");
@@ -39,21 +49,130 @@ test("the treasurer records an expense in dollars", async ({ browser }) => {
   const row = page.getByRole("listitem").filter({ hasText: `Flyers ${stamp}` });
   await expect(row).toContainText("12.50");
   await expect(row).toContainText("USD");
-  await expect(page.getByRole("main")).not.toContainText("GHS");
+  await expect(row).not.toContainText("GHS");
 });
 
-test("a chair asks for funds in dollars and the officer sees it", async ({ browser }) => {
-  const chair = await persona(browser, "Kwame");
-  await chair.goto("/requests");
-  await chair.getByRole("radio", { name: /fund/i }).check({ force: true });
-  await chair.getByLabel("In a few words").fill(`Hall hire ${stamp}`);
-  await chair.getByLabel("How much, USD").fill("90");
-  await chair.getByLabel("Details").fill("One hall for four hours, for the open day.");
-  await chair.getByRole("button", { name: "Send to the SC Officers" }).click();
-  await expect(chair.getByText(`Hall hire ${stamp}`)).toBeVisible();
-  const { data } = await admin.from("officer_requests").select("amount, currency").eq("title", `Hall hire ${stamp}`).single();
-  expect(data).toMatchObject({ amount: 90, currency: "USD" });
-  const officer = await persona(browser, "Sister Noor");
-  await officer.goto("/officer/requests");
-  await expect(officer.getByText("USD 90", { exact: true })).toBeVisible();
+test("the treasurer pays in cedis and SCOS works out the dollars", async ({ browser }) => {
+  const page = await persona(browser, "Fatima");
+  await page.goto("/finance");
+  await page.getByLabel("Currency").selectOption("GHS");
+  await expect(page.getByText("Make sure the rate is current")).toBeVisible();
+  await page.getByLabel("How many GHS is 1 USD?").fill("12.5");
+  await page.getByLabel("Amount, GHS").fill("100");
+  await expect(page.getByText("= USD 8.00")).toBeVisible();
+  await page.getByLabel("What was it?").fill(`Taxi ${stamp}`);
+  await page.getByLabel("For which project").fill("Open day");
+  await page.getByRole("button", { name: "Add to the ledger" }).click();
+  const row = page.getByRole("listitem").filter({ hasText: `Taxi ${stamp}` });
+  await expect(row).toContainText("8.00");
+  await expect(row).toContainText("GHS 100.00");
+  const { data } = await admin.from("finance_entries").select("amount, currency, local_currency, local_amount, rate").eq("note", `Taxi ${stamp}`).single();
+  expect(data).toMatchObject({ amount: 8, currency: "USD", local_currency: "GHS", local_amount: 100, rate: 12.5 });
+});
+
+test("a budget goes from the treasurer to the chair, the officer and back", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const title = `Hall evening ${stamp}`;
+  const fatima = await persona(browser, "Fatima");
+  await fatima.goto("/funding/new");
+  await fatima.getByLabel("Name of the programme").fill(title);
+  await fatima.getByLabel("Day", { exact: true }).fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
+  await fatima.getByLabel("Place").fill("Town hall");
+  await fatima.getByLabel("Who is it for?").fill("Fifty students");
+  await fatima.getByLabel("What should it achieve?").fill("Fifty people hear about IOU from a student.");
+  await fatima.getByLabel("Prices are in").selectOption("GHS");
+  await fatima.getByLabel("How many GHS is 1 USD?").fill("10");
+  await fatima.getByLabel("Line 1: item").fill("Hall hire");
+  await fatima.getByLabel("Line 1: price each, GHS").fill("500");
+  await fatima.getByLabel("Line 2: item").fill("Flyers");
+  await fatima.getByLabel("Line 2: how many").fill("200");
+  await fatima.getByLabel("Line 2: price each, GHS").fill("2");
+  await fatima.getByLabel(/What your committee will pay/).fill("10");
+  await expect(fatima.getByText("USD 80.00")).toBeVisible();
+  await fatima.getByRole("button", { name: "Save and look it over" }).click();
+  await fatima.waitForURL(/\/funding\/[0-9a-f-]{36}$/);
+  await expect(fatima.getByRole("button", { name: "Send to the SC Officers" })).toHaveCount(0);
+  const id = fatima.url().split("/").at(-1)!;
+
+  const noor = await persona(browser, "Sister Noor");
+  await noor.goto(`/officer/funding/${id}`);
+  await expect(noor.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  expect(await noor.content(), "a draft is the committee's own").not.toContain(title);
+
+  const kwame = await persona(browser, "Kwame");
+  await kwame.goto(`/funding/${id}`);
+  await kwame.getByRole("button", { name: "Send to the SC Officers" }).click();
+  await expect(kwame.getByRole("heading", { name: "With the SC Officers" })).toBeVisible();
+
+  await noor.goto(`/officer/funding/${id}`);
+  await noor.getByLabel(/^Hall hire/).fill("40");
+  await noor.getByRole("button", { name: "Approve the lower amount" }).click();
+  await expect(noor.getByText("Say why it was reduced.")).toBeVisible();
+  await expect(noor.getByLabel(/^Hall hire/), "a refused save keeps what was typed").toHaveValue("40");
+  await noor.getByLabel("Note to the committee").fill("The hall gives students a lower price.");
+  await noor.getByRole("button", { name: "Approve the lower amount" }).click();
+  await expect(noor.getByRole("heading", { name: "Approved" })).toBeVisible();
+
+  await fatima.goto(`/funding/${id}`);
+  await expect(fatima.getByText("The hall gives students a lower price.")).toBeVisible();
+  await fatima.getByRole("button", { name: "Yes, it arrived" }).click();
+  await expect(fatima.getByRole("heading", { name: "Spend it, line by line" })).toBeVisible();
+  await fatima.getByRole("link", { name: "Add spending" }).click();
+  await expect(fatima.getByLabel("Paid from IOU funding?")).not.toHaveValue("");
+  await fatima.getByLabel("Amount, USD").fill("38");
+  await fatima.getByLabel("What was it?").fill(`Hall ${stamp}`);
+  await fatima.getByRole("button", { name: "Add to the ledger" }).click();
+  await expect(fatima.getByRole("listitem").filter({ hasText: `Hall ${stamp}` })).toContainText("38.00");
+
+  await admin.from("funding_requests").update({ programme_on: new Date().toISOString().slice(0, 10) }).eq("id", id);
+  await fatima.goto(`/funding/${id}`);
+  await fatima.getByLabel("What happened?").fill("Fifty-two people came, and nine want to apply.");
+  await fatima.getByRole("button", { name: "Send the report" }).click();
+  await expect(fatima.getByRole("heading", { name: "Report", exact: true })).toBeVisible();
+  await noor.goto(`/officer/funding/${id}`);
+  await expect(noor.getByLabel("Sent back to IOU, USD")).toHaveValue("32");
+  await noor.getByRole("button", { name: "Accept the report" }).click();
+  await expect(noor.getByText("USD 32.00 went back to the fund.")).toBeVisible();
+
+  const amina = await persona(browser, "Amina");
+  await amina.goto(`/funding/${id}`);
+  await expect(amina, "a member can't open the money").toHaveURL(/dashboard/);
+});
+
+test("a student's issue is a conversation with one officer", async ({ browser }) => {
+  const title = `Fees page ${stamp}`;
+  const amina = await persona(browser, "Amina");
+  await amina.goto("/requests");
+  await amina.getByRole("radio", { name: "A student's issue" }).check({ force: true });
+  await amina.getByLabel("In a few words").fill(title);
+  await amina.getByLabel("Details").fill("A student paid and still sees the payment page.");
+  await amina.getByLabel(/It is urgent/).check();
+  await amina.getByRole("button", { name: "Send to the SC Officers" }).click();
+  await amina.getByRole("link", { name: title }).click();
+  await expect(amina.getByText("No officer has replied yet")).toBeVisible();
+  const url = amina.url();
+
+  const fatima = await persona(browser, "Fatima");
+  await fatima.goto(url);
+  await expect(fatima.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  expect(await fatima.content(), "a treasurer can't read a student's issue").not.toContain(title);
+
+  const noor = await persona(browser, "Sister Noor");
+  await noor.goto("/officer/requests");
+  await noor.getByRole("link", { name: title }).click();
+  await noor.getByRole("button", { name: "I'll take it" }).click();
+  await expect(noor.getByRole("region", { name: "Who has it" }).getByText("You", { exact: true })).toBeVisible();
+  await noor.getByLabel("Your reply").fill("Which browser do they use?");
+  await noor.getByRole("button", { name: "Reply and wait for them" }).click();
+  await expect(noor.getByText("Waiting for the committee")).toBeVisible();
+
+  await amina.reload();
+  await expect(amina.getByText("Which browser do they use?")).toBeVisible();
+  await amina.getByLabel("Your answer").fill("Chrome, on a phone.");
+  await amina.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(amina.getByText("Being looked at")).toBeVisible();
+  await amina.getByRole("button", { name: "It's solved" }).click();
+  await expect(amina.getByText("Solved", { exact: true }).first()).toBeVisible();
+  const { data } = await admin.from("notifications").select("title, body").like("href", `%${url.split("/").at(-1)}`);
+  expect(JSON.stringify(data), "a student's issue is never named in a notification").not.toContain(title);
 });

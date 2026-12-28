@@ -1,6 +1,5 @@
 "use server";
 
-import { CURRENCY } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { notify, type NotifyEvent } from "@/lib/notify";
@@ -32,27 +31,69 @@ async function tellOfficers(event: NotifyEvent) {
   await notify(createAdminClient(), event);
 }
 
-const requestSchema = z
-  .object({
-    kind: z.enum(["speaker", "funding", "issue", "idea"], "Pick what this is about."),
-    title: z.string().min(3, "Give it a short title.").max(160, "Keep the title under 160 letters."),
-    details: z.string().min(10, "Say a little more, so an officer can answer.").max(4000, "Keep it under 4,000 letters."),
-    amount: z.union([z.literal(""), z.coerce.number("Write the amount as a number.").positive("The amount has to be more than 0.").max(9_999_999)]),
-    neededBy: z.union([z.literal(""), z.iso.date()]),
-  })
-  .refine((r) => r.kind !== "funding" || r.amount !== "", "Say how much you need.");
+const requestSchema = z.object({
+  kind: z.enum(["speaker", "issue", "idea"], "Pick what this is about."),
+  title: z.string().min(3, "Give it a short title.").max(160, "Keep the title under 160 letters."),
+  details: z.string().min(10, "Say a little more, so an officer can answer.").max(4000, "Keep it under 4,000 letters."),
+  neededBy: z.union([z.literal(""), z.iso.date()]),
+});
+const REQUESTS = ["/requests", "/officer/requests", "/dashboard"];
 
 export async function sendRequest(f: FormData): Promise<ActionResult> {
-  const input = requestSchema.safeParse({ kind: f.get("kind"), title: str(f, "title"), details: str(f, "details"), amount: str(f, "amount"), neededBy: str(f, "neededBy") });
+  const input = requestSchema.safeParse({ kind: f.get("kind"), title: str(f, "title"), details: str(f, "details"), neededBy: str(f, "neededBy") });
   if (!input.success) return { ok: false, message: input.error.issues[0]?.message ?? BAD.message };
   const profile = await requireProfile();
   const r = input.data;
+  const urgent = r.kind === "issue" && f.get("urgent") === "on";
   const db = await createClient();
-  const { error } = await db.rpc("send_request", { p_kind: r.kind, p_title: r.title, p_details: r.details, p_amount: r.amount === "" ? undefined : r.amount, p_currency: r.kind === "funding" ? CURRENCY : undefined, p_needed_by: r.neededBy || undefined });
-  const result = answer(error, ["/requests", "/officer/requests"], "Sent to the SC Officers. You'll be told when they answer.", "Your request couldn't be sent. Try again.");
+  const { data: requestId, error } = await db.rpc("send_request", { p_kind: r.kind, p_title: r.title, p_details: r.details, p_needed_by: r.neededBy || null, p_urgent: urgent });
+  const result = answer(error, REQUESTS, "Sent to the SC Officers. You'll be told when they answer.", "Your request couldn't be sent. Try again.");
   if (result.ok) {
     const { data: committee } = await db.from("committees").select("name").eq("id", profile.committee_id).maybeSingle();
-    await tellOfficers({ kind: "request.sent", what: REQUEST_KINDS[r.kind as RequestKind].label, committeeName: committee?.name ?? "A committee" });
+    const committeeName = committee?.name ?? "A committee";
+    await tellOfficers(r.kind === "issue" ? { kind: "issue.to_officers", requestId: requestId as string, committeeName, urgent } : { kind: "request.sent", what: REQUEST_KINDS[r.kind as RequestKind].label, committeeName });
+  }
+  return result;
+}
+
+/** An officer takes an issue, or gives it to a colleague. */
+export async function takeIssue(f: FormData): Promise<ActionResult> {
+  const input = z.object({ request: id, owner: z.union([z.literal(""), id]) }).safeParse({ request: f.get("requestId"), owner: str(f, "owner") });
+  if (!input.success) return BAD;
+  const me = await getOfficerProfile();
+  if (me?.platform_role !== "officer") return NOT_OFFICER;
+  const { request, owner } = input.data;
+  const { error } = await (await createClient()).rpc("take_issue", { p_request: request, p_owner: owner || null });
+  const result = answer(error, [...REQUESTS, `/officer/requests/${request}`], owner && owner !== me.id ? "Given to them. They have been told." : "It's yours.", "That didn't go through. Try again.");
+  if (result.ok && owner && owner !== me.id) {
+    const about = await issueFacts(request);
+    if (about) await tellOfficers({ kind: "issue.to_owner", memberId: owner, requestId: request, committeeName: about.committee, urgent: about.urgent, handed: true });
+  }
+  return result;
+}
+
+async function issueFacts(request: string) {
+  const { data } = await createAdminClient().from("officer_requests").select("author_id, owner_id, urgent, committee_id, committees(name)").eq("id", request).maybeSingle();
+  const r = data as unknown as { author_id: string | null; owner_id: string | null; urgent: boolean; committee_id: string; committees: { name: string } | null } | null;
+  return r && { ...r, committee: r.committees?.name ?? "A committee" };
+}
+
+/** A message on an issue, from either side. The other side is told; who said it decides what happens next. */
+export async function replyIssue(f: FormData): Promise<ActionResult> {
+  const input = z.object({ request: id, body: z.string().max(4000, "Keep it under 4,000 letters."), to: z.enum(["", "looking", "waiting", "solved"]) }).safeParse({ request: f.get("requestId"), body: str(f, "body"), to: str(f, "to") });
+  if (!input.success) return { ok: false, message: input.error.issues[0]?.message ?? BAD.message };
+  const profile = await requireProfile();
+  const { request, body, to } = input.data;
+  const { data: stage, error } = await (await createClient()).rpc("reply_issue", { p_request: request, p_body: body || null, p_to: to || null });
+  const result = answer(error, [...REQUESTS, `/requests/${request}`, `/officer/requests/${request}`], stage === "solved" ? "Marked as solved." : "Sent.", "Your message couldn't be sent. Try again.");
+  const about = result.ok ? await issueFacts(request) : null;
+  if (about) {
+    const asOfficer = (await isOfficer()) && about.author_id !== profile.id;
+    if (asOfficer && about.author_id) await tellOfficers({ kind: "issue.reply", committeeId: about.committee_id, memberId: about.author_id, requestId: request, to: stage as "looking" | "waiting" | "solved" });
+    else if (!asOfficer && stage !== "solved") {
+      if (about.owner_id) await tellOfficers({ kind: "issue.to_owner", memberId: about.owner_id, requestId: request, committeeName: about.committee, urgent: about.urgent, handed: false });
+      else await tellOfficers({ kind: "issue.to_officers", requestId: request, committeeName: about.committee, urgent: about.urgent });
+    }
   }
   return result;
 }
@@ -62,7 +103,7 @@ export async function withdrawRequest(f: FormData): Promise<ActionResult> {
   if (!request.success) return BAD;
   await requireProfile();
   const { error } = await (await createClient()).rpc("withdraw_request", { p_request: request.data });
-  return answer(error, ["/requests", "/officer/requests"], "Taken back.", "That didn't go through. Try again.");
+  return answer(error, REQUESTS, "Taken back.", "That didn't go through. Try again.");
 }
 
 export async function answerRequest(f: FormData): Promise<ActionResult> {
@@ -71,7 +112,7 @@ export async function answerRequest(f: FormData): Promise<ActionResult> {
   if (!(await isOfficer())) return NOT_OFFICER;
   const db = await createClient();
   const { error } = await db.rpc("answer_request", { p_request: input.data.request, p_status: input.data.status, p_reply: input.data.reply });
-  const result = answer(error, ["/requests", "/officer/requests"], "Answered. They have been told.", "Your answer couldn't be saved. Try again.");
+  const result = answer(error, REQUESTS, "Answered. They have been told.", "Your answer couldn't be saved. Try again.");
   if (result.ok) {
     const { data: r } = await db.from("officer_requests").select("title, author_id, committee_id").eq("id", input.data.request).maybeSingle();
     if (r?.author_id) await notify(db, { kind: "request.answered", committeeId: r.committee_id, memberId: r.author_id, title: r.title, outcome: input.data.status });

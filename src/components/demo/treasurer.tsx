@@ -56,4 +56,51 @@ const expense = exercise<{ what: string | null; amount: string; amountDone: bool
   ),
 });
 
-export const EXERCISES = { "record-an-expense": expense };
+const LINES = [{ item: "Hall hire", local: 1250 }, { item: "400 flyers", local: 1000 }];
+const RATE = 12.5;
+const funding = exercise<{ priced: boolean; rate: string; rateDone: boolean; share: string | null; sent: boolean }>({
+  screen: "Funding",
+  initial: () => ({ priced: false, rate: "", rateDone: false, share: null, sent: false }),
+  steps: [
+    { key: "prices", say: "Add the prices from your quotes. They are in cedis.", done: (s) => s.priced, auto: (s) => ({ ...s, priced: true }) },
+    { key: "rate", say: "Type today's exchange rate. SCOS works out the dollars.", done: (s) => s.rateDone, auto: (s) => ({ ...s, rate: String(RATE), rateDone: true }) },
+    { key: "share", say: "Say what your committee can pay itself.", done: (s) => s.share !== null, auto: (s) => ({ ...s, share: "30" }) },
+    { key: "send", say: "Send it to the SC Officers.", done: (s) => s.sent, auto: (s) => ({ ...s, sent: true }) },
+  ],
+  Screen: ({ s, set }) => {
+    const rate = s.rateDone ? Number(s.rate) : 0;
+    const usd = (local: number) => (rate ? Math.round((local / rate) * 100) / 100 : 0);
+    const asked = LINES.reduce((n, l) => n + usd(l.local), 0) - Number(s.share ?? 0);
+    const fineRate = (v: string) => Number(v) >= 1 && Number(v) <= 1000;
+    return (
+      <Sheet title="Open day at the community hall" actions={s.sent ? <StatusChip label="With the officers" tone="brand" /> : undefined}>
+        <Spot name="prices">
+          {s.priced ? (
+            <ul className="step-in divide-y divide-line text-sm">
+              {LINES.map((l) => <li key={l.item} className="flex items-center justify-between gap-3 py-2.5"><span>{l.item}<span className="num block text-xs text-ink-3">GHS {l.local.toLocaleString("en-GB")}</span></span><span className="num">{rate ? money(usd(l.local)) : "USD ..."}</span></li>)}
+            </ul>
+          ) : <WButton type="button" variant="secondary" size="lg" className="w-full" onClick={() => set({ priced: true })}>Add the two sample prices</WButton>}
+        </Spot>
+        {s.sent ? null : (
+          <>
+            <Spot name="rate">
+              <Field id="demo-rate" label="How many GHS is 1 USD?" hint="Make sure the rate is current before you save.">
+                <DemoText id="demo-rate" inputMode="decimal" value={s.rate} maxLength={7} placeholder={String(RATE)} onChange={(v) => set({ rate: v, rateDone: s.rateDone && fineRate(v) })} onDone={() => set({ rateDone: fineRate(s.rate) })} />
+                <Suggest label="Example" items={[String(RATE)]} onPick={(v) => set({ rate: v, rateDone: true })} />
+              </Field>
+            </Spot>
+            <Spot name="share">
+              <Choices name="demo-share" legend="Your committee pays" columns={3} value={s.share} options={[{ value: "0", label: "Nothing" }, { value: "30", label: "USD 30" }, { value: "60", label: "USD 60" }]} onPick={(share) => set({ share })} />
+            </Spot>
+          </>
+        )}
+        <p className="flex items-baseline justify-between gap-3 border-t border-line pt-3 text-sm text-ink-2" aria-live="polite">You ask IOU for<span className="num text-[1.5rem] font-light text-ink">{money(Math.max(0, asked))}</span></p>
+        <Spot name="send" className="w-fit">
+          {s.sent ? null : <WButton type="button" size="lg" disabled={!s.priced || !s.rateDone || s.share === null || asked <= 0} onClick={() => set({ sent: true })}>Send to the SC Officers</WButton>}
+        </Spot>
+      </Sheet>
+    );
+  },
+});
+
+export const EXERCISES = { "record-an-expense": expense, "ask-for-funding": funding };

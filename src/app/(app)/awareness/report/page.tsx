@@ -1,4 +1,6 @@
-import { CURRENCY_HINT } from "@/lib/money";
+import { MoneyFields } from "@/components/money/money-fields";
+import { committeeRates } from "@/lib/rates";
+import type { Rate } from "@/lib/money";
 import { ArrowDown, ArrowUp, CheckCircle2, CircleAlert, FileDown, HeartHandshake } from "lucide-react";
 import { chairDecision, curateAwarenessEntry, ensureAwarenessReport, requestChairReview, saveAwarenessFunds } from "@/actions/awareness-builder";
 import { AwarenessLive } from "@/components/awareness/awareness-live";
@@ -52,6 +54,7 @@ export default async function AwarenessReportPage() {
   }
 
   const report = ctx.report;
+  const rates = await committeeRates(supabase, profile.committee_id);
   const model = composeReport(toReportInput(ctx));
   const openComments = openCommentCount(ctx);
   const check = reportChecklist(model, openComments);
@@ -130,7 +133,7 @@ export default async function AwarenessReportPage() {
             return (
               <div className="grid gap-3">
                 {s.source === "funds" && editable && (curator || profile.position === "treasurer") ? (
-                  <FundsForm reportId={report.id} funds={model.figures} />
+                  <FundsForm reportId={report.id} funds={model.figures} rates={rates} />
                 ) : null}
                 {editable ? (
                   <SectionEditor
@@ -230,22 +233,20 @@ function CurateButton({ id, action, label, icon }: { id: string; action: string;
   );
 }
 
-function FundsForm({ reportId, funds }: { reportId: string; funds: { fundsCollected: number; fundsSpent: number } }) {
+function FundsForm({ reportId, funds, rates }: { reportId: string; funds: { fundsCollected: number; fundsSpent: number }; rates: Rate[] }) {
   return (
-    <ActionForm action={saveAwarenessFunds} className="grid gap-2 rounded-card border border-line p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+    <ActionForm action={saveAwarenessFunds} className="grid gap-3 rounded-card border border-line p-3 sm:p-4">
       <input type="hidden" name="reportId" value={reportId} />
-      <label className="grid gap-1 text-[0.8125rem] text-ink-2">
-        Raised, USD
-        <Input name="collected" type="number" min={0} step="0.01" defaultValue={funds.fundsCollected || ""} className="h-9" />
-      </label>
-      <label className="grid gap-1 text-[0.8125rem] text-ink-2">
-        Spent, USD
-        <Input name="spent" type="number" min={0} step="0.01" defaultValue={funds.fundsSpent || ""} className="h-9" />
-      </label>
-      <WButton size="sm" variant="secondary" type="submit">
+      <MoneyFields
+        rates={rates}
+        fields={[
+          { name: "collected", label: "Raised", defaultValue: funds.fundsCollected },
+          { name: "spent", label: "Spent", defaultValue: funds.fundsSpent },
+        ]}
+      />
+      <WButton size="sm" variant="secondary" type="submit" className="justify-self-start">
         Save funds
       </WButton>
-      <p className="text-xs text-ink-3 sm:col-span-3">{CURRENCY_HINT}</p>
     </ActionForm>
   );
 }

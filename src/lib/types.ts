@@ -144,6 +144,12 @@ export type Announcement = {
 
 export type FinanceEntry = {
   id: string;
+  /** What was really paid, when it wasn't in dollars. */
+  local_currency?: string | null;
+  local_amount?: number | null;
+  rate?: number | null;
+  funding_id?: string | null;
+  funding_line_id?: string | null;
   committee_id: string;
   campaign: string;
   entry_type: FinanceEntryType;

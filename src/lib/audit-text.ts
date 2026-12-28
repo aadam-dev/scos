@@ -55,7 +55,7 @@ export const AREAS = {
   meetings: { label: "Meetings", types: ["meetings", "meeting", "meeting_minutes", "meeting_participants", "meeting_resolutions", "attendance", "rep_meeting"] },
   members: { label: "Members", types: ["profiles", "profile", "membership_requests", "committee_roster", "committee_invites", "officer_invites", "reward"] },
   awareness: { label: "Awareness Month", types: ["awareness_reports", "awareness_report", "awareness_report_versions", "awareness_cycles", "awareness_programme", "awareness_entries", "awareness_entry", "awareness_entry_members", "awareness_judging", "prize_award"] },
-  money: { label: "Money", types: ["finance_entries"] },
+  money: { label: "Money", types: ["finance_entries", "funding_request", "funding_pot"] },
   documents: { label: "Documents", types: ["documents", "document", "committee_assets"] },
   plans: { label: "Events and plans", types: ["events", "announcements", "planning_items"] },
   outreach: { label: "Outreach", types: ["outreach_visits", "outreach_contacts", "outreach", "saved_links"] },
@@ -107,6 +107,9 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
   entry_type: ["Money", "word"],
   campaign: ["Project", "text"],
   note: ["What it was for", "text"],
+  local_currency: ["Paid in", "text"],
+  local_amount: ["Amount paid", "number"],
+  rate: ["Exchange rate", "text"],
   role: ["Role", "role"],
   position: ["Position", "position"],
   platform_role: ["Programme role", "role"],
@@ -130,7 +133,7 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
 const QUIET = new Set([
   "status", "membership_status", "internal_status", "approved_at", "approved_by", "submitted_at", "published_at", "prepared_by", "version", "reviewed_at", "reviewed_by", "submitted_to_iou_at", "exported_at", "opened_at",
   "closed_at", "session_expires_at", "cancelled_at", "chair_approved_by", "chair_approved_at", "pdf_document_id", "accepted_at", "claimed_at", "claimed_by", "marked_at", "marked_via", "source", "recorded_by", "corrected_at",
-  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by", "details",
+  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "funding_id", "funding_line_id", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by", "details",
 ]);
 
 const REMINDERS = new Set(["reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on"]);
@@ -205,6 +208,7 @@ export function peopleIn(rows: AuditRow[]): string[] {
   for (const r of rows) {
     if (r.actor_id) ids.add(r.actor_id);
     if (r.subject_id) ids.add(r.subject_id);
+    if (typeof r.meta?.owner_id === "string") ids.add(r.meta.owner_id);
     for (const [key, c] of Object.entries(changesOf(r))) {
       if (FIELDS[key]?.[1] !== "person") continue;
       for (const v of [c.from, c.to]) if (typeof v === "string") ids.add(v);
@@ -216,7 +220,7 @@ export function peopleIn(rows: AuditRow[]): string[] {
 /* ── Sentences ─────────────────────────────────────────────────────────── */
 
 type Said = { did: string; record?: string | null; details?: string[]; tone?: AuditTone; bare?: boolean };
-type Ctx = { title: string | null; who: string | null; row: AuditRow; self: boolean };
+type Ctx = { title: string | null; who: string | null; row: AuditRow; self: boolean; people: People };
 
 const CREATE: Record<string, (c: Ctx) => Said> = {
   activities: ({ title }) => ({ did: "logged", record: title }),
@@ -282,6 +286,8 @@ const STATUS: Record<string, Record<string, [did: string, tone?: AuditTone]>> = 
   events: { draft: ["moved back to draft:", "warn"], scheduled: ["scheduled an event:"], live: ["started an event:", "pos"], completed: ["closed an event:", "pos"], cancelled: ["cancelled an event:", "neg"] },
 };
 
+const dollars = (row: AuditRow, key: string, label: string) => (row.meta?.[key] == null ? [] : [`${label}: USD ${show("number", row.meta[key], new Map())}`]);
+
 const APP: Record<string, (c: Ctx) => Said> = {
   "document.download": ({ row }) => ({ did: "downloaded", record: text(row.meta?.name) }),
   "evidence.request": ({ who, title }) => ({ did: `asked ${who ?? "the member"} for evidence on`, record: title }),
@@ -312,6 +318,22 @@ const APP: Record<string, (c: Ctx) => Said> = {
   "request.approved": ({ row }) => ({ did: "approved the request", record: text(row.meta?.title), tone: "pos" }),
   "request.declined": ({ row }) => ({ did: "declined the request", record: text(row.meta?.title), tone: "warn" }),
   "request.answered": ({ row }) => ({ did: "answered", record: text(row.meta?.title) ?? "a student's issue" }),
+  "issue.taken": ({ row, people }) => ({ did: `gave a student's issue to ${people.get(String(row.meta?.owner_id))?.name ?? "an officer"}` }),
+  "issue.open": () => ({ did: "reopened a student's issue", tone: "warn" }),
+  "issue.looking": () => ({ did: "moved a student's issue to being looked at" }),
+  "issue.waiting": () => ({ did: "asked the committee about a student's issue" }),
+  "issue.solved": () => ({ did: "marked a student's issue as solved", tone: "pos" }),
+  "funding.sent": ({ row }) => ({ did: "asked for funding for", record: text(row.meta?.title), details: dollars(row, "amount", "Asked") }),
+  "funding.withdrawn": ({ row }) => ({ did: "took back the funding request for", record: text(row.meta?.title) }),
+  "funding.question": ({ row }) => ({ did: "asked a question about the budget for", record: text(row.meta?.title) }),
+  "funding.approved": ({ row }) => ({ did: "approved funding for", record: text(row.meta?.title), tone: "pos", details: [...dollars(row, "asked", "Asked"), ...dollars(row, "amount", "Approved")] }),
+  "funding.declined": ({ row }) => ({ did: "declined funding for", record: text(row.meta?.title), tone: "warn", details: dollars(row, "asked", "Asked") }),
+  "funding.reopen": ({ row }) => ({ did: "reopened the funding decision for", record: text(row.meta?.title), tone: "warn" }),
+  "funding.received": ({ row }) => ({ did: "confirmed that funding arrived for", record: text(row.meta?.title), tone: "pos", details: dollars(row, "amount", "Received") }),
+  "funding.reported": ({ row }) => ({ did: "sent the funding report for", record: text(row.meta?.title) }),
+  "funding.report_returned": ({ row }) => ({ did: "sent back the funding report for", record: text(row.meta?.title), tone: "warn" }),
+  "funding.closed": ({ row }) => ({ did: "accepted the funding report for", record: text(row.meta?.title), tone: "pos" }),
+  "funding.pot": ({ row }) => ({ did: "set the funds available for", record: text(row.meta?.title), details: dollars(row, "amount", "Available") }),
   "rep_meeting.planned": ({ row }) => ({ did: "planned", record: text(row.meta?.title) }),
   "rep_meeting.open": ({ row }) => ({ did: "opened check-in for", record: text(row.meta?.title) }),
   "rep_meeting.close": ({ row }) => ({ did: "closed check-in for", record: text(row.meta?.title) }),
@@ -365,6 +387,7 @@ function say(row: AuditRow, people: People): Said {
     title: text(row.meta?.title),
     who: row.subject_id ? (people.get(row.subject_id)?.name ?? null) : null,
     self: Boolean(row.actor_id && row.actor_id === row.subject_id),
+    people,
   };
   const app = APP[row.action];
   if (app) return app(ctx);

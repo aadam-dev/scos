@@ -1,5 +1,8 @@
 import { Field } from "@/components/ui/field";
-import { CURRENCY, CURRENCY_HINT } from "@/lib/money";
+import { EntryKind } from "@/components/money/entry-kind";
+import { CURRENCY } from "@/lib/money";
+import { committeeRates } from "@/lib/rates";
+import { MoneyFields } from "@/components/money/money-fields";
 import { ReceiptText } from "lucide-react";
 import { addFinanceEntry, addReceipt } from "@/actions/finance";
 import { HistoryButton } from "@/components/audit/history-button";
@@ -18,6 +21,7 @@ import type { FinanceEntry } from "@/lib/types";
 
 export const metadata = { title: "Ledger | SCOS" };
 
+const AMOUNT = [{ name: "amount", label: "Amount", required: true }];
 const amount = (n: number) => n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default async function FinancePage({ searchParams }: PageProps<"/finance">) {
@@ -27,6 +31,12 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
   const receipts = entries.length
     ? await safeRows<{ id: string; entity_id: string }>(() => supabase.from("documents").select("id, entity_id").eq("entity_type", "finance_entry").is("deleted_at", null).in("entity_id", entries.map((e) => e.id)))
     : [];
+  const [rates, budgets] = await Promise.all([
+    committeeRates(supabase, profile.committee_id),
+    safeRows<{ id: string; title: string; funding_lines: { id: string; item: string; sort: number; approved: number | null }[] }>(() =>
+      supabase.from("funding_requests").select("id, title, funding_lines(id, item, sort, approved)").eq("committee_id", profile.committee_id).in("status", ["approved", "received"]).order("programme_on"),
+    ),
+  ]);
   const receiptOf = new Map(receipts.map((r) => [r.entity_id, r.id]));
   const missing = (e: FinanceEntry) => e.entry_type === "out" && !e.receipt_path && !receiptOf.has(e.id);
 
@@ -96,7 +106,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
                       title={e.note || (e.entry_type === "in" ? "Income" : "Expense")}
                       meta={[e.campaign, shortDate(e.created_at)]}
                       columns={[{ label: "Amount" }]}
-                      metrics={[{ value: `${e.entry_type === "out" ? "−" : "+"}${amount(Number(e.amount))}`, sub: e.currency }]}
+                      metrics={[{ value: `${e.entry_type === "out" ? "−" : "+"}${amount(Number(e.amount))}`, sub: e.local_amount ? `${e.local_currency} ${amount(Number(e.local_amount))}` : e.currency }]}
                       trailing={
                         <>
                         {missing(e) ? (
@@ -123,23 +133,28 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
         side={
           <Section id="add-entry" title="Add an entry">
             <ActionForm action={addFinanceEntry} className="grid gap-4">
-              <div className="grid gap-1.5">
-                <Label htmlFor="entryType">Money in or out</Label>
-                <Select id="entryType" name="entryType" defaultValue="out">
-                  <option value="out">Out: we spent it</option>
-                  <option value="in">In: we received it</option>
-                </Select>
-              </div>
-              <Field id="amount" label="Amount, USD" hint={CURRENCY_HINT}>
-                <Input id="amount" name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" required />
-              </Field>
+              <EntryKind>
+                {budgets.length ? (
+                  <Field id="fundingLine" label="Paid from IOU funding?" hint="Pick the budget line, so it shows in your report to the officers.">
+                    <Select id="fundingLine" name="fundingLine" defaultValue={typeof params.line === "string" ? params.line : ""}>
+                      <option value="">No, from our own money</option>
+                      {budgets.map((b) => (
+                        <optgroup key={b.id} label={b.title}>
+                          {[...b.funding_lines].sort((x, y) => x.sort - y.sort).map((l) => <option key={l.id} value={l.id}>{l.item}</option>)}
+                        </optgroup>
+                      ))}
+                    </Select>
+                  </Field>
+                ) : null}
+              </EntryKind>
+              <MoneyFields rates={rates} fields={AMOUNT} />
               <div className="grid gap-1.5">
                 <Label htmlFor="note">What was it?</Label>
                 <Input id="note" name="note" placeholder="Poster printing" />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="campaign">For which project</Label>
-                <Input id="campaign" name="campaign" list="campaigns" placeholder="Awareness Month" required />
+                <Input id="campaign" name="campaign" list="campaigns" placeholder="Awareness Month" defaultValue={budgets.find((b) => b.funding_lines.some((l) => l.id === params.line))?.title} required />
                 <datalist id="campaigns">
                   {[...new Set(entries.map((e) => e.campaign).filter(Boolean))].map((c) => (
                     <option key={c} value={c ?? ""} />

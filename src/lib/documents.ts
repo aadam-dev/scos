@@ -23,6 +23,7 @@ export type DocumentEntity =
   | "event"
   | "activity"
   | "finance_entry"
+  | "funding_request"
   | "committee"
   | "programme";
 

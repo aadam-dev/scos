@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef } from "react";
 import type { ActionResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -12,15 +12,29 @@ type ActionFormProps = Omit<React.FormHTMLAttributes<HTMLFormElement>, "action">
 /**
  * Progressive-enhancement form around a server action that returns ActionResult.
  * Shows the result message inline, so no redirect or client fetch is needed.
+ * React clears a form after its action. If the save was refused, that would throw away what was typed, so it is kept.
  */
 export function ActionForm({ action, children, className, ...props }: ActionFormProps) {
+  const refused = useRef(false);
   const [state, formAction] = useActionState<ActionResult | null, FormData>(
-    async (_previous, formData) => action(formData),
+    async (_previous, formData) => {
+      const result = await action(formData);
+      refused.current = result ? !result.ok : false;
+      return result;
+    },
     null,
   );
 
   return (
-    <form action={formAction} className={className} {...props}>
+    <form
+      action={formAction}
+      className={className}
+      onReset={(e) => {
+        if (refused.current) e.preventDefault();
+        refused.current = false;
+      }}
+      {...props}
+    >
       {children}
       {state ? (
         <p
