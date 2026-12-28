@@ -159,6 +159,13 @@ select m.id, m.committee, m.title, 'Progress since last time, what is coming up 
   (select id from p where p.committee = m.committee and role = 'chair' limit 1), (select id from p where p.committee = m.committee and role = 'secretary' limit 1), (select id from p where p.committee = m.committee and role = 'chair' limit 1),
   case when m.status = 'completed' then m.at end, case when m.status = 'completed' then m.at + interval '70 minutes' end, 'code', '[]'::jsonb
 from m;
+-- Regular meeting days: the "General meeting" ahead is each committee's monthly one. A few haven't set a day yet.
+delete from public.committee_meeting_plans;
+insert into public.committee_meeting_plans (committee_id, every, by_date, month_day, starts_on, start_time, duration_minutes, title, provider, location, chair_id, secretary_id, updated_by, topics)
+select x.committee_id, 'monthly', true, extract(day from x.scheduled_at), current_date - 60, '18:30', 75, x.title, 'in_person', coalesce(x.location, 'Community centre'), x.chair_id, x.secretary_id, x.created_by,
+  jsonb_build_object(to_char(x.scheduled_at, 'YYYY-MM'), 'Plan the next Awareness Month')
+from public.meetings x join m on m.id = x.id where m.status = 'scheduled' and m.i = 12 and x.created_by is not null;
+update public.meetings x set plan_date = x.scheduled_at::date from public.committee_meeting_plans p where p.committee_id = x.committee_id and x.title = p.title and x.status = 'scheduled';
 insert into public.meeting_participants (id, meeting_id, profile_id, role, rsvp, invited_at, responded_at)
 select pg_temp.did('inv:' || m.id || p.id), m.id, p.id, case when p.role in ('chair', 'secretary') then p.role else 'member' end,
   case when m.status = 'completed' or p.role = 'chair' then 'accepted' when p.email like 'amina.%' and m.i = 11 then 'accepted' when p.email like 'amina.%' then 'pending'

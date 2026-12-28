@@ -1,3 +1,4 @@
+import { patternText } from "@/lib/meetings/regular";
 import { optionText } from "@/lib/awareness/prizes";
 import { rewardTitle } from "@/lib/rewards";
 import { dayTime, hours, longDate, plural } from "@/lib/dates";
@@ -52,7 +53,7 @@ export interface AuditLine {
 
 export const AREAS = {
   logbook: { label: "Logbook", types: ["activities", "activity_participants", "activity_media", "certificates"] },
-  meetings: { label: "Meetings", types: ["meetings", "meeting", "meeting_minutes", "meeting_participants", "meeting_resolutions", "attendance", "rep_meeting"] },
+  meetings: { label: "Meetings", types: ["meetings", "meeting", "meeting_minutes", "meeting_participants", "meeting_resolutions", "attendance", "rep_meeting", "meeting_plan"] },
   members: { label: "Members", types: ["profiles", "profile", "membership_requests", "committee_roster", "committee_invites", "officer_invites", "reward"] },
   awareness: { label: "Awareness Month", types: ["awareness_reports", "awareness_report", "awareness_report_versions", "awareness_cycles", "awareness_programme", "awareness_entries", "awareness_entry", "awareness_entry_members", "awareness_judging", "prize_award"] },
   money: { label: "Money", types: ["finance_entries", "funding_request", "funding_pot"] },
@@ -133,7 +134,7 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
 const QUIET = new Set([
   "status", "membership_status", "internal_status", "approved_at", "approved_by", "submitted_at", "published_at", "prepared_by", "version", "reviewed_at", "reviewed_by", "submitted_to_iou_at", "exported_at", "opened_at",
   "closed_at", "session_expires_at", "cancelled_at", "chair_approved_by", "chair_approved_at", "pdf_document_id", "accepted_at", "claimed_at", "claimed_by", "marked_at", "marked_via", "source", "recorded_by", "corrected_at",
-  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "funding_id", "funding_line_id", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by", "details",
+  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "plan_date", "did_not_happen", "funding_id", "funding_line_id", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by", "details",
 ]);
 
 const REMINDERS = new Set(["reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on"]);
@@ -288,6 +289,8 @@ const STATUS: Record<string, Record<string, [did: string, tone?: AuditTone]>> = 
 
 const dollars = (row: AuditRow, key: string, label: string) => (row.meta?.[key] == null ? [] : [`${label}: USD ${show("number", row.meta[key], new Map())}`]);
 
+const planDetails = (row: AuditRow) => (row.meta?.start_time ? [patternText(row.meta as unknown as Parameters<typeof patternText>[0])] : []);
+
 const APP: Record<string, (c: Ctx) => Said> = {
   "document.download": ({ row }) => ({ did: "downloaded", record: text(row.meta?.name) }),
   "evidence.request": ({ who, title }) => ({ did: `asked ${who ?? "the member"} for evidence on`, record: title }),
@@ -363,6 +366,8 @@ const APP: Record<string, (c: Ctx) => Said> = {
     did: `made the report pack ${row.meta?.format === "xlsx" ? "spreadsheet" : "PDF"}`,
     details: row.meta?.from && row.meta?.to ? [`For ${show("date", row.meta.from, new Map())} to ${show("date", row.meta.to, new Map())}`] : [],
   }),
+  "meeting_plan.set": ({ row }) => ({ did: "set the regular meeting:", record: text(row.meta?.title), details: planDetails(row), tone: "pos" }),
+  "meeting_plan.changed": ({ row }) => ({ did: "changed the regular meeting:", record: text(row.meta?.title), details: planDetails(row) }),
   "meeting.rescheduled": ({ row }) => ({ did: "moved the meeting", details: [`Starts: ${show("time", row.meta?.from, new Map())} → ${show("time", row.meta?.to, new Map())}`], tone: "warn" }),
   "member.approved": ({ who }) => ({ did: "accepted as a member:", record: who, tone: "pos" }),
   "member.rejected": ({ who }) => ({ did: "declined the request to join from", record: who, tone: "neg" }),

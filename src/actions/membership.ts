@@ -233,6 +233,8 @@ export async function setMemberRole(formData: FormData): Promise<ActionResult> {
     subjectId: parsed.data.memberId,
     meta: { role: parsed.data.role, position: parsed.data.position },
   });
+  const called = parsed.data.position !== "none" ? parsed.data.position : parsed.data.role;
+  await notify(supabase, { kind: "account.role_changed", committeeId: admin.committee_id, memberId: parsed.data.memberId, role: called.replace(/_/g, " ") });
   revalidatePath("/admin/members");
   return { ok: true, message: "Role updated." };
 }

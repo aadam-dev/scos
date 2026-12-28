@@ -9,6 +9,9 @@ export type StructuredMinuteItem = AgendaItem & {
   discussion?: string;
   decisions?: string;
   action_items?: string;
+  /** Who does it and by when: becomes a dated task for that person once signed off. */
+  action_owner?: string;
+  action_due?: string;
 };
 
 export type StructuredMinutes = {
@@ -42,6 +45,8 @@ export function mergeAgendaWithMinutes(
       discussion: saved?.discussion ?? "",
       decisions: saved?.decisions ?? "",
       action_items: saved?.action_items ?? "",
+      action_owner: saved?.action_owner ?? "",
+      action_due: saved?.action_due ?? "",
     };
   });
 }
@@ -91,6 +96,8 @@ export function parseStructuredMinutesFromForm(
       discussion: String(formData.get(`discussion-${i}`) || "").trim() || undefined,
       decisions: String(formData.get(`decisions-${i}`) || "").trim() || undefined,
       action_items: String(formData.get(`actionItems-${i}`) || "").trim() || undefined,
+      action_owner: /^[0-9a-f-]{36}$/i.test(String(formData.get(`actionOwner-${i}`) || "")) ? String(formData.get(`actionOwner-${i}`)) : undefined,
+      action_due: /^\d{4}-\d{2}-\d{2}$/.test(String(formData.get(`actionDue-${i}`) || "")) ? String(formData.get(`actionDue-${i}`)) : undefined,
     };
   });
 
@@ -99,9 +106,22 @@ export function parseStructuredMinutesFromForm(
   return { closing_notes, agenda_items };
 }
 
-export function parseAttendeeIds(formData: FormData): string[] {
-  return formData
-    .getAll("attendeesPresent")
-    .map((value) => String(value))
-    .filter((id) => id.length > 0);
+export type Mark = "present" | "absent" | "excused";
+/** The register as filled in on the minutes: who was marked, and who was left blank. */
+export function parseMarks(formData: FormData): { marks: Map<string, Mark>; blank: number } {
+  const marks = new Map<string, Mark>();
+  let blank = 0;
+  for (const id of new Set(formData.getAll("person").map(String))) {
+    const mark = String(formData.get(`att-${id}`) ?? "");
+    if (mark === "present" || mark === "absent" || mark === "excused") marks.set(id, mark);
+    else blank += 1;
+  }
+  return { marks, blank };
+}
+
+/** What the minutes follow: the meeting's own agenda, the one they were begun with, or the usual order of business. */
+export function agendaForMinutes(agenda: AgendaItem[] | null | undefined, existing: StructuredMinutes | null | undefined, standard: string[]): AgendaItem[] {
+  if (agenda?.length) return agenda;
+  if (existing?.agenda_items?.length) return existing.agenda_items.map(({ order, topic }) => ({ order, topic }));
+  return standard.map((topic, i) => ({ order: i + 1, topic }));
 }

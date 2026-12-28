@@ -5,6 +5,8 @@ import { OPEN_STATUSES } from "@/lib/outreach";
 import "server-only";
 import { attentionFrom, type AttentionFacts, type Need } from "@/lib/attention";
 import type { AppSignal } from "@/components/layout/launcher";
+import { asStatus, needsAnswer } from "@/lib/meetings/lifecycle";
+import { rhythmOf, type RhythmRow } from "@/lib/meetings/rhythm";
 import { currentCycle } from "@/lib/awareness/load";
 import { daysTo, dayTime, plural, shortDate } from "@/lib/dates";
 import { getShellData } from "@/lib/shell";
@@ -97,7 +99,14 @@ export async function loadHome() {
 
   type Meeting = { id: string; title: string; scheduled_at: string; status: string };
   type Invite = { rsvp: string; meetings: Meeting | null };
-  const [stats, committee, logs, open, came, invites, plans, cycle, rsvps, held, minutes, requests, toSend, receipts, standing, months, follow] = await Promise.all([
+  type Mine = Meeting & { ends_at: string | null; chair_id: string | null; secretary_id: string | null; meeting_minutes: { status: string } | { status: string }[] | null };
+  const soon = new Date(Date.now() + 10 * 60_000).toISOString();
+  const [[unsettled, unwritten, meetingDay, rhythm], [stats, committee, logs, open, came, invites, plans, cycle, rsvps, held, minutes, requests, toSend, receipts, standing, months, follow]] = await Promise.all([Promise.all([
+    viewer.active && committeeId ? rows<Mine>(supabase.from("meetings").select("id, title, scheduled_at, ends_at, status, chair_id, secretary_id").eq("committee_id", committeeId).in("status", ["scheduled", "open"]).lte("scheduled_at", soon).order("scheduled_at")) : none,
+    viewer.active && !viewer.admin ? rows<Mine>(supabase.from("meetings").select("id, title, scheduled_at, status, meeting_minutes(status)").eq("secretary_id", profile.id).eq("status", "completed").order("scheduled_at", { ascending: false }).limit(12)) : none,
+    viewer.admin && committeeId ? rows<{ committee_id: string }>(supabase.from("committee_meeting_plans").select("committee_id").eq("committee_id", committeeId)) : none,
+    viewer.officer ? rows<RhythmRow>(supabase.rpc("meeting_rhythm")) : none,
+  ]), Promise.all([
     rows<MemberSemesterStats>(supabase.from("member_semester_stats").select("*").eq("committee_id", committeeId)),
     rows<{ name: string; semester_start: string; semester_end: string }>(supabase.from("committees").select("name, semester_start, semester_end").eq("id", committeeId).limit(1)),
     viewer.officer ? none : myLogs(profile.id),
@@ -115,7 +124,9 @@ export async function loadHome() {
     viewer.admin || viewer.officer ? standings() : none,
     viewer.officer ? monthsFor(null) : committeeId ? monthsFor(committeeId) : none,
     viewer.active ? rows<{ next_on: string }>(supabase.from("outreach_contacts").select("next_on").eq("assigned_to", profile.id).in("status", OPEN_STATUSES).lte("next_on", now.slice(0, 10))) : none,
-  ]);
+  ])]);
+  const runs = unsettled.filter((m) => viewer.admin || m.chair_id === profile.id || m.secretary_id === profile.id);
+  const written = (m: Mine) => [m.meeting_minutes].flat().some((x) => x && ["submitted", "published"].includes(x.status));
 
   const receiptIds = receipts.filter((r) => r.entry_type === "out" && !r.receipt_path).map((r) => r.id);
   const [receiptDocs, reports, myEntries] = await Promise.all([
@@ -154,11 +165,16 @@ export async function loadHome() {
   ]);
 
   const facts: AttentionFacts = {
+    myMeetings: {
+      starting: runs.filter((m) => m.status === "scheduled" && !needsAnswer({ ...m, status: "scheduled" })),
+      toConfirm: runs.filter((m) => needsAnswer({ ...m, status: asStatus(m.status) })).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
+      minutes: unwritten.filter((m) => !written(m)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
+    },
     prizes: {
       choose: awards.filter((a) => a.profile_id === profile.id && !a.choice).length,
       name: profile.role === "chair" ? awards.filter((a) => a.committee_id === committeeId && a.part === "member" && !a.profile_id).length : 0,
     },
-    openMeetings: viewer.officer ? [] : open.filter((m) => !attended.has(m.id)),
+    openMeetings: viewer.officer ? [] : open.filter((m) => !attended.has(m.id) && !unsettled.some((u) => u.id === m.id && needsAnswer({ ...u, status: "open" }))),
     invites: viewer.officer ? [] : invites.flatMap((i) => (i.rsvp === "pending" && i.meetings ? [{ id: i.meetings.id, title: i.meetings.title, at: i.meetings.scheduled_at }] : [])).sort((a, b) => a.at.localeCompare(b.at)),
     myLogsWithoutEvidence: logs.filter((l) => !l.hasEvidence && ["draft", "logged"].includes(l.stage)).length,
     plans: plans.map((p) => ({ id: p.id, title: p.title, due: p.target_date })),
@@ -168,6 +184,7 @@ export async function loadHome() {
     awareness: cycle && !viewer.officer ? { title: cycle.title, deadline: cycle.deadline, myEntries: myEntries.length } : null,
     admin: viewer.admin
       ? {
+          noMeetingDay: Boolean(committeeId) && !meetingDay.length,
           requests: requests.length,
           logsToSend: toSend.length,
           semester: semester === "over" || semester === "closed" ? semester : null,
@@ -188,6 +205,7 @@ export async function loadHome() {
     finance: viewer.treasurer || viewer.admin ? { withoutReceipt } : null,
     officer: viewer.officer
       ? {
+          behind: rhythm.filter((r) => Number(r.members) && rhythmOf(r).key === "behind").map((r) => shortName(r.name)),
           waiting: reports.filter((r) => r.status === "submitted").map((r) => ({ id: r.id, committee: shortName(r.committees?.name ?? "A committee"), at: r.submitted_at })),
           late: reports.filter((r) => ["draft", "returned"].includes(r.status) && (r.deadline_override ?? cycle?.deadline) && new Date((r.deadline_override ?? cycle!.deadline)!).getTime() < today).map((r) => shortName(r.committees?.name ?? "")),
           quiet: active.filter((s) => s.standing.key === "quiet").map((s) => shortName(s.row.name)),

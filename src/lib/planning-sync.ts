@@ -7,6 +7,8 @@ export type PlanningActionCandidate = {
   category: string;
   sourceAgendaOrder: number;
   meetingTitle: string;
+  ownerId: string | null;
+  due: string | null;
 };
 
 export function mergeAgendaFromPlanningAndText(
@@ -55,6 +57,8 @@ function actionItemToPlanningCandidate(
     category: "Meeting",
     sourceAgendaOrder: item.order,
     meetingTitle,
+    ownerId: item.action_owner || null,
+    due: item.action_due || null,
   };
 }
 

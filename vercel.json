@@ -13,6 +13,10 @@
       "schedule": "0 6 * * *"
     },
     {
+      "path": "/api/cron/meeting-prompts",
+      "schedule": "*/15 * * * *"
+    },
+    {
       "path": "/api/cron/awareness",
       "schedule": "0 7 * * *"
     },

@@ -1,7 +1,10 @@
 import { saveMeetingMinutesDraft, submitMinutesForSignOff } from "@/actions/minutes";
+import { ChevronDown } from "lucide-react";
+import { AttendanceMarks, type MarkPerson } from "@/components/meetings/attendance-marks";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
   mergeAgendaWithMinutes,
@@ -18,7 +21,10 @@ type StructuredMinutesFormProps = {
   meetingId: string;
   agenda: AgendaItem[];
   existing?: StructuredMinutes | null;
-  attendeesPresent?: string[];
+  /** The register, with what is already known filled in. */
+  people: MarkPerson[];
+  /** Things worth having in front of you for an item, by its number. */
+  hints?: Record<number, string[]>;
   members: MemberOption[];
 };
 
@@ -26,7 +32,8 @@ export function StructuredMinutesForm({
   meetingId,
   agenda,
   existing,
-  attendeesPresent = [],
+  people,
+  hints = {},
   members,
 }: StructuredMinutesFormProps) {
   const items = mergeAgendaWithMinutes(agenda, existing);
@@ -35,34 +42,21 @@ export function StructuredMinutesForm({
     <form className="space-y-6">
       <input type="hidden" name="meetingId" value={meetingId} />
 
-      <section className="rounded-card border border-line bg-surface p-4">
-        <h2 className="text-sm font-semibold text-ink">Attendees present</h2>
-        <p className="mb-3 text-xs text-ink-2">Select members who attended this meeting.</p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {members.map((member) => (
-            <label key={member.id} className="flex items-center gap-2 text-sm text-ink-2">
-              <input
-                type="checkbox"
-                name="attendeesPresent"
-                value={member.id}
-                defaultChecked={attendeesPresent.includes(member.id)}
-                className="h-4 w-4 rounded border-line-strong"
-              />
-              {member.full_name}
-            </label>
-          ))}
-        </div>
-      </section>
+      <AttendanceMarks people={people} />
 
       {items.map((item, index) => (
-        <section
-          key={item.order}
-          className="space-y-3 rounded-card border border-line bg-surface p-4"
-        >
-          <h2 className="text-sm font-semibold text-ink">
-            {item.order}. {item.topic}
-          </h2>
+        <details key={item.order} open={index === 0 || Boolean(item.discussion || item.decisions || item.action_items)} className="group rounded-card border border-line bg-surface">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-card p-4 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none [&::-webkit-details-marker]:hidden">
+            <h2 className="text-sm font-semibold text-ink">{item.order}. {item.topic}</h2>
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </summary>
+          <div className="grid gap-3 px-4 pb-4">
           <input type="hidden" name={`topic-${index}`} value={item.topic} />
+          {hints[item.order]?.length ? (
+            <ul className="grid gap-1 rounded-control bg-surface-2 px-3 py-2 text-[0.8125rem] text-ink-2">
+              {hints[item.order]!.map((h) => <li key={h}>{h}</li>)}
+            </ul>
+          ) : null}
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -113,11 +107,25 @@ export function StructuredMinutesForm({
               id={`actionItems-${index}`}
               name={`actionItems-${index}`}
               defaultValue={item.action_items ?? ""}
-              placeholder="Owners and next steps"
+              placeholder="What needs doing next"
               rows={2}
             />
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor={`actionOwner-${index}`}>Who does it</Label>
+                <Select id={`actionOwner-${index}`} name={`actionOwner-${index}`} defaultValue={item.action_owner ?? ""}>
+                  <option value="">Not decided</option>
+                  {members.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor={`actionDue-${index}`}>By when</Label>
+                <Input id={`actionDue-${index}`} name={`actionDue-${index}`} type="date" defaultValue={item.action_due ?? ""} />
+              </div>
+            </div>
           </div>
-        </section>
+          </div>
+        </details>
       ))}
 
       <section className="rounded-card border border-line bg-surface p-4">

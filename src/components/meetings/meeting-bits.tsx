@@ -4,7 +4,7 @@ import { respondToMeeting } from "@/actions/meeting-schedule";
 import { ActionForm } from "@/components/ui/action-form";
 import { StatusChip, WButton } from "@/components/workspace";
 import { MEETING_CATEGORIES } from "@/lib/meetings/categories";
-import { RSVP_LABEL, STATUS_LABEL, type Rsvp } from "@/lib/meetings/lifecycle";
+import { RSVP_LABEL, statusLabel, type Rsvp } from "@/lib/meetings/lifecycle";
 import type { MeetingRow } from "@/lib/meetings/load";
 import { formatMeetingTime } from "@/lib/meetings/time";
 
@@ -24,7 +24,7 @@ export function MeetingWhere({ m }: { m: Pick<MeetingRow, "provider" | "location
 }
 
 export function MeetingLine({ m, rsvp, children }: { m: MeetingRow; rsvp?: Rsvp | null; children?: React.ReactNode }) {
-  const st = STATUS_LABEL[m.status];
+  const st = statusLabel(m);
   return (
     <li className="grid gap-2 border-t border-line py-3 first:border-0 first:pt-0 sm:grid-cols-[1fr_auto] sm:items-center">
       <div className="min-w-0">

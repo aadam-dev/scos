@@ -1,4 +1,5 @@
 import { Document, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { plainDate } from "@/lib/dates";
 import type { StructuredMinutes } from "@/lib/meeting-minutes";
 import { Letter, LINE, MUTED, sectionTitle } from "@/lib/pdf/letter";
 import { hasArabic, Passage, PersonName } from "@/lib/pdf/person-name";
@@ -20,6 +21,9 @@ export type MeetingMinutesPdfInput = {
   publishedAt: string;
   secretaryName: string;
   attendees: string[];
+  excused?: string[];
+  absent?: string[];
+  nameOf?: (id: string) => string | null;
   summary: string;
   structured: StructuredMinutes;
 };
@@ -47,6 +51,8 @@ export function MinutesDocument({ input }: { input: MeetingMinutesPdfInput }) {
         <Row label="When" value={input.scheduledAt} />
         <Row label="Where" value={input.location} />
         <Row label="Present" value={input.attendees.join(", ") || "Not recorded"} />
+        <Row label="Apologies" value={input.excused?.join(", ")} />
+        <Row label="Absent" value={input.absent?.join(", ")} />
         <Row label="Minutes by" value={`${input.secretaryName}, published ${input.publishedAt}`} />
         {structured.agenda_items.map((item) => (
           <View key={item.order} style={s.item}>
@@ -56,6 +62,7 @@ export function MinutesDocument({ input }: { input: MeetingMinutesPdfInput }) {
             <Row label="Discussion" value={item.discussion} />
             <Row label="Decisions" value={item.decisions} />
             <Row label="To do" value={item.action_items} />
+            <Row label="Who, by when" value={[item.action_owner ? input.nameOf?.(item.action_owner) : null, item.action_due ? plainDate(item.action_due) : null].filter(Boolean).join(", ")} />
           </View>
         ))}
         {structured.closing_notes?.trim() ? (

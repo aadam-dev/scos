@@ -7,11 +7,13 @@ import {
   buildMinutesActionItems,
   buildMinutesDecisions,
   buildMinutesSummary,
-  parseAttendeeIds,
+  agendaForMinutes,
+  parseMarks,
   parseStructuredMinutesFromForm,
   type AgendaItem,
   type StructuredMinutes,
 } from "@/lib/meeting-minutes";
+import { STANDARD_AGENDA } from "@/lib/meetings/regular";
 import { parseResolutions, signOffCandidates } from "@/lib/meetings/resolutions";
 import { notify } from "@/lib/notify";
 import { extractPlanningActionCandidates } from "@/lib/planning-sync";
@@ -48,12 +50,24 @@ async function loadMeeting(supabase: Supabase, meetingId: string) {
   return data;
 }
 
-function agendaOf(meeting: { agenda_items: unknown }): AgendaItem[] {
-  const agenda = (meeting.agenda_items ?? []) as AgendaItem[];
-  return agenda.length ? agenda : [{ order: 1, topic: "General business" }];
+/** Attendance is kept in one place, the register. Marking it on the minutes fills it in, or corrects it with a reason. */
+async function saveRegister(supabase: Supabase, meetingId: string, formData: FormData) {
+  const { marks, blank } = parseMarks(formData);
+  const { data } = await supabase.from("attendance").select("id, member_id, status").eq("meeting_id", meetingId);
+  const have = new Map((data ?? []).map((r) => [r.member_id as string, r]));
+  const fresh = [...marks].filter(([id]) => !have.has(id)).map(([id, status]) => ({ meeting_id: meetingId, member_id: id, status, marked_via: "button" }));
+  const reason = `Corrected while writing the minutes, ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
+  const results = [
+    ...(fresh.length ? [await supabase.from("attendance").insert(fresh)] : []),
+    ...(await Promise.all([...marks].flatMap(([id, status]) => (have.has(id) && have.get(id)!.status !== status ? [supabase.from("attendance").update({ status, correction_reason: reason }).eq("id", have.get(id)!.id)] : [])))),
+  ];
+  return { present: [...marks].filter(([, s]) => s === "present").map(([id]) => id), blank, error: results.find((r) => r.error)?.error ?? null };
 }
 
-async function saveContent(supabase: Supabase, meetingId: string, formData: FormData, agenda: AgendaItem[], actorId: string) {
+async function saveContent(supabase: Supabase, meetingId: string, formData: FormData, ownAgenda: unknown, actorId: string) {
+  const { data: existing } = await supabase.from("meeting_minutes").select("id, structured_minutes").eq("meeting_id", meetingId).maybeSingle();
+  const agenda = agendaForMinutes(ownAgenda as AgendaItem[] | null, existing?.structured_minutes as StructuredMinutes | null, STANDARD_AGENDA);
+  const register = await saveRegister(supabase, meetingId, formData);
   const structured = parseStructuredMinutesFromForm(formData, agenda);
   const row = {
     meeting_id: meetingId,
@@ -61,13 +75,12 @@ async function saveContent(supabase: Supabase, meetingId: string, formData: Form
     decisions: buildMinutesDecisions(structured),
     action_items: buildMinutesActionItems(structured),
     structured_minutes: structured,
-    attendees_present: parseAttendeeIds(formData),
+    attendees_present: register.present,
   };
-  const { data: existing } = await supabase.from("meeting_minutes").select("id").eq("meeting_id", meetingId).maybeSingle();
   const { error } = existing
     ? await supabase.from("meeting_minutes").update(row).eq("meeting_id", meetingId)
     : await supabase.from("meeting_minutes").insert({ ...row, created_by: actorId });
-  return { structured, error };
+  return { structured, blank: register.blank, present: register.present.length, error: error ?? register.error };
 }
 
 async function guardManager(supabase: Supabase, meetingId: string) {
@@ -84,7 +97,7 @@ export async function saveMeetingMinutesDraft(formData: FormData) {
   const meeting = await loadMeeting(supabase, id);
   if (!meeting || !(await guardManager(supabase, id))) return redirect(`/meetings/${id}?message=Only the meeting's organisers can write its minutes.`);
 
-  const { error } = await saveContent(supabase, id, formData, agendaOf(meeting), profile.id);
+  const { error } = await saveContent(supabase, id, formData, meeting.agenda_items, profile.id);
   if (error) return back(id, friendly(error.message, "The draft didn't save. Try again."));
   revalidatePath(editorPath(id));
   return back(id, "Draft saved.");
@@ -99,8 +112,9 @@ export async function submitMinutesForSignOff(formData: FormData) {
   const meeting = await loadMeeting(supabase, id);
   if (!meeting || !(await guardManager(supabase, id))) return redirect(`/meetings/${id}?message=Only the meeting's organisers can write its minutes.`);
 
-  const { structured, error } = await saveContent(supabase, id, formData, agendaOf(meeting), profile.id);
+  const { structured, blank, present, error } = await saveContent(supabase, id, formData, meeting.agenda_items, profile.id);
   if (error) return back(id, friendly(error.message, "The minutes didn't save. Try again."));
+  if (blank || !present) return back(id, blank ? `Draft saved. Say who came first: ${blank} ${blank === 1 ? "person is" : "people are"} not marked yet.` : "Draft saved. Nobody is marked as present. If the meeting didn't take place, say so on its page.");
   const hasContent = structured.agenda_items.some((item) => item.discussion?.trim() || item.decisions?.trim());
   if (!hasContent && !structured.closing_notes?.trim()) return back(id, "Draft saved. Add discussion or decisions before sending for sign-off.");
 
@@ -230,6 +244,8 @@ async function recordDecisions(input: {
   const { data: existing } = await admin.from("planning_items").select("source_agenda_order").eq("source_meeting_id", input.meetingId);
   const have = new Set((existing ?? []).map((row) => row.source_agenda_order));
   const toCreate = candidates.filter((c) => !have.has(c.sourceAgendaOrder));
+  const { data: current } = await admin.from("profiles").select("id").eq("committee_id", input.committeeId).eq("membership_status", "active");
+  const members = new Set((current ?? []).map((p) => p.id as string));
   if (toCreate.length) {
     await admin.from("planning_items").insert(
       toCreate.map((c) => ({
@@ -238,7 +254,8 @@ async function recordDecisions(input: {
         category: c.category,
         description: c.description,
         status: "planned",
-        owner_id: input.ownerId,
+        owner_id: c.ownerId && members.has(c.ownerId) ? c.ownerId : input.ownerId,
+        target_date: c.due,
         created_by: input.actorId,
         source_meeting_id: input.meetingId,
         source_agenda_order: c.sourceAgendaOrder,

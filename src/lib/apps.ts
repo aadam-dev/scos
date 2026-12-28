@@ -163,6 +163,7 @@ export const APPS: AppDef[] = [
       { href: "/meetings/archive", label: "Archive", keywords: ["past meetings", "minutes archive"] },
       { href: "/meetings/live", label: "Check in", keywords: ["attendance code", "live"] },
       { href: "/meetings/all-rep", label: "All Rep meetings", keywords: ["officers", "every committee", "check in"] },
+      { href: "/meetings/regular", label: "Regular meeting", keywords: ["monthly", "recurring", "schedule", "every month", "day"] },
       { href: "/meetings/new", label: "Schedule a meeting", group: "manage", visible: admin, keywords: ["invite", "rsvp", "repeat"] },
       { href: "/admin/meetings", label: "Manage meetings", group: "manage", visible: admin, keywords: ["schedule", "minutes"] },
       { href: "/admin/attendance", label: "Attendance", group: "manage", visible: admin, keywords: ["register"] },
@@ -295,6 +296,7 @@ export const APPS: AppDef[] = [
     destinations: [
       { href: "/officer", label: "Officer desk", exact: true, keywords: ["programme"] },
       { href: "/officer/committees", label: "Committees", keywords: ["compare", "contacts", "chair email"] },
+      { href: "/officer/meetings", label: "Meetings", keywords: ["monthly", "minutes", "behind", "didn't happen", "held"] },
       { href: "/officer/messages", label: "Messages", keywords: ["announce", "send", "webinar", "reach", "seen", "remind", "whatsapp", "everyone"] },
       { href: "/officer/requests", label: "Requests", badge: "officerRequests", keywords: ["speaker", "issue", "idea", "approve", "student"] },
       { href: "/officer/funding", label: "Funding", badge: "officerFunding", keywords: ["budget", "money", "approve", "funds", "reports"] },

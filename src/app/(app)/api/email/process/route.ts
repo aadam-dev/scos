@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { cronAuthorized } from "@/lib/security/compare";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { processMeetingMinutesReminders } from "@/lib/cron/meeting-minutes-reminders";
 import { sendDigest, sendEmailEvent } from "@/lib/email";
 
 const authorized = cronAuthorized;
@@ -47,12 +46,9 @@ export async function POST(request: Request) {
     }
   }
 
-  const minutesReminders = await processMeetingMinutesReminders();
-
   return NextResponse.json({
     processed: events?.length ?? 0,
     digests: digests.size,
     failed,
-    minutesReminders,
   });
 }

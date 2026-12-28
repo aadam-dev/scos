@@ -27,10 +27,12 @@ export type MeetingRow = {
   agenda_items: AgendaItem[];
   attendance_mode: "button" | "code";
   session_expires_at: string | null;
+  plan_date: string | null;
+  did_not_happen: boolean;
 };
 
 export const MEETING_COLUMNS =
-  "id, committee_id, title, description, category, status, scheduled_at, ends_at, timezone, provider, location, join_url, visibility, chair_id, secretary_id, series_id, cancelled_reason, opened_at, closed_at, agenda_items, attendance_mode, session_expires_at";
+  "id, committee_id, title, description, category, status, scheduled_at, ends_at, timezone, provider, location, join_url, visibility, chair_id, secretary_id, series_id, cancelled_reason, opened_at, closed_at, agenda_items, attendance_mode, session_expires_at, plan_date, did_not_happen";
 
 export function toMeeting(row: Record<string, unknown>): MeetingRow {
   return {

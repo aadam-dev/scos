@@ -8,7 +8,10 @@ import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ButtonLink, PageHeader, Section, StatusChip } from "@/components/workspace";
-import type { AgendaItem, StructuredMinutes } from "@/lib/meeting-minutes";
+import { agendaForMinutes, type AgendaItem, type Mark, type StructuredMinutes } from "@/lib/meeting-minutes";
+import { STANDARD_AGENDA } from "@/lib/meetings/regular";
+import { registerPeople } from "@/lib/meetings/register";
+import { shortDate } from "@/lib/dates";
 import { asMinutesStatus, MINUTES_STATUS } from "@/lib/meetings/lifecycle";
 import { MEETING_COLUMNS, toMeeting } from "@/lib/meetings/load";
 import { signOffCandidates } from "@/lib/meetings/resolutions";
@@ -81,8 +84,30 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
       ? signOffCandidates({ preparerId: minutes.prepared_by, meetingChairId: meeting.chair_id, people }).map(nameOf)
       : [];
 
-  const agenda = (meeting.agenda_items ?? []) as AgendaItem[];
-  const resolvedAgenda = agenda.length ? agenda : [{ order: 1, topic: "General business" }];
+  const resolvedAgenda = agendaForMinutes(meeting.agenda_items as AgendaItem[], minutes?.structured_minutes, STANDARD_AGENDA);
+
+  // The template arrives with what SCOS already knows: who checked in, who sent apologies, last time's tasks, the next date.
+  let register: { id: string; name: string; mark: Mark | null; note?: string }[] = [];
+  const hints: Record<number, string[]> = {};
+  if (editable) {
+    const [{ data: att }, { data: parts }, { data: previous }, { data: next }] = await Promise.all([
+      supabase.from("attendance").select("member_id, status").eq("meeting_id", id),
+      supabase.from("meeting_participants").select("profile_id, rsvp").eq("meeting_id", id),
+      supabase.from("meetings").select("id, title, scheduled_at").eq("committee_id", meeting.committee_id).eq("category", meeting.category).eq("status", "completed").lt("scheduled_at", meeting.scheduled_at).order("scheduled_at", { ascending: false }).limit(1).maybeSingle(),
+      supabase.from("meetings").select("title, scheduled_at, ends_at, timezone").eq("committee_id", meeting.committee_id).eq("status", "scheduled").gt("scheduled_at", new Date().toISOString()).order("scheduled_at").limit(1).maybeSingle(),
+    ]);
+    const recorded = new Map((att ?? []).map((a) => [a.member_id as string, a.status as Mark]));
+    const apologies = new Set((parts ?? []).filter((x) => x.rsvp === "declined").map((x) => x.profile_id));
+    const expected = registerPeople(people, parts ?? [], meeting.visibility);
+    register = [...expected, ...people.filter((x) => recorded.has(x.id) && !expected.some((e) => e.id === x.id))]
+      .sort((a, b) => a.full_name.localeCompare(b.full_name))
+      .map((x) => ({ id: x.id, name: x.full_name, mark: recorded.get(x.id) ?? (apologies.has(x.id) ? "excused" : null), note: apologies.has(x.id) && !recorded.has(x.id) ? "Said they couldn't come" : undefined }));
+    const { data: tasks } = previous ? await supabase.from("planning_items").select("title, status, target_date").eq("source_meeting_id", previous.id).order("source_agenda_order") : { data: [] };
+    const last = resolvedAgenda.find((a) => /last meeting|previous minutes|matters arising/i.test(a.topic));
+    if (last && previous) hints[last.order] = [`Last time: ${previous.title}, ${shortDate(previous.scheduled_at)}.`, ...(tasks ?? []).map((t) => `${t.title}: ${t.status === "completed" ? "done" : t.status === "cancelled" ? "dropped" : `still open${t.target_date ? `, due ${shortDate(t.target_date)}` : ""}`}.`)];
+    const upcoming = resolvedAgenda.find((a) => /next meeting/i.test(a.topic));
+    if (upcoming && next) hints[upcoming.order] = [`In the calendar: ${next.title}, ${formatMeetingTime(next.scheduled_at, next.ends_at, next.timezone)}.`];
+  }
   const st = MINUTES_STATUS[status];
 
   return (
@@ -108,14 +133,15 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
       {editable ? (
         <Section
           title="Write the minutes"
-          description="Write one decision per line under Decisions: each becomes a numbered resolution when the minutes are signed off. Someone other than you signs them off."
+          description="Mark who came, then fill in what was discussed. Each line under Decisions becomes a numbered decision, and each action becomes a task for the person you choose. Someone other than you signs the minutes off."
         >
           <div className="rounded-card bg-surface p-4 shadow-card">
             <StructuredMinutesForm
               meetingId={id}
               agenda={resolvedAgenda}
               existing={minutes?.structured_minutes ?? null}
-              attendeesPresent={minutes?.attendees_present ?? []}
+              people={register}
+              hints={hints}
               members={people.map((p) => ({ id: p.id, full_name: p.full_name }))}
             />
           </div>
@@ -160,7 +186,7 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
             )}
           </Section>
           <Section title="The minutes as sent">
-            <MinutesView structured={minutes.structured_minutes} summary={minutes.summary} />
+            <MinutesView structured={minutes.structured_minutes} summary={minutes.summary} nameOf={nameOf} />
           </Section>
         </>
       ) : null}
@@ -175,7 +201,7 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
                 : "Published before sign-off was introduced."
             }
           >
-            <MinutesView structured={minutes.structured_minutes} summary={minutes.summary} />
+            <MinutesView structured={minutes.structured_minutes} summary={minutes.summary} nameOf={nameOf} />
           </Section>
           {manage ? (
             <Section title="Planning follow-up">

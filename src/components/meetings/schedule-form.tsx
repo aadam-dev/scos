@@ -13,8 +13,6 @@ import { cn } from "@/lib/utils";
 
 type Person = { id: string; name: string; role: string | null };
 
-const ZONES = ["Africa/Accra", "Africa/Lagos", "Europe/London", "Africa/Johannesburg", "Asia/Dubai", "America/New_York"];
-
 function Choice<T extends string>({ value, options, onChange, name }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; name: string }) {
   return (
     <div className="flex flex-wrap gap-2" role="radiogroup">
@@ -34,7 +32,7 @@ function Choice<T extends string>({ value, options, onChange, name }: { value: T
   );
 }
 
-export function ScheduleMeetingForm({ people, meId, defaultChair, defaultSecretary }: { people: Person[]; meId: string; defaultChair: string | null; defaultSecretary: string | null }) {
+export function ScheduleMeetingForm({ zones, people, meId, defaultChair, defaultSecretary }: { zones: string[]; people: Person[]; meId: string; defaultChair: string | null; defaultSecretary: string | null }) {
   const [category, setCategory] = useState<MeetingCategory>("general");
   const [provider, setProvider] = useState<OfferedProvider>("in_person");
   const [touchedProvider, setTouchedProvider] = useState(false);
@@ -71,9 +69,9 @@ export function ScheduleMeetingForm({ people, meId, defaultChair, defaultSecreta
         <div>
           <Label htmlFor="m-tz">Time zone</Label>
           <Select id="m-tz" name="timezone" defaultValue="Africa/Accra">
-            {ZONES.map((z) => (
+            {zones.map((z) => (
               <option key={z} value={z}>
-                {z.replace("_", " ").replace("/", " / ")}
+                {z.replace(/_/g, " ")}
               </option>
             ))}
           </Select>

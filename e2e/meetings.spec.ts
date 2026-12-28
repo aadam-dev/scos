@@ -189,9 +189,17 @@ test("minute-taker writes the minutes and sends them for sign-off", async ({ bro
   const page = await signIn(browser, "secretary");
   await page.goto(`/admin/meetings/${ids[0]}/minutes`);
   await page.waitForLoadState("networkidle"); // type only once the form is interactive
+  await page.getByRole("heading", { name: /^2\. / }).click(); // each agenda item folds away until it is needed
   await page.locator("#discussion-1").fill("The treasurer presented the visit budget.");
   await page.locator("#decisions-1").fill("- Approve USD 400 for the school visit\n- Treasurer to report monthly");
   await page.locator("#actionItems-1").fill("Fatima to book the bus by Friday");
+  await page.locator("#actionOwner-1").selectOption({ label: PERSONA.member });
+  await page.locator("#actionDue-1").fill("2027-03-05");
+  // What the register already holds is filled in, and nothing goes for sign-off while people are unmarked.
+  await expect(page.getByRole("radiogroup", { name: `Attendance for ${PERSONA.member}` }).getByLabel("Excused")).toBeChecked();
+  await page.getByRole("radiogroup", { name: `Attendance for ${PERSONA.chair}` }).getByText("Present").click();
+  const rest = page.getByRole("button", { name: "Mark the rest absent" });
+  if (await rest.isVisible()) await rest.click();
   await page.getByRole("button", { name: "Send to the chair for sign-off" }).click();
   await expect(page.getByText("Sent for sign-off. The chair has been told.")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("You wrote these minutes, so someone else signs them off.")).toBeVisible();
@@ -238,8 +246,8 @@ test("chair sends the minutes back, then signs off the corrected version", async
   expect(JSON.stringify(body!.structured_minutes)).toContain("Seconded by Amina.");
   const { data: res } = await admin.from("meeting_resolutions").select("id, agenda_order, seq, text").eq("meeting_id", ids[0]).order("seq");
   expect(res!.map((r) => `${r.agenda_order}.${r.seq} ${r.text}`)).toEqual(["2.1 Approve USD 400 for the school visit", "2.2 Treasurer to report monthly"]);
-  const { data: task } = await admin.from("planning_items").select("resolution_id, description, owner_id").eq("source_meeting_id", ids[0]).single();
-  expect(task).toMatchObject({ resolution_id: res![0].id, owner_id: fatimaId });
+  const { data: task } = await admin.from("planning_items").select("resolution_id, description, owner_id, target_date").eq("source_meeting_id", ids[0]).single();
+  expect(task).toMatchObject({ resolution_id: res![0].id, owner_id: aminaId, target_date: "2027-03-05" });
   expect(task!.description).toContain("Fatima to book the bus by Friday");
   const { data: history } = await admin.from("meeting_minutes_revisions").select("action").eq("meeting_id", ids[0]).order("created_at");
   expect(history!.map((h) => h.action)).toEqual(["started", "submitted", "returned", "submitted", "published"]);

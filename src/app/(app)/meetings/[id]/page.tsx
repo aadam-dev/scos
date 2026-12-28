@@ -8,6 +8,9 @@ import {
   publishDraftMeeting,
   rescheduleMeeting,
 } from "@/actions/meeting-schedule";
+import { saveAgenda } from "@/actions/meeting-plan";
+import { DidItHappen } from "@/components/meetings/did-it-happen";
+import { STANDARD_AGENDA } from "@/lib/meetings/regular";
 import { HistorySection } from "@/components/audit/history-section";
 import { MeetingWhere, RsvpButtons } from "@/components/meetings/meeting-bits";
 import { MeetingDocumentUpload } from "@/components/meetings/document-upload";
@@ -23,7 +26,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ButtonLink, PageHeader, Section, StatusChip, WButton } from "@/components/workspace";
 import type { AgendaItem, StructuredMinutes } from "@/lib/meeting-minutes";
 import { MEETING_CATEGORIES } from "@/lib/meetings/categories";
-import { asMinutesStatus, isFinal, MINUTES_STATUS, RSVP_LABEL, STATUS_LABEL, type Rsvp } from "@/lib/meetings/lifecycle";
+import { asMinutesStatus, isFinal, MINUTES_STATUS, needsAnswer, RSVP_LABEL, statusLabel, type Rsvp } from "@/lib/meetings/lifecycle";
 import { MEETING_COLUMNS, toMeeting, type ParticipantRow } from "@/lib/meetings/load";
 import { formatMeetingTime, utcToLocalInput } from "@/lib/meetings/time";
 import { requireProfile } from "@/lib/profile";
@@ -72,7 +75,8 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
   const mine = participants.find((p) => p.profile_id === profile.id);
   const manage = Boolean(canManage);
   const review = Boolean(canReview);
-  const st = STATUS_LABEL[meeting.status];
+  const st = statusLabel(meeting);
+  const over = needsAnswer(meeting);
   const final = isFinal(meeting.status);
   const tally = (r: Rsvp) => participants.filter((p) => p.rsvp === r);
   const notInvited = [...people.entries()].filter(([pid]) => !participants.some((p) => p.profile_id === pid));
@@ -123,11 +127,17 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
 
       {query.message ? <Alert variant="success" className="mt-4">{query.message}</Alert> : null}
       {meeting.status === "cancelled" ? (
-        <Alert variant="warning" className="mt-4">Cancelled{meeting.cancelled_reason ? `: ${meeting.cancelled_reason}` : "."}</Alert>
+        <Alert variant="warning" className="mt-4">{meeting.did_not_happen ? "This meeting didn't take place" : "Cancelled"}{meeting.cancelled_reason ? `: ${meeting.cancelled_reason}` : "."}</Alert>
       ) : null}
       {meeting.status === "draft" ? <Alert variant="warning" className="mt-4">This is a draft. Only organisers can see it, and no one has been invited yet.</Alert> : null}
 
-      {mine && !final && meeting.status !== "draft" ? (
+      {over && manage ? (
+        <Section title="Did this meeting take place?" description="Its time is over. SCOS keeps reminding you until you answer.">
+          <div className="rounded-card bg-surface p-4 shadow-card"><DidItHappen meetingId={meeting.id} title={meeting.title} /></div>
+        </Section>
+      ) : null}
+
+      {mine && !final && !over && meeting.status !== "draft" ? (
         <Section title="Can you come?" description="Your answer helps the organisers plan. You still check in on the day.">
           <div className="flex flex-wrap items-center gap-3 rounded-card bg-surface p-4 shadow-card">
             <span className="text-[0.875rem] text-ink-2">You: {RSVP_LABEL[mine.rsvp]}</span>
@@ -155,6 +165,17 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
         ) : (
           <p className="text-[0.875rem] text-ink-3">No agenda yet.</p>
         )}
+        {manage && !minutes && meeting.status !== "cancelled" ? (
+          <details className="mt-3">
+            <summary className="w-fit cursor-pointer text-[0.875rem] font-medium text-brand hover:underline">{agenda.length ? "Change the agenda" : "Write the agenda"}</summary>
+            <ActionForm action={saveAgenda} className="mt-3 grid gap-2">
+              <input type="hidden" name="meetingId" value={meeting.id} />
+              <Label htmlFor="m-agenda">One item per line</Label>
+              <Textarea id="m-agenda" name="agenda" rows={8} maxLength={4000} required defaultValue={(agenda.length ? agenda.map((a) => a.topic) : STANDARD_AGENDA).join("\n")} />
+              <div><WButton type="submit" size="sm" variant="secondary">Save the agenda</WButton></div>
+            </ActionForm>
+          </details>
+        ) : null}
       </Section>
 
       {docs?.length || (manage && meeting.status !== "cancelled") ? (
@@ -330,7 +351,7 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
                 </ActionForm>
               </div>
             ) : null}
-            {meeting.status !== "live" ? (
+            {meeting.status !== "live" && !over ? (
               <div className="rounded-card bg-surface p-4 shadow-card">
                 <p className="mb-2 text-[0.875rem] font-medium text-ink">Cancel the meeting</p>
                 <ActionForm action={cancelMeeting} className="grid gap-2">
@@ -357,7 +378,7 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
         }
       >
         {published ? (
-          <MinutesView structured={structured} summary={minutes?.summary} />
+          <MinutesView structured={structured} summary={minutes?.summary} nameOf={nameOf} />
         ) : minutes && (manage || review) ? (
           <p className="flex flex-wrap items-center gap-2 text-[0.875rem] text-ink-2">
             <StatusChip label={MINUTES_STATUS[minutesStatus].label} tone={MINUTES_STATUS[minutesStatus].tone} />

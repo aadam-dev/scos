@@ -4,7 +4,8 @@ export type MeetingStatus = (typeof MEETING_STATUSES)[number];
 
 const NEXT: Record<MeetingStatus, MeetingStatus[]> = {
   draft: ["scheduled", "cancelled"],
-  scheduled: ["draft", "open", "cancelled"],
+  // Straight to held, for a meeting nobody opened check-in for. The database allows it only once its time has come.
+  scheduled: ["draft", "open", "completed", "cancelled"],
   open: ["live", "completed", "cancelled"],
   live: ["completed"],
   completed: [],
@@ -28,6 +29,12 @@ export const STATUS_LABEL: Record<MeetingStatus, { label: string; tone: Tone }> 
   completed: { label: "Held", tone: "neutral" },
   cancelled: { label: "Cancelled", tone: "neg" },
 };
+
+/** A meeting that was due and never took place reads differently from one called off beforehand. */
+export const statusLabel = (m: { status: MeetingStatus; did_not_happen?: boolean }) => (m.did_not_happen ? ({ label: "Didn't happen", tone: "warn" } as const) : STATUS_LABEL[m.status]);
+/** Its time is over and nobody has said how it went. */
+export const needsAnswer = (m: { status: MeetingStatus; scheduled_at: string; ends_at: string | null }, now = Date.now()) =>
+  (m.status === "scheduled" || m.status === "open") && Date.parse(m.ends_at ?? new Date(Date.parse(m.scheduled_at) + 90 * 60_000).toISOString()) < now;
 
 export const RSVP_LABEL = {
   pending: "Not answered",

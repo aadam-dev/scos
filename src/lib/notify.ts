@@ -29,7 +29,9 @@ export type NotifyEvent =
       stage: "logged" | "exported" | "submitted_to_iou" | "iou_reviewed";
       note?: string | null;
     }
-  | { kind: "meeting.scheduled"; committeeId: string; meetingId: string; title: string; when: string }
+  | { kind: "meeting.regular"; committeeId: string; memberId: string; meetingId: string; title: string; when: string }
+  | { kind: "meeting.start"; committeeId: string; memberId: string; meetingId: string; title: string }
+  | { kind: "meeting.confirm"; committeeId: string; memberId: string; meetingId: string; title: string; when: string }
   | { kind: "meeting.checkin_open"; committeeId: string; meetingId: string; title: string }
   | { kind: "meeting.invited"; committeeId: string; memberId: string; meetingId: string; title: string; when: string; byName: string }
   | {
@@ -46,12 +48,14 @@ export type NotifyEvent =
   | { kind: "minutes.published"; committeeId: string; meetingId: string; title?: string }
   | { kind: "minutes.submitted"; committeeId: string; memberId: string; meetingId: string; title: string; byName: string }
   | { kind: "minutes.returned"; committeeId: string; memberId: string; meetingId: string; title: string; note: string; byName: string }
-  | { kind: "minutes.overdue"; committeeId: string; meetingId: string; title: string }
+  | { kind: "minutes.overdue"; committeeId: string; memberId: string; meetingId: string; title: string; when: string; started: boolean }
+  | { kind: "minutes.unsigned"; committeeId: string; memberId: string; meetingId: string; title: string }
   | { kind: "task.due"; committeeId: string; memberId: string; tasks: { title: string; due: string }[]; overdue: number }
   | { kind: "task.overdue_digest"; committeeId: string; count: number; examples: string[] }
   | { kind: "outreach.assigned"; committeeId: string; memberId: string; personId: string }
   | { kind: "outreach.due"; committeeId: string; memberId: string; count: number }
   | { kind: "event.published"; committeeId: string | null; eventId: string; title: string; when: string }
+  | { kind: "event.reminder"; committeeId: string | null; memberId: string; title: string; when: string; where: string }
   | { kind: "event.cancelled"; committeeId: string | null; eventId: string; title: string }
   | { kind: "semester.closed"; committeeId: string; name: string }
   | { kind: "committee.weekly"; committeeId: string; title: string; body: string }
@@ -92,8 +96,7 @@ export type NotifyEvent =
       note?: string | null;
     }
   | { kind: "finance.posted"; committeeId: string; label: string; amount: string }
-  | { kind: "finance.receipt_missing"; committeeId: string; label: string; days: number }
-  | { kind: "document.shared"; committeeId: string; memberId: string; name: string; documentId: string }
+  | { kind: "finance.receipt_missing"; committeeId: string; count: number }
   | { kind: "evidence.requested"; committeeId: string; memberId: string; title: string; activityId: string }
   | { kind: "account.role_changed"; committeeId: string; memberId: string; role: string };
 
@@ -142,16 +145,43 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         memberId: event.memberId,
       };
     }
-    case "meeting.scheduled":
+    case "meeting.regular":
       return {
         ...base,
-        audience: "committee",
+        audience: "member",
         category: "meetings",
         type: event.kind,
-        title: `Meeting scheduled: ${event.title}`,
-        body: event.when,
+        title: `In your calendar: ${event.title}`,
+        body: `${event.when}. This is your committee's regular meeting. Let them know if you can come.`,
         href: `/meetings/${event.meetingId}`,
         committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    case "meeting.start":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `It's time: ${event.title}`,
+        body: "Open check-in, so everyone who comes is counted.",
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "meeting.confirm":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `Did it take place? ${event.title}`,
+        body: `It was due on ${event.when}. Say yes and write the minutes, or say why it didn't happen.`,
+        href: `/meetings/${event.meetingId}`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
       };
     case "meeting.invited":
       return {
@@ -293,13 +323,27 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
     case "minutes.overdue":
       return {
         ...base,
-        audience: "admins",
+        audience: "member",
         category: "meetings",
         type: event.kind,
-        title: `Minutes pending: ${event.title}`,
-        body: "Publish the structured minutes so the meeting is on the record.",
+        title: `Minutes needed: ${event.title}`,
+        body: `Held on ${event.when}. ${event.started ? "They are started but not sent for sign-off." : "Mark who came, then fill in the template."}`,
         href: `/admin/meetings/${event.meetingId}/minutes`,
         committeeId: event.committeeId,
+        memberId: event.memberId,
+        priority: "high",
+      };
+    case "minutes.unsigned":
+      return {
+        ...base,
+        audience: "member",
+        category: "meetings",
+        type: event.kind,
+        title: `Minutes waiting for sign-off: ${event.title}`,
+        body: "Read them, then sign them off or send them back. Members can't see them until then.",
+        href: `/admin/meetings/${event.meetingId}/minutes`,
+        committeeId: event.committeeId,
+        memberId: event.memberId,
         priority: "high",
       };
     case "event.published":
@@ -312,6 +356,18 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         body: event.when,
         href: "/my-events",
         committeeId: event.committeeId,
+      };
+    case "event.reminder":
+      return {
+        ...base,
+        audience: "member",
+        category: "events",
+        type: event.kind,
+        title: `Coming up: ${event.title}`,
+        body: `${event.when}. ${event.where}`,
+        href: "/my-events",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
       };
     case "event.cancelled":
       return {
@@ -601,22 +657,10 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         audience: "treasurer",
         category: "finance",
         type: event.kind,
-        title: `Receipt missing: ${event.label}`,
-        body: `Posted ${event.days} days ago with no receipt attached.`,
-        href: "/finance",
+        title: `${event.count} ${event.count === 1 ? "expense has" : "expenses have"} no receipt`,
+        body: "Add a photo of each one, so the ledger can be checked.",
+        href: "/finance?show=missing",
         committeeId: event.committeeId,
-      };
-    case "document.shared":
-      return {
-        ...base,
-        audience: "member",
-        category: "documents",
-        type: event.kind,
-        title: `Shared with you: ${event.name}`,
-        body: "Open it in Documents.",
-        href: `/documents?file=${event.documentId}`,
-        committeeId: event.committeeId,
-        memberId: event.memberId,
       };
     case "evidence.requested":
       return {

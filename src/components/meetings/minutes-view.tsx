@@ -1,8 +1,9 @@
+import { shortDate } from "@/lib/dates";
 import type { StructuredMinutes } from "@/lib/meeting-minutes";
 import { parseResolutions, resolutionLabel } from "@/lib/meetings/resolutions";
 
 /** Read-only minutes. Decisions carry their resolution numbers (2.1, 2.2) as filed. */
-export function MinutesView({ structured, summary }: { structured: StructuredMinutes | null | undefined; summary?: string | null }) {
+export function MinutesView({ structured, summary, nameOf }: { structured: StructuredMinutes | null | undefined; summary?: string | null; nameOf?: (id: string) => string | null }) {
   const items = structured?.agenda_items ?? [];
   const resolutions = parseResolutions(structured);
   if (!items.length && !structured?.closing_notes) {
@@ -42,6 +43,7 @@ export function MinutesView({ structured, summary }: { structured: StructuredMin
                 <div>
                   <p className="font-medium text-ink">Action items</p>
                   <p className="whitespace-pre-wrap">{item.action_items}</p>
+                  {item.action_owner || item.action_due ? <p className="text-[0.8125rem] text-ink-3">{[item.action_owner ? nameOf?.(item.action_owner) : null, item.action_due ? `by ${shortDate(item.action_due)}` : null].filter(Boolean).join(", ")}</p> : null}
                 </div>
               ) : null}
             </div>

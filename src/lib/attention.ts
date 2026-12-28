@@ -22,6 +22,8 @@ export interface Need {
 }
 
 export interface AttentionFacts {
+  /** A meeting I run that is starting, meetings I run whose time is over with no answer, and minutes only I am down to write. */
+  myMeetings?: { starting: { id: string; title: string }[]; toConfirm: { id: string; title: string; at: string }[]; minutes: { id: string; title: string; at: string }[] };
   openMeetings: { id: string; title: string }[];
   invites: { id: string; title: string; at: string }[];
   myLogsWithoutEvidence: number;
@@ -32,6 +34,8 @@ export interface AttentionFacts {
   quizPending: boolean;
   awareness: { title: string; deadline: string | null; myEntries: number } | null;
   admin: null | {
+    /** The committee hasn't set its regular meeting day. */
+    noMeetingDay?: boolean;
     requests: number;
     logsToSend: number;
     /** Set once the last day has passed, or the semester is closed with no next one. */
@@ -45,7 +49,7 @@ export interface AttentionFacts {
   funding?: { id: string; title: string; step: "send" | "question" | "arrived" | "report"; due?: string; late?: boolean }[];
   /** My issues, or my committee's, that an officer is waiting on. */
   issuesWaiting?: { id: string; title: string }[];
-  officer: null | { issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
+  officer: null | { behind?: string[]; issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
   /** Messages from the officers or our chair that ask for something back. */
   messages?: { id: string; title: string; ask: "coming" | "confirm" | "answer"; urgent: boolean; happens_at: string | null; reply_by: string | null }[];
   /** An Awareness Month prize to choose, and prizes the chair still has to name someone for. */
@@ -68,6 +72,17 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     if (f.officer.quiet.length)
       out.push({ id: "quiet", icon: "committee", tone: "warn", title: `${plural(f.officer.quiet.length, "committee has", "committees have")} gone quiet`, reason: names(f.officer.quiet), pill: "Quiet", href: "/officer/committees", action: "See why", weight: 60 });
   }
+
+  for (const m of f.myMeetings?.starting ?? [])
+    out.push({ id: `start:${m.id}`, icon: "checkin", tone: "pos", title: m.title, reason: "It's time. Open check-in, so everyone who comes is counted.", pill: "Starting now", href: `/meetings/${m.id}`, action: "Open", weight: 99 });
+  for (const m of f.myMeetings?.toConfirm ?? [])
+    out.push({ id: `confirm:${m.id}`, icon: "meeting", tone: "warn", title: `Did it take place? ${m.title}`, reason: `It was due ${whenText(m.at, now)}. Say yes and write the minutes, or say why it didn't happen.`, pill: "To answer", href: `/meetings/${m.id}`, action: "Answer", weight: 80, at: m.at });
+  for (const m of f.myMeetings?.minutes ?? [])
+    out.push({ id: `minutes:${m.id}`, icon: "minutes", tone: "warn", title: `Minutes: ${m.title}`, reason: `Held ${whenText(m.at, now)}. You are down to write them.`, pill: "To write", href: `/admin/meetings/${m.id}/minutes`, action: "Write", weight: 75, at: m.at });
+  if (f.admin?.noMeetingDay)
+    out.push({ id: "meeting-day", icon: "meeting", tone: "brand", title: "Set when your committee meets", reason: "IOU asks for a meeting every month. Choose the day once and SCOS does the inviting and reminding.", pill: "Not set", href: "/meetings/regular", action: "Choose", weight: 73 });
+  if (f.officer?.behind?.length)
+    out.push({ id: "officer-meetings", icon: "meeting", tone: "warn", title: `${plural(f.officer.behind.length, "committee is", "committees are")} behind on meetings`, reason: names(f.officer.behind), pill: "Behind", href: "/officer/meetings?show=behind", action: "See why", weight: 58 });
 
   if (f.officer?.issues?.overdue) {
     const { urgent, overdue } = f.officer.issues;

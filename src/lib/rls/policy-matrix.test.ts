@@ -89,6 +89,11 @@ const RULES: Rule[] = [
   // Chairs' names and addresses. Not even another chair.
   { table: "committee_contacts", op: "select", allow: ["officer"] },
 
+  // When a committee meets: its chair and secretary set it, everyone in it and the officers can read it.
+  { table: "committee_meeting_plans", op: "select", allow: COMMITTEE_A_READERS },
+  { table: "committee_meeting_plans", op: "insert", when: "own row, their committee's", allow: ["chair", "secretary"] },
+  { table: "committee_meeting_plans", op: "update", when: "own row, their committee's", allow: ["chair", "secretary"] },
+
   // committee_semesters: read only. Closing, setting and reopening go through database functions.
   { table: "committee_semesters", op: "select", allow: COMMITTEE_A_READERS },
 

@@ -48,12 +48,15 @@ export async function GET(_req: Request, { params }: RouteParams) {
       : Promise.resolve({ data: null }),
   ]);
 
-  let attendeeNames: string[] = [];
+  // The register is the record; older minutes only kept the list of who was there.
+  const structuredItems = ((minutes.structured_minutes as StructuredMinutes | null)?.agenda_items ?? []);
   const attendeeIds = (minutes.attendees_present ?? []) as string[];
-  if (attendeeIds.length) {
-    const { data: profiles } = await supabase.from("profiles").select("full_name").in("id", attendeeIds);
-    attendeeNames = (profiles ?? []).map((row) => row.full_name);
-  }
+  const { data: register } = await supabase.from("attendance").select("member_id, status").eq("meeting_id", meetingId);
+  const ids = [...new Set([...attendeeIds, ...(register ?? []).map((a) => a.member_id as string), ...structuredItems.flatMap((x) => (x.action_owner ? [x.action_owner] : []))])];
+  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
+  const names = new Map((profiles ?? []).map((p) => [p.id as string, p.full_name as string]));
+  const named = (list: string[]) => list.flatMap((x) => names.get(x) ?? []).sort((a, b) => a.localeCompare(b));
+  const marked = (status: string) => (register ?? []).filter((a) => a.status === status).map((a) => a.member_id as string);
 
   const structured = (minutes.structured_minutes ?? { agenda_items: [] }) as StructuredMinutes;
 
@@ -64,7 +67,10 @@ export async function GET(_req: Request, { params }: RouteParams) {
     location: meeting.location,
     publishedAt: plainDate(minutes.published_at),
     secretaryName: secretary?.full_name ?? "Secretary",
-    attendees: attendeeNames,
+    attendees: named(attendeeIds.length ? attendeeIds : marked("present")),
+    excused: named(marked("excused")),
+    absent: named(marked("absent")),
+    nameOf: (x) => names.get(x) ?? null,
     summary: minutes.summary ?? "",
     structured,
   });

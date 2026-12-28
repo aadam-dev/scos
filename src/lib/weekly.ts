@@ -6,11 +6,14 @@ export interface WeeklyFacts {
   minutes: number;
   requests: number;
   meetings: number;
+  /** The committee hasn't set when it meets. */
+  noSchedule?: boolean;
 }
 
 /** The Monday note to a chair and secretary. Null when there is nothing worth a message. */
 export function weeklyNote(f: WeeklyFacts): { title: string; body: string } | null {
   const waiting = [
+    f.noSchedule && "no regular meeting day set",
     f.requests && `${plural(f.requests, "person", "people")} asking to join`,
     f.minutes && `${plural(f.minutes, "meeting")} without minutes`,
     f.toSend && `${plural(f.toSend, "log")} to send to IOU${f.bare ? `, ${f.bare} without evidence` : ""}`,
