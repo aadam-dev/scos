@@ -10,6 +10,18 @@ const nextConfig: NextConfig = {
     // Photos are compressed in the browser first; Vercel caps a request at about 4.5 MB.
     serverActions: { bodySizeLimit: "4mb" },
   },
+  // The first address forwards to the current one. Vercel's scheduled jobs may still call it and don't follow
+  // redirects, so /api stays; so does a sign-in already on its way back.
+  async redirects() {
+    return [
+      {
+        source: "/:path((?!api/|auth/|_next/|sw\\.js).*)",
+        has: [{ type: "host", value: "scos-ten.vercel.app" }],
+        destination: "https://scos.aadambuilds.dev/:path",
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {
