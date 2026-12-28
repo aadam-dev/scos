@@ -4,11 +4,9 @@ import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { requireAdminProfile } from "@/lib/profile";
 import { getOfficerProfile } from "@/lib/officer";
 import { dbFailure, parseDate } from "@/lib/ops";
-import { canTransition, isLate, type AwarenessReportStatus } from "@/lib/awareness-state";
-import { CURRENCY } from "@/lib/money";
+import { canTransition, type AwarenessReportStatus } from "@/lib/awareness-state";
 import type { ActionResult } from "@/lib/types";
 
 function revalidateAwareness() {
@@ -89,134 +87,6 @@ export async function openAwarenessCycle(formData: FormData): Promise<ActionResu
   return { ok: true, message: "Awareness cycle opened." };
 }
 
-/** "Title | hours" per line -> [{ title, hours }]. */
-function parseActivities(raw: string) {
-  return raw
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .slice(0, 50)
-    .map((line) => {
-      const [title, hours] = line.split("|").map((part) => part.trim());
-      const parsed = Number(hours);
-      return { title: title ?? line, hours: Number.isFinite(parsed) ? parsed : null };
-    });
-}
-
-const reportSchema = z.object({
-  cycleId: z.string().uuid(),
-  reachPeople: z.coerce.number().int().min(0).default(0),
-  fundsCollected: z.coerce.number().min(0).default(0),
-  activities: z.string().default(""),
-  lessons: z.string().trim().optional(),
-  submit: z.boolean(),
-});
-
-/**
- * Committee admin (chair/secretary): save a draft, or submit / resubmit, the committee report
- * for a cycle. RLS only allows edits while the report is draft or returned.
- */
-export async function saveAwarenessReport(formData: FormData): Promise<ActionResult> {
-  const profile = await requireAdminProfile();
-  const parsed = reportSchema.safeParse({
-    cycleId: formData.get("cycleId"),
-    reachPeople: formData.get("reachPeople") || 0,
-    fundsCollected: formData.get("fundsCollected") || 0,
-    activities: String(formData.get("activities") ?? ""),
-    lessons: formData.get("lessons") || undefined,
-    submit: formData.get("submit") === "on",
-  });
-  if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the report fields." };
-  }
-  const activities = parseActivities(parsed.data.activities);
-  if (parsed.data.submit) {
-    // Submission now goes through the report builder, where the chair signs it off.
-    return { ok: false, message: "Send the report from the Awareness report builder so the chair can sign it off." };
-  }
-  try {
-    const supabase = await createClient();
-    const { data: cycle, error: cycleError } = await supabase
-      .from("awareness_cycles")
-      .select("id, deadline")
-      .eq("id", parsed.data.cycleId)
-      .single();
-    if (cycleError || !cycle) return dbFailure(cycleError, "That cycle was not found.");
-
-    const { data: existing } = await supabase
-      .from("awareness_reports")
-      .select("id, status")
-      .eq("cycle_id", cycle.id)
-      .eq("committee_id", profile.committee_id)
-      .maybeSingle();
-
-    const current = (existing?.status ?? "draft") as AwarenessReportStatus;
-    if (current === "accepted" || current === "submitted") {
-      return { ok: false, message: `This report is already ${current} and can no longer be edited.` };
-    }
-    if (current === "returned" && !parsed.data.submit) {
-      // RLS only allows a returned report to move forward to submitted, not back to draft.
-      return { ok: false, message: "A returned report must be resubmitted. Tick submit and save again." };
-    }
-    const target: AwarenessReportStatus = parsed.data.submit ? "submitted" : "draft";
-    if (existing && current !== target && !canTransition(current, target)) {
-      return { ok: false, message: `A ${current} report cannot be changed this way.` };
-    }
-
-    const payload = {
-      cycle_id: cycle.id,
-      committee_id: profile.committee_id,
-      status: target,
-      activities,
-      reach: { people: parsed.data.reachPeople },
-      funds: { collected: parsed.data.fundsCollected, currency: CURRENCY },
-      lessons: parsed.data.lessons ?? null,
-    };
-
-    const { error } = existing
-      ? await supabase.from("awareness_reports").update(payload).eq("id", existing.id)
-      : await supabase.from("awareness_reports").insert(payload);
-    if (error) return dbFailure(error, "Could not save the report.");
-
-    if (parsed.data.submit) {
-      const { data: saved } = await supabase
-        .from("awareness_reports")
-        .select("id, committees(name)")
-        .eq("cycle_id", cycle.id)
-        .eq("committee_id", profile.committee_id)
-        .single();
-      const committee = Array.isArray(saved?.committees) ? saved?.committees[0] : saved?.committees;
-      if (saved) {
-        await notify(supabase, {
-          kind: "awareness.submitted",
-          committeeId: profile.committee_id,
-          committeeName: (committee as { name?: string } | null)?.name ?? "A committee",
-          reportId: saved.id,
-        });
-      }
-    }
-
-    revalidateAwareness();
-    const late = parsed.data.submit && cycle.deadline && isLate(cycle.deadline);
-    return {
-      ok: true,
-      message: parsed.data.submit
-        ? late
-          ? "Report submitted (after the deadline)."
-          : "Report submitted to the officers."
-        : "Draft saved.",
-    };
-  } catch {
-    return { ok: false, message: "Could not save the report right now." };
-  }
-}
-
-/** Convenience: always submit. */
-export async function submitAwarenessReport(formData: FormData): Promise<ActionResult> {
-  formData.set("submit", "on");
-  return saveAwarenessReport(formData);
-}
-
 const reviewSchema = z.object({
   reportId: z.string().uuid(),
   decision: z.enum(["accept", "return"]),
@@ -279,16 +149,6 @@ export async function reviewAwarenessReport(formData: FormData): Promise<ActionR
 
   revalidateAwareness();
   return { ok: true, message: target === "accepted" ? "Report accepted." : "Report returned to the committee." };
-}
-
-export async function returnAwarenessReport(formData: FormData): Promise<ActionResult> {
-  formData.set("decision", "return");
-  return reviewAwarenessReport(formData);
-}
-
-export async function acceptAwarenessReport(formData: FormData): Promise<ActionResult> {
-  formData.set("decision", "accept");
-  return reviewAwarenessReport(formData);
 }
 
 const nudgeSchema = z.object({ reportCommitteeId: z.string().uuid(), cycleId: z.string().uuid(), message: z.string().trim().max(500).optional() });

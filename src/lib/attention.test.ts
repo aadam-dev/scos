@@ -15,6 +15,13 @@ describe("needs you", () => {
     expect(list[1]!.id).toBe("report:r");
   });
 
+  it("puts an urgent message above ordinary work, and an invitation below it", () => {
+    const m = { ask: "coming" as const, urgent: false, happens_at: "2026-12-30T17:00:00Z", reply_by: null };
+    const list = attentionFrom({ ...none, finance: { withoutReceipt: 1 }, messages: [{ ...m, id: "a", title: "Webinar" }, { ...m, id: "b", title: "Rules change", ask: "confirm", urgent: true, happens_at: null }] }, now);
+    expect(list.map((n) => n.id)).toEqual(["message:b", "receipts", "message:a"]);
+    expect(list[0]!.pill).toBe("Urgent");
+  });
+
   it("leaves out plans that are not close, and marks late ones", () => {
     const list = attentionFrom({ ...none, plans: [{ id: "a", title: "Far", due: "2027-02-01" }, { id: "b", title: "Late", due: "2026-12-20" }] }, now);
     expect(list).toHaveLength(1);

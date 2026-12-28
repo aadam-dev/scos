@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { forgetAlerts } from "./device";
 
 /** Pages the offline worker kept for this person. Removed whenever the sign-in page shows. */
 export async function forgetOfflinePages() {
@@ -21,7 +22,9 @@ export function RegisterServiceWorker() {
   }, []);
   useEffect(() => {
     // Signed out, or the session ended: nothing from the last person stays on this device.
-    if (pathname === "/login") void forgetOfflinePages();
+    if (pathname !== "/login") return;
+    void forgetOfflinePages();
+    void forgetAlerts();
   }, [pathname]);
   return null;
 }

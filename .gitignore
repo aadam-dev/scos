@@ -41,6 +41,7 @@ yarn-error.log*
 next-env.d.ts
 
 # private: agent rules, internal docs, IDE artifacts
+.claude/
 .cursor/
 docs/
 AGENTS.md
@@ -48,8 +49,6 @@ CLAUDE.md
 
 # local supabase overrides (link your own project locally)
 supabase/.temp/
-
-# film (Remotion) — install and render outputs are local
 
 # playwright
 /test-results/

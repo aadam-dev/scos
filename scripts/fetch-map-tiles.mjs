@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const outDir = path.resolve(__dirname, "../../public/map");
+const outDir = path.resolve(__dirname, "../public/map");
 const outFile = path.join(outDir, "tiles.pmtiles");
 
 // Public demo extract (Protomaps). Replace with a self-hosted mirror in production.

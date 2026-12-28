@@ -321,6 +321,30 @@ const qrCode = exercise<{ link: string; label: string; worded: boolean; got: boo
   ),
 });
 
+const answer = exercise<{ read: boolean; reply: string | null }>({
+  screen: "Announcements",
+  initial: () => ({ read: false, reply: null }),
+  steps: [
+    { key: "read", say: "This one is urgent. Read it, then confirm.", done: (s) => s.read, auto: (s) => ({ ...s, read: true }) },
+    { key: "reply", say: "Now the invitation. Can you come?", done: (s) => s.reply !== null, auto: (s) => ({ ...s, reply: "Yes" }) },
+  ],
+  Screen: ({ s, set }) => (
+    <>
+      <Sheet title="The evidence rules change on Monday" actions={<StatusChip label={s.read ? "Confirmed" : "Urgent"} tone={s.read ? "pos" : "neg"} />}>
+        <p className="text-sm text-ink-2">From Monday, every log needs a photo or a file before it goes to IOU.</p>
+        <Spot name="read" className="w-fit">{s.read ? <p className="step-in text-sm text-ink-2">You confirmed that you&apos;ve read this.</p> : <WButton type="button" size="lg" onClick={() => set({ read: true })}>I&apos;ve read this</WButton>}</Spot>
+      </Sheet>
+      <Sheet title="Webinar: writing a strong report" actions={<StatusChip label={s.reply ? `You said ${s.reply.toLowerCase()}` : "Reply needed"} tone={s.reply ? "pos" : "warn"} />}>
+        <p className="text-sm text-ink-2">Thursday, 17:00 GMT. Forty minutes, with time for questions.</p>
+        <Spot name="reply">
+          <div role="group" aria-label="Can you come?" className="grid grid-cols-3 gap-2">{["Yes", "Maybe", "No"].map((r) => <WButton key={r} type="button" size="lg" variant={s.reply === r ? "primary" : "secondary"} aria-pressed={s.reply === r} onClick={() => set({ reply: r })}>{r}</WButton>)}</div>
+        </Spot>
+      </Sheet>
+    </>
+  ),
+});
+
 export const EXERCISES = {
+  "answer-a-message": answer,
   "make-a-qr-code": qrCode,
   "earn-your-rewards": rewards, "log-your-hours": log, "check-in": checkIn, "reply-to-an-event": reply, "get-a-certificate": certificate };

@@ -333,6 +333,36 @@ const issue = exercise<{ taken: boolean; reply: string | null; solved: boolean }
   ),
 });
 
+const REACHED = [{ name: "Accra", seen: 13, of: 14 }, { name: "Nairobi", seen: 9, of: 10 }, { name: "Cairo", seen: 2, of: 6 }];
+const message = exercise<{ kind: string | null; who: string | null; sent: boolean; reminded: boolean }>({
+  screen: "Messages",
+  initial: () => ({ kind: null, who: null, sent: false, reminded: false }),
+  steps: [
+    { key: "kind", say: "You're holding a webinar. Pick what you need back.", done: (s) => s.kind !== null, auto: (s) => ({ ...s, kind: "coming" }) },
+    { key: "who", say: "Choose who it is for.", done: (s) => s.who !== null, auto: (s) => ({ ...s, who: "everyone" }) },
+    { key: "send", say: "Send it once.", done: (s) => s.sent, auto: (s) => ({ ...s, sent: true }) },
+    { key: "remind", say: "A day has passed. Remind the people who haven't replied.", done: (s) => s.reminded, auto: (s) => ({ ...s, reminded: true }) },
+  ],
+  Screen: ({ s, set }) => {
+    const people = s.who === "leads" ? 18 : 80;
+    return s.sent ? (
+      <Sheet title="Webinar: writing a strong report" className="step-in" actions={<StatusChip label={`Sent to ${people} people`} tone="pos" />}>
+        <dl className="grid grid-cols-3 gap-4 text-sm">{[["Seen", "76%"], ["Coming", s.who === "leads" ? "9" : "38"], ["No reply yet", s.who === "leads" ? "6" : "27"]].map(([k, v]) => <div key={k}><dt className="text-xs text-ink-3">{k}</dt><dd className="num text-xl text-ink">{v}</dd></div>)}</dl>
+        <ul className="divide-y divide-line border-y border-line text-sm">{REACHED.map((c) => <li key={c.name} className="flex items-center justify-between gap-3 py-2.5"><span>{c.name}</span><span className="num text-ink-2">{c.seen} of {c.of} have seen it</span></li>)}</ul>
+        <Spot name="remind" className="w-fit">{s.reminded ? <p className="step-in text-sm text-ink-2">Only the people who hadn&apos;t replied were reminded.</p> : <WButton type="button" size="lg" onClick={() => set({ reminded: true })}>Remind the rest</WButton>}</Spot>
+      </Sheet>
+    ) : (
+      <Sheet title="Write a message">
+        <p className="text-sm text-ink-2">Webinar: writing a strong report. Thursday, 17:00 GMT.</p>
+        <Spot name="kind"><Choices name="demo-kind" legend="What do you need back?" value={s.kind} options={[{ value: "coming", label: "Yes, maybe or no" }, { value: "confirm", label: "A tick that they read it" }]} onPick={(kind) => set({ kind })} /></Spot>
+        <Spot name="who"><Choices name="demo-who" legend="Who is it for?" value={s.who} options={[{ value: "everyone", label: "Everyone, 80 people" }, { value: "leads", label: "Chairs and secretaries, 18" }]} onPick={(who) => set({ who })} /></Spot>
+        <Spot name="send" className="w-fit"><WButton type="button" size="lg" disabled={!s.kind || !s.who} onClick={() => set({ sent: true })}>{s.who ? `Send to ${people} people` : "Send"}</WButton></Spot>
+      </Sheet>
+    );
+  },
+});
+
 export const EXERCISES = {
+  "send-a-message": message,
   "decide-a-budget": decide, "answer-an-issue": issue,
   "all-rep-meeting": allRep, "compare-committees": compare, "return-a-report": giveBack, "agree-the-ranking": ranking, "read-the-audit-trail": audit, "download-the-report-pack": pack };

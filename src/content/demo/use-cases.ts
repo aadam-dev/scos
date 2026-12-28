@@ -70,6 +70,15 @@ export const USE_CASES: UseCase[] = [
     where: "Events, then My events",
   },
   {
+    slug: "answer-a-message",
+    role: "member",
+    title: "Answer the officers",
+    why: "What needs your answer is on your Home, not lost in a busy chat.",
+    minutes: 1,
+    finish: { title: "The officers have your answers", text: "You won't be reminded about these again. You can still change your reply until the webinar starts, and it is in your calendar link.", told: "The officers see that you confirmed and that you're coming." },
+    where: "Announcements",
+  },
+  {
     slug: "get-a-certificate",
     role: "member",
     title: "Get your certificate",
@@ -201,6 +210,15 @@ export const USE_CASES: UseCase[] = [
     minutes: 2,
     finish: { title: "The budget is with the officers", text: "They can approve it, lower a line or ask you a question. When the money arrives, it goes into your ledger.", told: "Every SC Officer is told, with the amount. You're told what they decide." },
     where: "Finance, then Funding",
+  },
+  {
+    slug: "send-a-message",
+    role: "officer",
+    title: "Tell every committee, and see who saw it",
+    why: "Write once instead of posting in every WhatsApp group, then remind only the people who haven't replied.",
+    minutes: 1,
+    finish: { title: "Everyone has it, and you can prove it", text: "You see who opened it and who is coming, committee by committee. SCOS also reminds people the day before a reply is due.", told: "Each person is told in SCOS, and on their phone if they switched alerts on." },
+    where: "Officer, then Messages",
   },
   {
     slug: "compare-committees",

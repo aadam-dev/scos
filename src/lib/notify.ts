@@ -2,6 +2,7 @@ import { after } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dayTime } from "@/lib/dates";
 import { sendEmailEvent } from "@/lib/email";
+import { pushReady, sendPushes } from "@/lib/push";
 
 /**
  * The notification catalogue. Every notification SCOS sends is one of these
@@ -94,7 +95,6 @@ export type NotifyEvent =
   | { kind: "finance.receipt_missing"; committeeId: string; label: string; days: number }
   | { kind: "document.shared"; committeeId: string; memberId: string; name: string; documentId: string }
   | { kind: "evidence.requested"; committeeId: string; memberId: string; title: string; activityId: string }
-  | { kind: "announcement.published"; committeeId: string | null; title: string; announcementId: string }
   | { kind: "account.role_changed"; committeeId: string; memberId: string; role: string };
 
 export type BuiltNotification = {
@@ -631,17 +631,6 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         memberId: event.memberId,
         priority: "high",
       };
-    case "announcement.published":
-      return {
-        ...base,
-        audience: event.committeeId ? "committee" : "everyone",
-        category: "announcements",
-        type: event.kind,
-        title: event.title,
-        body: event.committeeId ? "A new announcement for your committee." : "A new announcement from the IOU SC Officers.",
-        href: `/announcements#${event.announcementId}`,
-        committeeId: event.committeeId,
-      };
     case "account.role_changed":
       return {
         ...base,
@@ -684,20 +673,23 @@ export async function notify(supabase: SupabaseClient, event: NotifyEvent): Prom
   }
 
   const result = (data ?? {}) as { delivered?: number; emails?: string[] };
-  const emails = result.emails ?? [];
-  if (emails.length && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) {
-    after(async () => {
-      for (const id of emails) {
-        try {
-          await sendEmailEvent(id);
-        } catch (e) {
-          console.error("[notify] email send failed:", e instanceof Error ? e.message : e);
-        }
-      }
-    });
-  }
-
+  deliverAfter(result.emails ?? []);
   return { ok: true, delivered: result.delivered ?? 0 };
+}
+
+/** Once the page has answered: send the emails that go out right away, and alert people's phones. */
+export function deliverAfter(emails: string[]) {
+  if (pushReady()) after(async () => void (await sendPushes().catch((e) => console.error("[push]", e instanceof Error ? e.message : e))));
+  if (!emails.length || !process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) return;
+  after(async () => {
+    for (const id of emails) {
+      try {
+        await sendEmailEvent(id);
+      } catch (e) {
+        console.error("[notify] email send failed:", e instanceof Error ? e.message : e);
+      }
+    }
+  });
 }
 
 /** Tell a list of people, a few at a time, so inviting a whole committee doesn't keep the sender waiting on each one. */

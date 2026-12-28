@@ -50,7 +50,7 @@ export type AppKey =
   | "officer";
 
 /** Counts the shell shows as badges. Filled by the layout. */
-export type BadgeKey = "toReview" | "unread" | "awareness" | "requests" | "followUps" | "funding" | "officerRequests" | "officerFunding" | "rewards";
+export type BadgeKey = "messages" | "toReview" | "unread" | "awareness" | "requests" | "followUps" | "funding" | "officerRequests" | "officerFunding" | "rewards";
 
 /** What the registry needs to know about the person, derived once from the profile. */
 export interface Viewer {
@@ -211,11 +211,14 @@ export const APPS: AppDef[] = [
   {
     key: "announcements",
     label: "Announcements",
-    description: "Committee and programme-wide notices.",
+    description: "News, invitations and questions, and who has seen them.",
     icon: Megaphone,
     hue: 28,
     visible: (v) => v.active || v.officer,
-    destinations: [{ href: "/announcements", label: "Announcements", keywords: ["news", "notice"] }],
+    destinations: [
+      { href: "/announcements", label: "Announcements", exact: true, badge: "messages", keywords: ["news", "notice", "invitation", "webinar", "reply"] },
+      { href: "/announcements/new", label: "Write to the committee", group: "manage", visible: (v) => v.admin, keywords: ["announce", "tell everyone", "invite", "message"] },
+    ],
   },
   {
     key: "awareness",
@@ -292,6 +295,7 @@ export const APPS: AppDef[] = [
     destinations: [
       { href: "/officer", label: "Officer desk", exact: true, keywords: ["programme"] },
       { href: "/officer/committees", label: "Committees", keywords: ["compare", "contacts", "chair email"] },
+      { href: "/officer/messages", label: "Messages", keywords: ["announce", "send", "webinar", "reach", "seen", "remind", "whatsapp", "everyone"] },
       { href: "/officer/requests", label: "Requests", badge: "officerRequests", keywords: ["speaker", "issue", "idea", "approve", "student"] },
       { href: "/officer/funding", label: "Funding", badge: "officerFunding", keywords: ["budget", "money", "approve", "funds", "reports"] },
       { href: "/officer/all-rep", label: "All Rep meetings", keywords: ["plan", "code", "attendance"] },

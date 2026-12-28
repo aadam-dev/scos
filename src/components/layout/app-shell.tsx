@@ -8,6 +8,7 @@ import { Drawer } from "@base-ui/react/drawer";
 import { ThemeSwitcher } from "@/components/layout/theme";
 import { signOut } from "@/actions/auth";
 import { forgetOfflinePages } from "@/components/pwa/register-sw";
+import { InstallButton } from "@/components/pwa/install-button";
 import { APP_ICONS, locate, type ShellApp, type ShellDestination } from "@/lib/apps";
 import type { Locale } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
@@ -139,6 +140,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
             <nav aria-label={app ? app.label : "Pages"} className="flex-1 overflow-y-auto px-3 py-4">
               {app ? <Rows rows={app.destinations} current={destination?.href ?? null} /> : null}
             </nav>
+            <div className="px-3 pb-1"><InstallButton className="h-9 w-full rounded-control px-2.5 text-[0.8125rem] text-ink-2 hover:bg-surface hover:text-ink" /></div>
             <div className="flex items-center justify-between gap-2 px-3 pb-1">
               <LocaleSwitcher current={locale} />
               <ThemeSwitcher />
@@ -399,6 +401,7 @@ function AppDrawer({
           ))}
         </div>
         <div className="mt-4 grid gap-3 px-1">
+          <InstallButton className="h-11 justify-center rounded-full border border-line bg-surface text-sm font-medium text-ink" />
           <div className="flex items-center justify-between gap-2">
             <LocaleSwitcher current={locale} />
             <ThemeSwitcher />

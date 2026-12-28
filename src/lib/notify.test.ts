@@ -21,9 +21,7 @@ describe("notification catalogue", () => {
     expect(n.audience).toBe("admins");
   });
 
-  it("routes global announcements and events to everyone, committee ones to the committee", () => {
-    expect(buildNotification({ kind: "announcement.published", committeeId: null, title: "Eid", announcementId: "x" }).audience).toBe("everyone");
-    expect(buildNotification({ kind: "announcement.published", committeeId: "c", title: "Eid", announcementId: "x" }).audience).toBe("committee");
+  it("routes global events to everyone, committee ones to the committee", () => {
     expect(buildNotification({ kind: "event.cancelled", committeeId: null, eventId: "e", title: "Fair" }).audience).toBe("everyone");
   });
 

@@ -94,7 +94,7 @@ it("each exercise says where to find the real thing, in the menu's own words", (
   const elsewhere = ["check-in", "write-the-minutes", "score-a-report", "check-a-certificate", "find-a-committee"];
   for (const u of USE_CASES.filter((x) => !elsewhere.includes(x.slug))) {
     const [app, page] = u.where.split(", then ");
-    const found = APPS.find((a) => a.label === app)?.destinations.some((d) => d.label === page);
+    const found = APPS.find((a) => a.label === app)?.destinations.some((d) => d.label === (page ?? app));
     expect(found, `${u.slug}: ${u.where}`).toBe(true);
   }
 });

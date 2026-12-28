@@ -34,6 +34,15 @@ const FLOWS: { title: string; steps: [string, string][] }[] = [
   },
 ];
 
+/** Why messages are in SCOS: what an officer does today, and what it becomes. */
+const MESSAGES: [string, string, string][] = [
+  ["Sending", "Post the same update in one WhatsApp group after another.", "Write it once, to every committee or the ones you choose."],
+  ["Knowing it arrived", "Ask each chair whether their members saw it.", "See who opened it, committee by committee."],
+  ["Webinars and meetings", "Count thumbs-up and scroll for replies.", "People say yes, maybe or no, and SCOS keeps the count."],
+  ["Chasing", "Remind the whole group, including those who answered.", "One press reminds only the people who haven't replied."],
+  ["Urgent news", "Hope it isn't buried under other chats.", "It goes to the top of everyone's Home until they confirm they've read it."],
+];
+
 const QUESTIONS: [string, string][] = [
   ["Does SCOS approve service hours?", "No. Members claim hours, committees check the proof, and IOU decides. Certificates count only hours marked as reviewed by IOU."],
   ["Is this an IOU product?", "No. It is an independent project built for Student Committees, and its documents say so."],
@@ -41,6 +50,8 @@ const QUESTIONS: [string, string][] = [
   ["Can someone change the record?", "A log can be corrected before it is sent. Every change stays in the history, which nobody can edit. A closed semester can only be reopened by an SC Officer, with a reason."],
   ["What happens when a chair leaves?", "The record stays with the committee. The outgoing chair closes the semester, and the next one starts with everything in place."],
   ["Do judges need an account?", "No. An SC Officer sends each judge a private link. It opens only the reports they are judging, and it can be cancelled."],
+  ["Does SCOS replace our WhatsApp groups?", "Not for chatting. It takes over the messages that must not be missed: news, invitations, and questions that need an answer. You can still share a link to any message on WhatsApp."],
+  ["Will people notice a message?", "It appears on their Home and in their notifications. If they install SCOS and switch alerts on, their phone tells them too, and the SCOS icon can show how many are waiting."],
   ["Does it work on a phone?", "Yes, everything does. If you lose your connection while writing a log, it is kept on the phone and sent later."],
   ["Which languages?", "The menus have English, French and Arabic. The rest is in English for now."],
 ];
@@ -73,7 +84,27 @@ export default function DemoPage() {
         </div>
       </section>
 
-      <section aria-labelledby="flow-title" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+      <section id="messages" aria-labelledby="messages-title" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <div className="grid items-end gap-x-12 gap-y-4 lg:grid-cols-[1.25fr_0.75fr]">
+          <h2 id="messages-title" className="font-display text-[clamp(1.875rem,4vw,2.75rem)] leading-tight text-balance">Say it once, and know who saw it</h2>
+          <p className="max-w-[46ch] text-ink-2">When news is spread over many groups, nobody can tell who missed it. Officers and chairs send it from SCOS instead, and see who still needs to answer.</p>
+        </div>
+        <dl className="mt-8 border-t border-line">
+          {MESSAGES.map(([what, today, scos]) => (
+            <div key={what} className="grid gap-x-8 gap-y-2 border-b border-line py-5 md:grid-cols-[0.6fr_1fr_1fr]">
+              <dt className="font-medium">{what}</dt>
+              <dd className="text-ink-3"><span className="block text-xs">Today</span>{today}</dd>
+              <dd><span className="block text-xs text-brand">In SCOS</span>{scos}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-7 flex flex-wrap gap-2.5">
+          <Link href="/demo/send-a-message" className={buttonClass("primary", "lg", "bg-[var(--iou-deep)]! text-white!")}>Send one as an officer</Link>
+          <Link href="/demo/answer-a-message" className={buttonClass("secondary", "lg")}>Answer one as a member</Link>
+        </div>
+      </section>
+
+      <section aria-labelledby="flow-title" className="mx-auto max-w-6xl border-t border-line px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
         <h2 id="flow-title" className="font-display text-[clamp(1.875rem,4vw,2.75rem)] leading-tight text-balance">How it fits together</h2>
         <div className="mt-8 grid gap-12">
           {FLOWS.map((f) => (

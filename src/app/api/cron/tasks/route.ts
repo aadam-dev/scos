@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { notify } from "@/lib/notify";
+import { deliverAfter, notify } from "@/lib/notify";
 import { OPEN_STATUSES } from "@/lib/outreach";
 import { dueLabel, dueReminder, localDate } from "@/lib/planning/due";
 import { cronAuthorized } from "@/lib/security/compare";
@@ -113,5 +113,11 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, today, tasks: tasks.length, claimed, sent, followUps, digests });
+  // Messages that asked for a reply: one reminder, to those who haven't given it.
+  const { data: chased, error: chaseError } = await supabase.rpc("remind_due_announcements");
+  if (chaseError) console.error("[tasks] message reminders failed:", chaseError.message);
+  const messages = (chased ?? { people: 0, emails: [] }) as { people: number; emails: string[] };
+  deliverAfter(messages.emails);
+
+  return NextResponse.json({ ok: true, today, messages: messages.people, tasks: tasks.length, claimed, sent, followUps, digests });
 }

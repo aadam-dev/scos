@@ -4,7 +4,7 @@ import { daysTo, dayTime, plural, shortDate, whenText } from "@/lib/dates";
  * "Needs you": what is waiting on one person, most urgent first. Pure rules over
  * facts loaded in lib/home.ts, so the order can be tested and explained.
  */
-export type NeedIcon = "checkin" | "meeting" | "log" | "evidence" | "minutes" | "people" | "awareness" | "money" | "plan" | "learn" | "committee";
+export type NeedIcon = "checkin" | "meeting" | "log" | "evidence" | "minutes" | "people" | "awareness" | "money" | "plan" | "learn" | "committee" | "message";
 
 export interface Need {
   id: string;
@@ -46,6 +46,8 @@ export interface AttentionFacts {
   /** My issues, or my committee's, that an officer is waiting on. */
   issuesWaiting?: { id: string; title: string }[];
   officer: null | { issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
+  /** Messages from the officers or our chair that ask for something back. */
+  messages?: { id: string; title: string; ask: "coming" | "confirm" | "answer"; urgent: boolean; happens_at: string | null; reply_by: string | null }[];
   /** An Awareness Month prize to choose, and prizes the chair still has to name someone for. */
   prizes?: { choose: number; name: number };
 }
@@ -131,6 +133,24 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
   }
   for (const i of f.issuesWaiting ?? [])
     out.push({ id: `issue:${i.id}`, icon: "people", tone: "warn", title: i.title, reason: "An officer needs something from you before they can go on.", pill: "To answer", href: `/requests/${i.id}`, action: "Answer", weight: 83 });
+
+  for (const m of f.messages ?? []) {
+    const left = m.reply_by ? daysTo(m.reply_by, now) : null;
+    const say = { coming: ["Can you come? Say yes, maybe or no.", "Answer"], confirm: ["Read it, then confirm that you have.", "Read"], answer: ["They need a short answer from you.", "Answer"] }[m.ask] as [string, string];
+    out.push({
+      id: `message:${m.id}`,
+      icon: "message",
+      tone: m.urgent || (left ?? 0) < 0 ? "neg" : left !== null && left <= 1 ? "warn" : "brand",
+      title: m.title,
+      reason: say[0],
+      pill: m.urgent ? "Urgent" : m.ask === "coming" ? "Invitation" : "Reply needed",
+      due: m.reply_by ? { label: `Reply by ${shortDate(m.reply_by)}`, overdue: left! < 0 } : m.happens_at ? { label: dayTime(m.happens_at) } : undefined,
+      href: `/announcements/${m.id}`,
+      action: say[1],
+      weight: m.urgent ? 95 : left !== null && left <= 1 ? 79 : m.ask === "coming" ? 59 : 71,
+      at: m.reply_by ?? m.happens_at,
+    });
+  }
 
   if (f.finance?.withoutReceipt)
     out.push({ id: "receipts", icon: "money", tone: "warn", title: `${plural(f.finance.withoutReceipt, "expense")} without a receipt`, reason: "Add a photo of each receipt so the ledger can be checked.", pill: "Receipt missing", href: "/finance?show=missing", action: "Add", weight: 66 });

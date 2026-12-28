@@ -38,6 +38,7 @@ export const metadata: Metadata = {
   description:
     "Meetings, activity logs, planning boards, world map, and Awareness Month for IOU Student Committees.",
   manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "SCOS", statusBarStyle: "default" },
 };
 
 export default async function RootLayout({

@@ -1,3 +1,5 @@
+import { DeviceCard } from "@/components/pwa/phone-alerts";
+import { pushKey } from "@/lib/push";
 import { SEMESTER_TARGET } from "@/content/hours-guide";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -80,6 +82,8 @@ export default async function HomePage() {
           )
         }
       />
+
+      <DeviceCard pushKey={pushKey()} userId={profile.id} />
 
       <TwoColumn
         sideFirstOnMobile

@@ -23,6 +23,7 @@ const PUBLIC_PREFIXES = [
   "/map",
   "/verify",
   "/judge",
+  "/install",
 ];
 const MEMBERSHIP_PATHS = ["/membership"];
 

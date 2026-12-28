@@ -1,5 +1,7 @@
 import { Download, FileSpreadsheet } from "lucide-react";
 import { PreferencesForm } from "@/components/notifications/preferences-form";
+import { PhoneAlerts } from "@/components/pwa/phone-alerts";
+import { pushKey } from "@/lib/push";
 import { ThemeSwitcher } from "@/components/layout/theme";
 import { ProfileCalendar } from "@/components/profile-calendar";
 import { PageHeader, Section, Sections, buttonClass } from "@/components/workspace";
@@ -56,6 +58,10 @@ export default async function ProfilePage() {
           <div className="rounded-card bg-surface py-3 shadow-card">
             <PreferencesForm prefs={prefs} />
           </div>
+        </Section>
+
+        <Section id="alerts" title="On this device" description="Alerts reach you even when SCOS is closed. They follow the choices above.">
+          <PhoneAlerts pushKey={pushKey()} userId={profile.id} />
         </Section>
 
         <Section id="calendar" title="Your calendar" description="See committee meetings beside the rest of your week.">

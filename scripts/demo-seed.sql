@@ -38,6 +38,7 @@ begin
     execute format('delete from public.%I where id::text like ''d3e0%%''', t);
   end loop;
   delete from public.awareness_report_sections where report_id::text like 'd3e0%';
+  delete from public.announcement_recipients where announcement_id::text like 'd3e0%';
   delete from public.audit_log where id::text like 'd3e0%';
   delete from public.rep_attendance where meeting_id::text like 'd3e0%';
   delete from public.rep_meeting_codes where meeting_id::text like 'd3e0%';
@@ -208,12 +209,30 @@ insert into public.event_rsvps (id, event_id, profile_id, status)
 select pg_temp.did('rsvp:' || e.id || p.id), e.id, p.id, 'going' from public.events e join p on p.committee = e.committee_id
 where e.id::text like 'd3e0%' and p.platform <> 'officer' and pg_temp.r('go' || e.id || p.id) < 0.65;
 
-insert into public.announcements (id, scope, committee_id, title, body, created_by, published_at)
-select pg_temp.did('ann:' || t.k), t.scope, case when t.scope = 'committee' then (select id from c where city = 'Accra') end, t.title, t.body, (select id from p where email = t.by), now() - t.ago * interval '1 day'
+insert into public.announcements (id, scope, committee_id, title, body, created_by, published_at, ask, urgent, audience, happens_at, link, reply_by)
+select pg_temp.did('ann:' || t.k), t.scope, case when t.scope = 'committee' then (select id from c where city = 'Accra') end, t.title, t.body, (select id from p where email = t.by), now() - t.ago * interval '1 day',
+  t.ask, t.urgent, t.audience, case when t.d is not null then date_trunc('day', now()) + t.d * interval '1 day' + interval '17 hours' end, t.link, case when t.reply is not null then current_date + t.reply end
 from (values
-  (1, 'global', 'Awareness Month reports are due soon', 'Please check that every section has evidence before you submit. If you are stuck, reply to your officer early.', 'sister.noor@demo.scos.app', 2),
-  (2, 'committee', 'Open day: volunteers needed', 'We need six people to greet visitors and two to run the sign-up table. Tell Kwame if you can help.', 'kwame.boateng@demo.scos.app', 1),
-  (3, 'committee', 'Reading club moves to 10 a.m.', 'From this Saturday we start at ten so the little ones are awake.', 'kwame.boateng@demo.scos.app', 8)) t(k, scope, title, body, by, ago);
+  (1, 'global', 'Awareness Month reports are due soon', 'Please check that every section has evidence before you submit. If you are stuck, reply to your officer early.', 'sister.noor@demo.scos.app', 9, 'none', false, 'everyone', null::int, null, null::int),
+  (2, 'committee', 'Open day: volunteers needed', 'We need six people to greet visitors and two to run the sign-up table. Can you be there from nine?', 'kwame.boateng@demo.scos.app', 1, 'coming', false, 'everyone', 9, null, 6),
+  (3, 'committee', 'Reading club moves to 10 a.m.', 'From this Saturday we start at ten so the little ones are awake.', 'kwame.boateng@demo.scos.app', 8, 'none', false, 'everyone', null, null, null),
+  (4, 'global', 'Webinar: writing a strong Awareness report', 'Forty minutes on what the judges look for, with time for questions. Bring your draft if you have one.', 'sister.noor@demo.scos.app', 3, 'coming', false, 'everyone', 5, 'https://meet.example.org/scos-webinar', 4),
+  (5, 'global', 'The evidence rules change on Monday', E'From Monday, every log needs a photo or a file before it goes to IOU.\n\nIf a log has none, write the reason on it. Logs already sent are not affected.', 'sister.noor@demo.scos.app', 1, 'confirm', true, 'everyone', null, null, null),
+  (6, 'global', 'How many people came to your last event?', 'One number and one sentence is enough. It goes into the programme report.', 'sister.noor@demo.scos.app', 14, 'answer', false, 'leads', null, null, 2)) t(k, scope, title, body, by, ago, ask, urgent, audience, d, link, reply);
+
+-- Who got each one, and what they did. Livelier committees open and answer more; the four people you can sign in as still owe a reply or two.
+insert into public.announcement_recipients (announcement_id, profile_id, committee_id, opened_at, reply, note, replied_at)
+select a.id, p.id, p.committee, case when x.opened then a.published_at + (0.05 + pg_temp.r('when' || a.id || p.id)) * least(interval '2 days', now() - a.published_at) end,
+  case when x.replied then case a.ask when 'coming' then case when pg_temp.r('say' || a.id || p.id) < 0.62 then 'yes' when pg_temp.r('say' || a.id || p.id) < 0.82 then 'maybe' else 'no' end when 'confirm' then 'read' else 'answered' end end,
+  case when x.replied and a.ask = 'answer' then (array['About 40, mostly school leavers.', '65 people. We ran out of chairs.', '28. Rain kept some away.', 'Around 50, and 12 signed up.', '33 people, half of them new.'])[1 + floor(pg_temp.r('note' || a.id || p.id) * 5)::int % 5] end,
+  case when x.replied then a.published_at + (0.05 + pg_temp.r('when' || a.id || p.id)) * least(interval '2 days', now() - a.published_at) end
+from public.announcements a
+join p on p.id is distinct from a.created_by and case when a.scope = 'committee' then p.committee = a.committee_id when a.audience = 'leads' then p.role in ('chair', 'secretary') else true end
+join c on c.id = p.committee,
+  lateral (select p.email in ('kwame.boateng@demo.scos.app', 'fatima.diallo@demo.scos.app', 'amina.mensah@demo.scos.app') as signs_in) s,
+  lateral (select pg_temp.r('open' || a.id || p.id) < 0.25 + 0.7 * c.energy as opened) o,
+  lateral (select case when s.signs_in then a.ask = 'none' else o.opened end as opened, not s.signs_in and o.opened and a.ask <> 'none' and pg_temp.r('reply' || a.id || p.id) < 0.75 as replied) x
+where a.id::text like 'd3e0%';
 
 -- ── Money ────────────────────────────────────────────────────────────────────
 insert into public.finance_entries (id, committee_id, campaign, entry_type, amount, currency, note, receipt_path, created_by, created_at)
@@ -393,7 +412,7 @@ insert into public.notifications (id, recipient_id, type, title, body, href, cat
 select pg_temp.did('note:' || k), (select id from p where email = who), t, title, body, href, cat, 'normal', now() - ago * interval '1 hour', case when ago > 40 then now() - interval '20 hours' end
 from (values
   (1, 'amina.mensah@demo.scos.app', 'meeting.invited', 'You are invited: General meeting', 'Tell the organisers whether you can come.', '/meetings', 'meetings', 3),
-  (2, 'amina.mensah@demo.scos.app', 'announcement.published', 'Open day: volunteers needed', 'We need six people to greet visitors.', '/announcements', 'announcements', 26),
+  (2, 'amina.mensah@demo.scos.app', 'announcement.published', 'Open day: volunteers needed', 'Can you come? Say yes, maybe or no.', '/announcements/' || pg_temp.did('ann:2'), 'announcements', 26),
   (3, 'amina.mensah@demo.scos.app', 'minutes.published', 'Minutes are out: Executive meeting', 'Read what was decided.', '/meetings/archive', 'meetings', 50),
   (4, 'kwame.boateng@demo.scos.app', 'membership.requested', 'Abena Sarpong wants to join', 'Read their note and give them an answer.', '/admin/intake', 'membership', 5),
   (5, 'kwame.boateng@demo.scos.app', 'minutes.submitted', 'Minutes waiting for your sign-off', 'General meeting', '/admin/meetings', 'meetings', 20),

@@ -1,3 +1,4 @@
+import { InstallButton } from "@/components/pwa/install-button";
 import Link from "next/link";
 import { signIn, signInWithGoogle } from "@/actions/auth";
 import { DemoSignIn } from "@/components/auth/demo-sign-in";
@@ -68,6 +69,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               </Button>
             </form>
           </details>
+
+          <InstallButton className="mt-6 text-sm text-ink-2 hover:text-ink" label="Install SCOS on this device" />
 
           {demo ? <DemoSignIn /> : null}
         </div>

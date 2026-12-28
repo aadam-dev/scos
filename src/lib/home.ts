@@ -1,3 +1,4 @@
+import { waitingMessages } from "@/lib/announcement-data";
 import { reportDue, reportIsLate } from "@/lib/funding";
 import { isOverdue } from "@/lib/requests";
 import { OPEN_STATUSES } from "@/lib/outreach";
@@ -140,7 +141,7 @@ export async function loadHome() {
 
   type Award = { profile_id: string | null; committee_id: string; choice: string | null; part: string };
   const seesMoney = viewer.admin || viewer.treasurer;
-  const [awards, askedOfficers, rewards, ourFunding, budgets, issuesWaiting] = await Promise.all([
+  const [awards, askedOfficers, rewards, ourFunding, budgets, issuesWaiting, messages] = await Promise.all([
     rows<Award>(supabase.from("prize_awards").select("profile_id, committee_id, choice, part").eq("status", "named")),
     viewer.officer ? rows<{ id: string; kind: string; urgent: boolean; first_reply_at: string | null; created_at: string }>(supabase.from("officer_requests").select("id, kind, urgent, first_reply_at, created_at").eq("status", "open")) : none,
     viewer.officer ? rows<{ id: string }>(supabase.from("reward_claims").select("id").eq("status", "claimed")) : none,
@@ -149,6 +150,7 @@ export async function loadHome() {
       : none,
     viewer.officer ? rows<{ status: string }>(supabase.from("funding_requests").select("status").in("status", ["sent", "reported"])) : none,
     viewer.officer ? none : rows<{ id: string; title: string }>(supabase.from("officer_requests").select("id, title").eq("committee_id", committeeId).eq("status", "waiting")),
+    viewer.active ? rows<{ announcements: { id: string; title: string; ask: "coming" | "confirm" | "answer"; urgent: boolean; happens_at: string | null; reply_by: string | null } }>(waitingMessages(supabase, profile.id)) : none,
   ]);
 
   const facts: AttentionFacts = {
@@ -175,6 +177,7 @@ export async function loadHome() {
         }
       : null,
     issuesWaiting,
+    messages: messages.map((m) => m.announcements),
     funding: ourFunding.flatMap((r): NonNullable<AttentionFacts["funding"]> => {
       const day = now.slice(0, 10);
       if (r.status === "draft") return viewer.admin ? [{ id: r.id, title: r.title, step: "send" as const }] : [];

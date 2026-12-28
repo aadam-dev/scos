@@ -5,6 +5,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import { DemoBanner } from "@/components/layout/demo-banner";
 import { WorkspaceFooter } from "@/components/layout/workspace-footer";
 import { LiveRefresh } from "@/components/notifications/live-refresh";
+import { DeviceSync } from "@/components/pwa/device-sync";
+import { pushKey } from "@/lib/push";
 import { isDemoPersonaEmail } from "@/lib/demo-personas";
 import { getRequestLocale } from "@/lib/i18n/locale";
 import { buildGuide } from "@/lib/guide";
@@ -39,6 +41,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         {children}
       </AppShell>
       {profile?.id ? <LiveRefresh userId={profile.id} /> : null}
+      {profile?.id ? <DeviceSync unread={badges.unread ?? 0} userId={profile.id} pushKey={pushKey()} /> : null}
     </>
   );
 }

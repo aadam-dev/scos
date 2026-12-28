@@ -1,71 +1,68 @@
 # SCOS
 
-Student Committee Operating System — a web platform for running committee operations: meetings, attendance, activity logs, planning, and report exports.
+SCOS, the Student Committee Operating System, is where IOU Student Committees keep their work: service hours with evidence, meetings and minutes, events, visits, funding, messages and Awareness Month reports. SC Officers see every committee in one place.
 
-Built for multi-committee use with role-based access (member, secretary, chair).
+Built by Aadam ([aadambuilds.dev](https://aadambuilds.dev)) for IOU's Accra, Ghana Student Committee, and expanded for every Student Committee. It is not yet an official IOU service. SCOS never approves service hours; IOU does.
+
+- Live site: https://scos-ten.vercel.app
+- Try it without an account: https://scos-ten.vercel.app/demo
 
 ## Stack
 
-- [Next.js](https://nextjs.org/) 15 (App Router)
-- [Supabase](https://supabase.com/) (Auth, Postgres, Storage)
-- Tailwind CSS 4, [shadcn/ui](https://ui.shadcn.com/)
-- Vitest
+Next.js 16 (App Router), React 19, Supabase (sign-in, Postgres, file storage), Tailwind CSS 4, MapLibre with self-hosted map tiles, Vitest and Playwright.
 
-## Prerequisites
+> Next.js 16 differs from earlier versions. The guides for the installed version are in `node_modules/next/dist/docs/`.
 
-- Node.js 20+
-- A Supabase project (Auth with Google provider recommended for member sign-in)
+## Run it
 
-## Setup
+You need Node.js 20 or later and Docker.
 
 ```bash
 npm install
 cp .env.example .env.local
-```
-
-Fill in `.env.local` with your Supabase URL and keys, then apply migrations:
-
-```bash
-npx supabase link          # once, with your project ref
-npx supabase db push       # or: supabase migration up
-```
-
-Start the dev server:
-
-```bash
+npx supabase start
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+`npx supabase start` prints the local address and keys for `.env.local`, and applies every migration. Then open http://localhost:3000.
 
-### Auth & membership
+## Commands
 
-Configure Google OAuth in the Supabase dashboard and set redirect URLs to match `NEXT_PUBLIC_SITE_URL`. Committee chairs add member emails to the roster before first sign-in; others can submit a join request from the membership page.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
+| `npm run lint` and `npm run typecheck` | Code checks |
+| `npm run test` | Unit tests, including access rules and the map |
+| `npm run test:e2e` | Browser tests. The signed-in ones run only against a local database |
+| `npm run map:fetch` | Rebuild the map tiles |
 
-## Scripts
-
-| Command            | Description              |
-| ------------------ | ------------------------ |
-| `npm run dev`      | Development server       |
-| `npm run build`    | Production build         |
-| `npm run lint`     | ESLint                   |
-| `npm run typecheck`| TypeScript check         |
-| `npm run test`     | Vitest unit tests        |
-
-## Project layout
+## Where things are
 
 ```
-src/app/(marketing)/   Public site (landing, about, legal)
-src/app/(app)/         Authenticated application
-src/actions/           Server actions
-src/lib/               Shared logic, Supabase clients, PDF/export
-supabase/migrations/   Database schema (apply in order)
+src/app/(marketing)/   Public pages, including /demo and /install
+src/app/(app)/         Signed-in pages
+src/app/api/           Downloads, calendar links and scheduled jobs
+src/actions/           Everything a form or button can change
+src/components/        Interface, grouped by area
+src/content/           Demo exercises, academy lessons and video captions
+src/lib/               Rules and data, with their unit tests beside them
+supabase/migrations/   Database, applied in order
+supabase/tests/        Database access checks
+e2e/                   Browser tests, and a load test in e2e/load
+scripts/               Demo data, video recording, loading lists, map tiles
+public/                Icons, videos, map files and the offline worker
 ```
 
-## Deployment
+## Security
 
-Compatible with [Vercel](https://vercel.com/). Set the same environment variables as `.env.local` in the project settings. Run migrations against your production Supabase instance before promoting.
+- The database decides who can read or change each record. The screens only reflect it.
+- Secrets live in `.env.local` and in Vercel, never in this repository. `.env.example` lists the names.
+- Only names starting with `NEXT_PUBLIC_` reach the browser.
+- Real names and email addresses never go in this repository, the demo data or the videos.
 
-## License
+## Deploying
 
-Private repository. All rights reserved.
+Pushing to GitHub does not deploy. Back up the database, apply new migrations, then run `vercel deploy --prod`.
+
+All rights reserved.

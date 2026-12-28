@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarDays, Camera, ClipboardList, FileText, GraduationCap, HeartHandshake, ShieldCheck, Target, Users, Wallet } from "lucide-react";
+import { CalendarCheck, CalendarDays, Camera, ClipboardList, FileText, GraduationCap, HeartHandshake, Megaphone, ShieldCheck, Target, Users, Wallet } from "lucide-react";
 import type { ReactNode } from "react";
 import type { NeedIcon } from "@/lib/attention";
 
@@ -14,5 +14,6 @@ const ICONS: Record<NeedIcon, ReactNode> = {
   plan: <Target />,
   learn: <GraduationCap />,
   committee: <ShieldCheck />,
+  message: <Megaphone />,
 };
 export const needIcon = (key: NeedIcon) => ICONS[key];

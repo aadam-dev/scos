@@ -16,7 +16,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/calendar/[t
     console.error("[calendar]", error.message);
     return new NextResponse("Try again later", { status: 503, headers: { "Retry-After": "3600" } });
   }
-  type Row = { id: string; kind: "meeting" | "event"; title: string; about: string | null; starts_at: string; ends_at: string | null; location: string | null; join_url: string | null; cancelled: boolean };
+  type Row = { id: string; kind: "meeting" | "event" | "announcement"; title: string; about: string | null; starts_at: string; ends_at: string | null; location: string | null; join_url: string | null; cancelled: boolean };
   const items = ((data ?? []) as Row[]).map((r) => ({
     id: r.id,
     title: r.title,
@@ -24,7 +24,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/calendar/[t
     starts_at: r.starts_at,
     ends_at: r.ends_at,
     location: r.location,
-    join_url: r.join_url ?? siteUrl(r.kind === "meeting" ? `/meetings/${r.id}` : "/my-events"),
+    join_url: r.join_url ?? siteUrl(r.kind === "meeting" ? `/meetings/${r.id}` : r.kind === "announcement" ? `/announcements/${r.id}` : "/my-events"),
     status: r.cancelled ? ("cancelled" as const) : ("scheduled" as const),
   }));
   return new NextResponse(buildCalendar(items, "Student Committee"), {

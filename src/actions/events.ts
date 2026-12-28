@@ -141,16 +141,6 @@ export async function rsvpEvent(formData: FormData): Promise<ActionResult> {
   return { ok: true, message: "RSVP recorded." };
 }
 
-export async function rsvpToEvent(
-  eventId: string,
-  status: "going" | "interested" | "cancelled" = "going"
-): Promise<ActionResult> {
-  const fd = new FormData();
-  fd.set("eventId", eventId);
-  fd.set("status", status);
-  return rsvpEvent(fd);
-}
-
 export async function markAttendance(formData: FormData): Promise<ActionResult> {
   const admin = await requireAdminProfile();
   const eventId = String(formData.get("eventId") || "");

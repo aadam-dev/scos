@@ -139,11 +139,11 @@ const RULES: Rule[] = [
   },
   { table: "awareness_reports", op: "update", when: "edit officer_notes", allow: ["officer"] },
 
-  // announcements
+  // announcements: sending, opening, replying and reminding go through database functions, so nobody writes these directly. push_devices is read by the server alone.
   { table: "announcements", op: "select", when: "published global", allow: SIGNED_IN },
   { table: "announcements", op: "select", when: "published committee", allow: COMMITTEE_A_READERS },
-  { table: "announcements", op: "insert", when: "global", allow: ["officer"] },
-  { table: "announcements", op: "insert", when: "committee", allow: MANAGERS },
+  { table: "announcement_recipients", op: "select", when: "own row", allow: SIGNED_IN },
+  { table: "announcement_recipients", op: "select", when: "someone else's row", allow: MANAGERS },
 
   // finance_entries — 20261205192000_treasurer_finance.sql
   { table: "finance_entries", op: "select", allow: LEDGER_READERS },

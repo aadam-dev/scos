@@ -28,6 +28,44 @@ self.addEventListener("message", (event) => {
   if (event.data === "scos-clear") event.waitUntil(caches.delete(CACHE));
 });
 
+/* A phone alert. The number on the icon is the count of unread notifications. */
+self.addEventListener("push", (event) => {
+  let n = {};
+  try {
+    n = event.data ? event.data.json() : {};
+  } catch {
+    // Shown as a plain alert below.
+  }
+  const badge = Number(n.unread) || 0;
+  event.waitUntil(
+    Promise.all([
+      self.registration.showNotification(n.title || "SCOS", {
+        body: n.body || "",
+        tag: n.tag,
+        icon: "/brand/scos-192.png",
+        badge: "/brand/scos-badge-96.png",
+        data: { href: n.href || "/notifications" },
+      }),
+      self.navigator.setAppBadge ? self.navigator.setAppBadge(badge).catch(() => undefined) : undefined,
+    ]),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.href || "/notifications", self.location.origin);
+  // Only ever a page of SCOS.
+  const href = target.origin === self.location.origin ? target.href : self.location.origin + "/notifications";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
+      const open = windows.find((w) => "navigate" in w);
+      if (!open) return self.clients.openWindow(href);
+      await open.focus();
+      return open.navigate(href).catch(() => self.clients.openWindow(href));
+    }),
+  );
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
