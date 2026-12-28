@@ -47,7 +47,7 @@ export const USE_CASES: UseCase[] = [
     minutes: 1,
     film: "log-hours",
     finish: { title: "Your log is saved", text: "It keeps its photo with it, and SCOS adds up your hours. Your committee checks it, then sends it to IOU, who decide on the hours.", told: "Kwame, your chair, is told a new log is waiting." },
-    where: "Logbook, then Log service",
+    where: "Logbook, then Log an activity",
   },
   {
     slug: "check-in",
@@ -67,7 +67,7 @@ export const USE_CASES: UseCase[] = [
     minutes: 1,
     film: "publish-an-event",
     finish: { title: "You're going", text: "It is in your events, and in your phone's calendar if you added it. If it's cancelled, SCOS tells you." },
-    where: "Events",
+    where: "Events, then My events",
   },
   {
     slug: "get-a-certificate",
@@ -85,7 +85,7 @@ export const USE_CASES: UseCase[] = [
     why: "IOU's rewards for active members, with what is done and what is left, so nobody has to ask.",
     minutes: 1,
     finish: { title: "You've asked for it", text: "SCOS checked your meetings and hours, and your chair confirmed the rest. An SC Officer confirms it, and IOU gives the reward.", told: "The SC Officers see your request." },
-    where: "Me, then My rewards",
+    where: "Logbook, then My rewards",
   },
   {
     slug: "send-logs-to-iou",
@@ -105,7 +105,7 @@ export const USE_CASES: UseCase[] = [
     minutes: 1,
     film: "run-a-meeting",
     finish: { title: "The meeting is set", text: "On the day, open check-in and show the code on a screen.", told: "All 14 members are invited, and reminded the day before." },
-    where: "Meetings, then Schedule",
+    where: "Meetings, then Schedule a meeting",
   },
   {
     slug: "write-the-minutes",
@@ -135,7 +135,7 @@ export const USE_CASES: UseCase[] = [
     minutes: 2,
     film: "visits",
     finish: { title: "Nobody is forgotten", text: "SCOS reminds you on the follow-up date. Only the people doing the follow-up, the chair, the secretary and the outreach lead can see contact details." },
-    where: "Visits",
+    where: "Outreach, then Visits",
   },
   {
     slug: "awareness-report",
@@ -154,7 +154,7 @@ export const USE_CASES: UseCase[] = [
     why: "Speakers, funding, students' issues and ideas go to one place and get one answer, on the record.",
     minutes: 1,
     finish: { title: "Your request is with the officers", text: "Wait for the answer before you invite the speaker. It will be here, with the date and who decided.", told: "Every SC Officer is told. You're told when they answer." },
-    where: "Committee, then Requests",
+    where: "Committee, then Ask the officers",
   },
   {
     slug: "name-prize-winners",
@@ -172,7 +172,7 @@ export const USE_CASES: UseCase[] = [
     why: "The next chair starts with a complete record, not a folder of loose files.",
     minutes: 1,
     finish: { title: "The semester is closed", text: "Its logs, hours and attendance are locked, and a full record is filed. Only an SC Officer can reopen it, with a reason.", told: "The committee is told." },
-    where: "Committee, then Close the semester",
+    where: "Committee, then Semester",
   },
   {
     slug: "record-an-expense",
@@ -182,7 +182,7 @@ export const USE_CASES: UseCase[] = [
     minutes: 1,
     film: "treasurer",
     finish: { title: "The balance is up to date", text: "The receipt stays with the entry. Changes are kept in its history, so the ledger can always be explained.", told: "The chair is told about the entry." },
-    where: "Finance",
+    where: "Finance, then Ledger",
   },
   {
     slug: "compare-committees",
@@ -192,7 +192,7 @@ export const USE_CASES: UseCase[] = [
     minutes: 1,
     film: "officer-desk",
     finish: { title: "You know who to call, and why", text: "The rules are the same for everyone and written on the page. There is no hidden score." },
-    where: "Officer, then Committees",
+    where: "Officer, then Officer desk",
   },
   {
     slug: "return-a-report",
@@ -202,7 +202,7 @@ export const USE_CASES: UseCase[] = [
     minutes: 1,
     film: "awareness-report",
     finish: { title: "Returned with your note", text: "The committee can edit the report and send it again. Your note stays with it.", told: "The chair and secretary are told at once." },
-    where: "Awareness, then the committee's report",
+    where: "Awareness, then All committees",
   },
   {
     slug: "agree-the-ranking",

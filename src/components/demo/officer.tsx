@@ -258,7 +258,7 @@ const allRep = exercise<{ when: string | null; planned: boolean; open: boolean }
         {s.open ? (
           <div className="step-in grid gap-1 border-t border-line pt-4" aria-live="polite">
             <p className="text-[0.8125rem] text-ink-3">Read this code out</p>
-            <p className="num text-[2.5rem] leading-none font-light tracking-[0.12em] text-ink">4K7PXM</p>
+            <p className="num text-[2.5rem] leading-none font-light tracking-[0.12em] text-ink">4K7P XM2R</p>
             <p className="mt-2 text-sm text-ink-2">23 people from 9 committees have checked in.</p>
           </div>
         ) : null}

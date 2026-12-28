@@ -27,7 +27,7 @@ interface LogState {
 }
 
 const log = exercise<LogState>({
-  screen: "Log service",
+  screen: "Log an activity",
   initial: () => ({ title: "", titleDone: false, hours: null, note: "", photo: false, agreed: false, saved: false }),
   steps: [
     { key: "title", say: "Say what you did. Type it, or tap one of the examples.", done: (s) => s.titleDone, auto: (s) => ({ ...s, title: "Info booth after Friday prayer", titleDone: true }) },

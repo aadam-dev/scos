@@ -1,3 +1,4 @@
+import { APPS } from "@/lib/apps";
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -87,4 +88,13 @@ describe("the demo is only practice", () => {
       if (f.startsWith("/") && !f.endsWith("map/base-map.ts")) expect(readFileSync(f, "utf8"), f).not.toMatch(/^["']use server["']|\bfetch\(/m);
     }
   });
+});
+
+it("each exercise says where to find the real thing, in the menu's own words", () => {
+  const elsewhere = ["check-in", "write-the-minutes", "score-a-report", "check-a-certificate", "find-a-committee"];
+  for (const u of USE_CASES.filter((x) => !elsewhere.includes(x.slug))) {
+    const [app, page] = u.where.split(", then ");
+    const found = APPS.find((a) => a.label === app)?.destinations.some((d) => d.label === page);
+    expect(found, `${u.slug}: ${u.where}`).toBe(true);
+  }
 });
