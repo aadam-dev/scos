@@ -7,8 +7,8 @@ import { WButton } from "@/components/workspace/button";
 import { exercise, Spot } from "./engine";
 import { Choices, DemoText, SampleFile, Sheet, Suggest } from "./parts";
 
-const BEFORE = 640;
-const money = (n: number) => `GHS ${n.toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
+const BEFORE = 310;
+const money = (n: number) => `USD ${n.toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
 const amountOf = (v: string) => Number(v.replace(/[^\d.]/g, "")) || 0;
 const fine = (v: string) => amountOf(v) > 0 && amountOf(v) <= BEFORE;
 
@@ -17,7 +17,7 @@ const expense = exercise<{ what: string | null; amount: string; amountDone: bool
   initial: () => ({ what: null, amount: "", amountDone: false, receipt: false, saved: false }),
   steps: [
     { key: "what", say: "Choose what the money was spent on.", done: (s) => s.what !== null, auto: (s) => ({ ...s, what: "Printing" }) },
-    { key: "amount", say: "Type the amount.", done: (s) => s.amountDone, auto: (s) => ({ ...s, amount: "180", amountDone: true }) },
+    { key: "amount", say: "Type the amount.", done: (s) => s.amountDone, auto: (s) => ({ ...s, amount: "45", amountDone: true }) },
     { key: "receipt", say: "Add the receipt.", done: (s) => s.receipt, auto: (s) => ({ ...s, receipt: true }) },
     { key: "save", say: "Save it and watch the balance.", done: (s) => s.saved, auto: (s) => ({ ...s, saved: true }) },
   ],
@@ -38,10 +38,10 @@ const expense = exercise<{ what: string | null; amount: string; amountDone: bool
             <Choices name="demo-what" legend="Spent on" columns={3} value={s.what} options={["Printing", "Transport", "Refreshments"].map((v) => ({ value: v, label: v }))} onPick={(what) => set({ what })} />
           </Spot>
           <Spot name="amount">
-            <Field id="demo-amount" label="Amount in cedis">
-              <DemoText id="demo-amount" inputMode="decimal" value={s.amount} maxLength={8} placeholder="180" onChange={(amount) => set({ amount, amountDone: s.amountDone && fine(amount) })} onDone={() => set({ amountDone: fine(s.amount) })} />
+            <Field id="demo-amount" label="Amount in US dollars">
+              <DemoText id="demo-amount" inputMode="decimal" value={s.amount} maxLength={8} placeholder="45" onChange={(amount) => set({ amount, amountDone: s.amountDone && fine(amount) })} onDone={() => set({ amountDone: fine(s.amount) })} />
               {s.amount && amountOf(s.amount) > BEFORE ? <p role="alert" className="text-xs text-neg">That is more than the balance. Try a smaller amount.</p> : null}
-              <Suggest label="Example" items={["180"]} onPick={(amount) => set({ amount, amountDone: true })} />
+              <Suggest label="Example" items={["45"]} onPick={(amount) => set({ amount, amountDone: true })} />
             </Field>
           </Spot>
           <Spot name="receipt">

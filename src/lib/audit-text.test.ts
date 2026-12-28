@@ -61,7 +61,7 @@ describe("audit wording", () => {
   });
 
   it("says how much went into the ledger", () => {
-    expect(one({ entity_type: "finance_entries", action: "create", meta: { title: "Hall deposit", amount: 600, currency: "GHS", entry_type: "out" } }).details).toEqual(["Money out: 600.00 GHS"]);
+    expect(one({ entity_type: "finance_entries", action: "create", meta: { title: "Hall deposit", amount: 600, currency: "USD", entry_type: "out" } }).details).toEqual(["Money out: 600.00 USD"]);
   });
 
   it("keeps the reason when the database notes the same suspension", () => {

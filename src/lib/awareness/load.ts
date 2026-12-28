@@ -3,6 +3,7 @@
  * person, so RLS decides what each role sees (members their committee, officers
  * only what has been submitted to them).
  */
+import { CURRENCY } from "@/lib/money";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { EntryInput, ImageInput, ReportInput, SectionInput } from "./compose";
 import { cycleTemplate, type EntryKind, type SectionSource } from "./template";
@@ -274,7 +275,7 @@ export function toReportInput(ctx: ReportContext): ReportInput {
     funds: {
       collected: Number(funds.collected ?? 0) || 0,
       spent: Number(funds.spent ?? 0) || 0,
-      currency: (funds.currency ?? "GHS").toUpperCase(),
+      currency: (funds.currency ?? CURRENCY).toUpperCase(),
     },
     entries: ctx.entries.map((e) => toEntryInput(ctx, e)),
     sections: sectionInputs(ctx),

@@ -1,5 +1,6 @@
 "use client";
 
+import { CURRENCY_HINT } from "@/lib/money";
 import { useState } from "react";
 import { sendRequest } from "@/actions/requests";
 import { ActionForm } from "@/components/ui/action-form";
@@ -29,8 +30,7 @@ export function RequestForm({ kinds }: { kinds: RequestKind[] }) {
       <Field id="title" label="In a few words" className="sm:col-span-2"><Input id="title" name="title" required minLength={3} maxLength={160} /></Field>
       {kind === "funding" ? (
         <>
-          <Field id="amount" label="How much"><Input id="amount" name="amount" type="number" inputMode="decimal" min={0.01} step="0.01" required /></Field>
-          <Field id="currency" label="Currency"><Input id="currency" name="currency" required maxLength={3} minLength={3} placeholder="USD" className="uppercase" /></Field>
+          <Field id="amount" label="How much, USD" hint={CURRENCY_HINT} className="sm:col-span-2"><Input id="amount" name="amount" type="number" inputMode="decimal" min={0.01} step="0.01" required /></Field>
         </>
       ) : null}
       <Field id="details" label="Details" className="sm:col-span-2"><Textarea id="details" name="details" required minLength={10} maxLength={4000} rows={5} placeholder={k.placeholder} /></Field>

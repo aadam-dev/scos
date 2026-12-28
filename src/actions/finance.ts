@@ -8,12 +8,12 @@ import { requireFinanceProfile } from "@/lib/profile";
 import { storeDocument } from "@/lib/documents";
 import { dbFailure } from "@/lib/ops";
 import { checkUpload, looksLike, WRONG_CONTENT } from "@/lib/security/uploads";
+import { CURRENCY } from "@/lib/money";
 import type { ActionResult } from "@/lib/types";
 
 const financeSchema = z.object({
   entryType: z.enum(["in", "out"]),
   amount: z.coerce.number().positive("Amount must be greater than zero."),
-  currency: z.string().trim().length(3, "Use a 3-letter currency code.").transform((v) => v.toUpperCase()),
   campaign: z.string().trim().min(2, "Name the campaign or purpose."),
   note: z.string().trim().optional(),
 });
@@ -27,7 +27,6 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
   const parsed = financeSchema.safeParse({
     entryType: formData.get("entryType"),
     amount: formData.get("amount"),
-    currency: formData.get("currency") || "GHS",
     campaign: formData.get("campaign"),
     note: formData.get("note") || undefined,
   });
@@ -52,7 +51,7 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
       campaign: parsed.data.campaign,
       entry_type: parsed.data.entryType,
       amount: parsed.data.amount,
-      currency: parsed.data.currency,
+      currency: CURRENCY,
       note: parsed.data.note ?? null,
       created_by: profile.id,
     }).select("id").single();
@@ -65,7 +64,7 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
       kind: "finance.posted",
       committeeId: profile.committee_id,
       label: parsed.data.campaign,
-      amount: `${parsed.data.entryType === "in" ? "+" : "−"}${parsed.data.currency} ${parsed.data.amount.toFixed(2)}`,
+      amount: `${parsed.data.entryType === "in" ? "+" : "−"}${CURRENCY} ${parsed.data.amount.toFixed(2)}`,
     });
   } catch {
     return { ok: false, message: "Could not add the entry right now." };

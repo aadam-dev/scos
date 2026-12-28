@@ -29,7 +29,7 @@ const toneClass: Record<Tone, string> = {
 const arrows = { up: ArrowUpRight, down: ArrowDownRight, flat: ArrowRight };
 
 export interface Comparison {
-  /** "12%", "GHS 0.3M", "3 days". The arrow gives the direction, not a sign. */
+  /** "12%", "USD 0.3M", "3 days". The arrow gives the direction, not a sign. */
   delta: ReactNode;
   /** "vs target", "vs last semester". Never left out. */
   against: string;

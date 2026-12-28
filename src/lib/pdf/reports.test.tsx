@@ -11,7 +11,7 @@ const report: ServiceReportInput = {
 };
 const minutes: MeetingMinutesPdfInput = {
   committeeName: "Accra Student Committee", meetingTitle: "Eid planning", scheduledAt: "Fri, 4 Dec, 18:00", location: "Room 2", publishedAt: "5 December 2026", secretaryName: "Zaynab Ḥusayn", attendees: ["Āminah Ọlúwaṣeun", "Kwame Boateng"], summary: "",
-  structured: { agenda_items: [{ order: 1, topic: "Budget", discussion: "Opened with السلام عليكم ورحمة الله and went through the costs.", decisions: "Spend up to GHS 400." }] },
+  structured: { agenda_items: [{ order: 1, topic: "Budget", discussion: "Opened with السلام عليكم ورحمة الله and went through the costs.", decisions: "Spend up to USD 400." }] },
 };
 
 describe("committee documents", () => {
@@ -28,7 +28,7 @@ describe("committee documents", () => {
   }, 30_000);
   it("write minutes that hold Arabic without losing the words around it", async () => {
     const text = pdfText(await buildMeetingMinutesPdf(minutes));
-    for (const t of ["Openedwith", "andwentthroughthecosts.", "SpenduptoGHS400.", "ĀminahỌlúwaṣeun,KwameBoateng"]) expect(text).toContain(t);
+    for (const t of ["Openedwith", "andwentthroughthecosts.", "SpenduptoUSD400.", "ĀminahỌlúwaṣeun,KwameBoateng"]) expect(text).toContain(t);
   }, 30_000);
   it("get file names any computer accepts", () => {
     expect(fileSlug("scos-minutes", "Eid planning! Āminah")).toBe("scos-minutes-eid-planning-aminah");

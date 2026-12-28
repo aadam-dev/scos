@@ -19,7 +19,7 @@ describe("renderAwarenessReportPdf", () => {
       cycleTitle: "Awareness Month 2026",
       theme: "Know your rights",
       consentRequired: true,
-      funds: { collected: 200, spent: 150, currency: "GHS" },
+      funds: { collected: 200, spent: 150, currency: "USD" },
       sections: DEFAULT_TEMPLATE.map((s, i) => ({
         ...s,
         position: i,

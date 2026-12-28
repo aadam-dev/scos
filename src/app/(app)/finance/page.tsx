@@ -1,3 +1,5 @@
+import { Field } from "@/components/ui/field";
+import { CURRENCY, CURRENCY_HINT } from "@/lib/money";
 import { ReceiptText } from "lucide-react";
 import { addFinanceEntry, addReceipt } from "@/actions/finance";
 import { HistoryButton } from "@/components/audit/history-button";
@@ -30,7 +32,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
 
   // Totals are per currency, so a mixed ledger is never added together.
   const currencies = [...new Set(entries.map((e) => e.currency))];
-  const main = currencies[0] ?? "GHS";
+  const main = currencies.includes(CURRENCY) ? CURRENCY : (currencies[0] ?? CURRENCY);
   const sum = (list: FinanceEntry[], type: "in" | "out") => list.filter((e) => e.entry_type === type).reduce((n, e) => n + Number(e.amount), 0);
   const months = [...new Set(entries.filter((e) => e.currency === main).map((e) => e.created_at.slice(0, 7)))].sort().slice(-6);
   const withoutReceipt = entries.filter(missing);
@@ -128,16 +130,9 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
                   <option value="in">In: we received it</option>
                 </Select>
               </div>
-              <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="amount">Amount</Label>
-                  <Input id="amount" name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" required />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="currency">Currency</Label>
-                  <Input id="currency" name="currency" maxLength={3} defaultValue={main} required />
-                </div>
-              </div>
+              <Field id="amount" label="Amount, USD" hint={CURRENCY_HINT}>
+                <Input id="amount" name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" required />
+              </Field>
               <div className="grid gap-1.5">
                 <Label htmlFor="note">What was it?</Label>
                 <Input id="note" name="note" placeholder="Poster printing" />

@@ -36,7 +36,7 @@ function input(entries: EntryInput[], texts: Record<string, string> = {}): Repor
     cycleTitle: "Awareness Month 2026 (Semester 1)",
     theme: null,
     consentRequired: true,
-    funds: { collected: 200, spent: 150, currency: "GHS" },
+    funds: { collected: 200, spent: 150, currency: "USD" },
     entries,
     sections: DEFAULT_TEMPLATE.map((s, i) => ({ ...s, position: i, body: texts[s.key] ? docFromText(texts[s.key]) : {} })),
   };

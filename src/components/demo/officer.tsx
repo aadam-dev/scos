@@ -166,7 +166,7 @@ const ranking = exercise<{ closed: boolean; first: "Accra" | "Nairobi" | null; h
 
 const ENTRIES = [
   { id: "hours", area: "Logbook", where: "Accra", who: "Amina Mensah", did: "changed a log", when: "Tuesday, 14:02", from: "2 hours", to: "3 hours" },
-  { id: "money", area: "Finance", where: "Accra", who: "Fatima Diallo", did: "recorded an expense", when: "Tuesday, 11:40", from: null, to: "GHS 180.00, printing" },
+  { id: "money", area: "Finance", where: "Accra", who: "Fatima Diallo", did: "recorded an expense", when: "Tuesday, 11:40", from: null, to: "USD 45.00, printing" },
   { id: "meeting", area: "Meetings", where: "Lagos", who: "Musa Bello", did: "moved a meeting", when: "Monday, 18:15", from: "Thursday", to: "Saturday" },
 ];
 

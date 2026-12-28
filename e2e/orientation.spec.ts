@@ -83,7 +83,7 @@ test("an officer runs an All Rep meeting and a member checks in with the code", 
   const mine = member.getByRole("listitem").filter({ hasText: title });
   await mine.getByLabel("Code on the screen").fill("WRONG1");
   await mine.getByRole("button", { name: "Check in" }).click();
-  await expect(member.getByRole("alert").first()).toBeVisible({ timeout: 20_000 });
+  await expect(mine.getByText("That is not the code.")).toBeVisible({ timeout: 20_000 });
   await mine.getByLabel("Code on the screen").fill(shown.toLowerCase());
   await mine.getByRole("button", { name: "Check in" }).click();
   await expect(mine.getByText("You're checked in")).toBeVisible({ timeout: 20_000 });

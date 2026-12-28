@@ -136,9 +136,9 @@ const FILMS = {
       const p = await as(FATIMA, "/finance");
       await s(p, "The ledger shows where the money stands.", p.getByRole("heading", { name: "Where we stand" }));
       await s(p, "One entry has no receipt, and SCOS says so.", p.getByRole("link", { name: /Receipt missing/ }));
-      const amount = p.getByLabel("Amount", { exact: true });
+      const amount = p.getByLabel("Amount, USD");
       await amount.scrollIntoViewIfNeeded();
-      await amount.fill("180");
+      await amount.fill("45");
       await p.getByLabel("What was it?").fill("Printing 200 flyers");
       await s(p, "A new expense needs an amount and what it was for.", p.getByLabel("What was it?"));
       await s(p, "Add the receipt at the same time, then save.", p.getByRole("button", { name: "Add to the ledger" }));

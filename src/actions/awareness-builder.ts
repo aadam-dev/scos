@@ -21,6 +21,7 @@ import { cycleTemplate, ENTRY_KINDS } from "@/lib/awareness/template";
 import { isRichDoc, plainText } from "@/lib/awareness/richtext";
 import { canSignOff, currentCycle, isCurator, loadReportContext, openCommentCount, toReportInput, type CycleRow, type ReportRow } from "@/lib/awareness/load";
 import { finaliseSubmission } from "@/lib/awareness/submit";
+import { CURRENCY } from "@/lib/money";
 import type { ActionResult } from "@/lib/types";
 
 type Result = ActionResult & { id?: string };
@@ -444,7 +445,6 @@ const fundsSchema = z.object({
   reportId: uuid,
   collected: z.coerce.number().min(0).max(100_000_000),
   spent: z.coerce.number().min(0).max(100_000_000),
-  currency: z.string().trim().length(3).transform((v) => v.toUpperCase()),
 });
 
 export async function saveAwarenessFunds(formData: FormData): Promise<ActionResult> {
@@ -456,13 +456,12 @@ export async function saveAwarenessFunds(formData: FormData): Promise<ActionResu
     reportId: formData.get("reportId"),
     collected: formData.get("collected") || 0,
     spent: formData.get("spent") || 0,
-    currency: formData.get("currency") || "GHS",
   });
   if (!parsed.success) return { ok: false, message: "Check the amounts." };
-  const { reportId, collected, spent, currency } = parsed.data;
+  const { reportId, collected, spent } = parsed.data;
   const { data, error } = await supabase
     .from("awareness_reports")
-    .update({ funds: { collected, spent, currency } })
+    .update({ funds: { collected, spent, currency: CURRENCY } })
     .eq("id", reportId)
     .eq("committee_id", profile.committee_id)
     .select("id");

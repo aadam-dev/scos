@@ -1,3 +1,4 @@
+import { CURRENCY_HINT } from "@/lib/money";
 import { ArrowDown, ArrowUp, CheckCircle2, CircleAlert, FileDown, HeartHandshake } from "lucide-react";
 import { chairDecision, curateAwarenessEntry, ensureAwarenessReport, requestChairReview, saveAwarenessFunds } from "@/actions/awareness-builder";
 import { AwarenessLive } from "@/components/awareness/awareness-live";
@@ -229,25 +230,22 @@ function CurateButton({ id, action, label, icon }: { id: string; action: string;
   );
 }
 
-function FundsForm({ reportId, funds }: { reportId: string; funds: { fundsCollected: number; fundsSpent: number; currency: string } }) {
+function FundsForm({ reportId, funds }: { reportId: string; funds: { fundsCollected: number; fundsSpent: number } }) {
   return (
-    <ActionForm action={saveAwarenessFunds} className="grid gap-2 rounded-card border border-line p-3 sm:grid-cols-[1fr_1fr_6rem_auto] sm:items-end">
+    <ActionForm action={saveAwarenessFunds} className="grid gap-2 rounded-card border border-line p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
       <input type="hidden" name="reportId" value={reportId} />
       <label className="grid gap-1 text-[0.8125rem] text-ink-2">
-        Raised
+        Raised, USD
         <Input name="collected" type="number" min={0} step="0.01" defaultValue={funds.fundsCollected || ""} className="h-9" />
       </label>
       <label className="grid gap-1 text-[0.8125rem] text-ink-2">
-        Spent
+        Spent, USD
         <Input name="spent" type="number" min={0} step="0.01" defaultValue={funds.fundsSpent || ""} className="h-9" />
-      </label>
-      <label className="grid gap-1 text-[0.8125rem] text-ink-2">
-        Currency
-        <Input name="currency" maxLength={3} defaultValue={funds.currency} className="h-9 uppercase" />
       </label>
       <WButton size="sm" variant="secondary" type="submit">
         Save funds
       </WButton>
+      <p className="text-xs text-ink-3 sm:col-span-3">{CURRENCY_HINT}</p>
     </ActionForm>
   );
 }

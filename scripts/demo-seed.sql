@@ -175,7 +175,7 @@ select pg_temp.did('min:' || m.id), m.id, 'The team went through progress since 
   case when m.city = 'Accra' and m.i = 2 then null else m.at + interval '2 days' end, case when m.city = 'Accra' and m.i = 2 then null else m.at + interval '2 days' end, 1, '{}'::jsonb
 from m join p s on s.committee = m.committee and s.role = 'secretary' join p ch on ch.committee = m.committee and ch.role = 'chair' where m.status = 'completed' and not (m.i = 1);
 insert into public.meeting_resolutions (id, meeting_id, committee_id, agenda_order, seq, text, minutes_version)
-select pg_temp.did('res:' || m.id || n), m.id, m.committee, n, n, (array['Run the reading club every Saturday until the end of term.','Set aside GHS 600 for Awareness Month printing.','Ask three schools to host a careers talk in January.','Publish the newsletter on the first Friday of each month.','Pair every new member with a buddy for their first month.'])[1 + (m.i + n) % 5], 1
+select pg_temp.did('res:' || m.id || n), m.id, m.committee, n, n, (array['Run the reading club every Saturday until the end of term.','Set aside USD 60 for Awareness Month printing.','Ask three schools to host a careers talk in January.','Publish the newsletter on the first Friday of each month.','Pair every new member with a buddy for their first month.'])[1 + (m.i + n) % 5], 1
 from m, generate_series(1, 2) n where m.status = 'completed' and m.i between 3 and 5;
 
 -- ── Planning ─────────────────────────────────────────────────────────────────
@@ -217,7 +217,7 @@ from (values
 
 -- ── Money ────────────────────────────────────────────────────────────────────
 insert into public.finance_entries (id, committee_id, campaign, entry_type, amount, currency, note, receipt_path, created_by, created_at)
-select pg_temp.did('fin:' || t.k), (select id from c where city = 'Accra'), t.camp, t.kind, t.amt, 'GHS', t.note, null, (select id from p where email = 'fatima.diallo@demo.scos.app'), now() - t.ago * interval '1 day'
+select pg_temp.did('fin:' || t.k), (select id from c where city = 'Accra'), t.camp, t.kind, round(t.amt / 10.0, 2), 'USD', t.note, null, (select id from p where email = 'fatima.diallo@demo.scos.app'), now() - t.ago * interval '1 day'
 from (values
   (1, 'Members'' contributions', 'in', 1450, 'September collection', true, 92), (2, 'Reading club', 'out', 320, 'Books, 24 copies', true, 84), (3, 'Members'' contributions', 'in', 1280, 'October collection', true, 61),
   (4, 'Beach clean-up', 'out', 210, 'Gloves and bags', true, 55), (5, 'Food parcels', 'in', 3200, 'Donation from the mosque', true, 40), (6, 'Food parcels', 'out', 2740, 'Rice, oil, tins', true, 36),
@@ -321,7 +321,7 @@ select pg_temp.did('ask:' || t.k), p.committee, p.id, p.name, t.kind, t.title, t
   case when t.reply is not null then (select id from p where platform = 'officer') end, case when t.reply is not null then now() - t.ago * interval '1 day' + interval '26 hours' end, now() - t.ago * interval '1 day'
 from (values
   (1, 'Accra', 'chair', 'speaker', 'Speaker for our study evening', 'A lecturer from the nursing school would speak for 30 minutes about studying while working shifts. The talk is online and open to everyone.', null::numeric, null, 18, 'approved', 'Approved. Please send us the recording afterwards.', 9),
-  (2, 'Accra', 'chair', 'funding', 'Printing for the open day', '400 leaflets and two banners for the open day. The printer needs a week.', 850, 'GHS', 12, 'open', null, 2),
+  (2, 'Accra', 'chair', 'funding', 'Printing for the open day', '400 leaflets and two banners for the open day. The printer needs a week.', 85, 'USD', 12, 'open', null, 2),
   (3, 'Lagos', 'chair', 'idea', 'A shared list of radio stations', 'Three committees near us have been on local radio. A shared list of contacts would save everyone the first week of calls.', null, null, null, 'open', null, 1),
   (4, 'Nairobi', 'secretary', 'issue', 'Two students can''t open their course', 'They paid on time and still see the payment page. Both have written to support and had no answer for a week.', null, null, null, 'open', null, 3)
 ) t(k, city, role, kind, title, details, amount, cur, due, status, reply, ago) join p on p.city = t.city and p.role = t.role and p.platform <> 'officer';
@@ -363,7 +363,7 @@ from (values
   (5, 'kwame.boateng@demo.scos.app', 'minutes.submitted', 'Minutes waiting for your sign-off', 'General meeting', '/admin/meetings', 'meetings', 20),
   (6, 'sister.noor@demo.scos.app', 'awareness.submitted', 'Dakar submitted its Awareness report', 'Ready for your decision.', '/officer/awareness', 'awareness', 22),
   (7, 'sister.noor@demo.scos.app', 'awareness.submitted', 'Lagos submitted its Awareness report', 'Ready for your decision.', '/officer/awareness', 'awareness', 47),
-  (8, 'fatima.diallo@demo.scos.app', 'finance.posted', 'Hall deposit posted', 'Open day, GHS 600.00', '/finance', 'finance', 30)) v(k, who, t, title, body, href, cat, ago);
+  (8, 'fatima.diallo@demo.scos.app', 'finance.posted', 'Hall deposit posted', 'Open day, USD 60.00', '/finance', 'finance', 30)) v(k, who, t, title, body, href, cat, ago);
 
 -- ── The audit trail these records would have left ────────────────────────────
 -- The seed writes with triggers off, so it says here what people did and when.

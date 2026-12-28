@@ -1,5 +1,6 @@
 "use server";
 
+import { CURRENCY } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { notify, type NotifyEvent } from "@/lib/notify";
@@ -37,18 +38,17 @@ const requestSchema = z
     title: z.string().min(3, "Give it a short title.").max(160, "Keep the title under 160 letters."),
     details: z.string().min(10, "Say a little more, so an officer can answer.").max(4000, "Keep it under 4,000 letters."),
     amount: z.union([z.literal(""), z.coerce.number("Write the amount as a number.").positive("The amount has to be more than 0.").max(9_999_999)]),
-    currency: z.union([z.literal(""), z.string().regex(/^[A-Za-z]{3}$/, "Use a three-letter currency, such as USD.")]),
     neededBy: z.union([z.literal(""), z.iso.date()]),
   })
-  .refine((r) => r.kind !== "funding" || (r.amount !== "" && r.currency !== ""), "Say how much you need and in which currency.");
+  .refine((r) => r.kind !== "funding" || r.amount !== "", "Say how much you need.");
 
 export async function sendRequest(f: FormData): Promise<ActionResult> {
-  const input = requestSchema.safeParse({ kind: f.get("kind"), title: str(f, "title"), details: str(f, "details"), amount: str(f, "amount"), currency: str(f, "currency"), neededBy: str(f, "neededBy") });
+  const input = requestSchema.safeParse({ kind: f.get("kind"), title: str(f, "title"), details: str(f, "details"), amount: str(f, "amount"), neededBy: str(f, "neededBy") });
   if (!input.success) return { ok: false, message: input.error.issues[0]?.message ?? BAD.message };
   const profile = await requireProfile();
   const r = input.data;
   const db = await createClient();
-  const { error } = await db.rpc("send_request", { p_kind: r.kind, p_title: r.title, p_details: r.details, p_amount: r.amount === "" ? undefined : r.amount, p_currency: r.currency || undefined, p_needed_by: r.neededBy || undefined });
+  const { error } = await db.rpc("send_request", { p_kind: r.kind, p_title: r.title, p_details: r.details, p_amount: r.amount === "" ? undefined : r.amount, p_currency: r.kind === "funding" ? CURRENCY : undefined, p_needed_by: r.neededBy || undefined });
   const result = answer(error, ["/requests", "/officer/requests"], "Sent to the SC Officers. You'll be told when they answer.", "Your request couldn't be sent. Try again.");
   if (result.ok) {
     const { data: committee } = await db.from("committees").select("name").eq("id", profile.committee_id).maybeSingle();

@@ -6,12 +6,12 @@ describe("parseResolutions", () => {
     const r = parseResolutions({
       agenda_items: [
         { order: 1, topic: "Opening", decisions: "" },
-        { order: 2, topic: "Budget", decisions: "- Approve GHS 400 for the school visit\n\n2) Treasurer to report monthly\n• Defer the van hire" },
+        { order: 2, topic: "Budget", decisions: "- Approve USD 400 for the school visit\n\n2) Treasurer to report monthly\n• Defer the van hire" },
         { order: 3, topic: "AOB", decisions: "a. Next meeting on 2 Feb" },
       ],
     });
     expect(r).toEqual([
-      { agenda_order: 2, seq: 1, text: "Approve GHS 400 for the school visit" },
+      { agenda_order: 2, seq: 1, text: "Approve USD 400 for the school visit" },
       { agenda_order: 2, seq: 2, text: "Treasurer to report monthly" },
       { agenda_order: 2, seq: 3, text: "Defer the van hire" },
       { agenda_order: 3, seq: 1, text: "Next meeting on 2 Feb" },

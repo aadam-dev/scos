@@ -8,6 +8,7 @@ import { requireAdminProfile } from "@/lib/profile";
 import { getOfficerProfile } from "@/lib/officer";
 import { dbFailure, parseDate } from "@/lib/ops";
 import { canTransition, isLate, type AwarenessReportStatus } from "@/lib/awareness-state";
+import { CURRENCY } from "@/lib/money";
 import type { ActionResult } from "@/lib/types";
 
 function revalidateAwareness() {
@@ -106,7 +107,6 @@ const reportSchema = z.object({
   cycleId: z.string().uuid(),
   reachPeople: z.coerce.number().int().min(0).default(0),
   fundsCollected: z.coerce.number().min(0).default(0),
-  currency: z.string().trim().length(3).transform((v) => v.toUpperCase()).default("GHS"),
   activities: z.string().default(""),
   lessons: z.string().trim().optional(),
   submit: z.boolean(),
@@ -122,7 +122,6 @@ export async function saveAwarenessReport(formData: FormData): Promise<ActionRes
     cycleId: formData.get("cycleId"),
     reachPeople: formData.get("reachPeople") || 0,
     fundsCollected: formData.get("fundsCollected") || 0,
-    currency: formData.get("currency") || "GHS",
     activities: String(formData.get("activities") ?? ""),
     lessons: formData.get("lessons") || undefined,
     submit: formData.get("submit") === "on",
@@ -170,7 +169,7 @@ export async function saveAwarenessReport(formData: FormData): Promise<ActionRes
       status: target,
       activities,
       reach: { people: parsed.data.reachPeople },
-      funds: { collected: parsed.data.fundsCollected, currency: parsed.data.currency },
+      funds: { collected: parsed.data.fundsCollected, currency: CURRENCY },
       lessons: parsed.data.lessons ?? null,
     };
 
