@@ -8,13 +8,14 @@ import { requireFinanceProfile } from "@/lib/profile";
 import { storeDocument } from "@/lib/documents";
 import { dbFailure, guardMessage } from "@/lib/ops";
 import { checkUpload, looksLike, WRONG_CONTENT } from "@/lib/security/uploads";
-import { CURRENCY } from "@/lib/money";
+import { CURRENCY, MOST_USD, usd } from "@/lib/money";
 import { localFrom, moneyFrom, rememberRate } from "@/lib/rates";
 import type { ActionResult } from "@/lib/types";
 
 const financeSchema = z.object({
   entryType: z.enum(["in", "out"]),
-  amount: z.number("Write the amount.").positive("The amount has to come to at least one cent in dollars."),
+  amount: z.number("Write the amount.").positive("The amount has to come to at least one cent in dollars.").max(MOST_USD, `That comes to more than ${usd(MOST_USD)}. Check the amount and the rate.`),
+  on: z.union([z.literal(""), z.iso.date("Pick the day it was paid.")]),
   campaign: z.string().trim().min(2, "Name the campaign or purpose."),
   note: z.string().trim().optional(),
   fundingLine: z.uuid().optional(),
@@ -32,6 +33,7 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
   const parsed = financeSchema.safeParse({
     entryType: formData.get("entryType"),
     amount: money?.usd,
+    on: String(formData.get("on") ?? ""),
     campaign: formData.get("campaign"),
     note: formData.get("note") || undefined,
     fundingLine: (formData.get("entryType") === "out" && formData.get("fundingLine")) || undefined,
@@ -39,6 +41,10 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the entry fields." };
   }
+
+  // Noon keeps the day the same in every time zone. Somewhere it may already be tomorrow.
+  const day = parsed.data.on ? Date.parse(`${parsed.data.on}T12:00:00Z`) : Date.now();
+  if (day > Date.now() + 36 * 3_600_000) return { ok: false, message: "That day hasn't come yet. Pick the day it was paid." };
 
   const receipt = formData.get("receipt");
   const hasReceipt = receipt instanceof File && receipt.size > 0;
@@ -71,6 +77,7 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
       funding_line_id: parsed.data.fundingLine ?? null,
       note: parsed.data.note ?? null,
       created_by: profile.id,
+      created_at: new Date(Math.min(day, Date.now())).toISOString(),
     }).select("id").single();
     if (error?.code === "P0001") return { ok: false, message: guardMessage(error, "Could not add the entry.") };
     if (error || !entry) return dbFailure(error, "Could not add the entry.");
@@ -93,6 +100,19 @@ export async function addFinanceEntry(formData: FormData): Promise<ActionResult>
   revalidatePath("/funding", "layout");
   revalidatePath("/dashboard");
   return { ok: true, message: receiptProblem ? `Entry added, but not its receipt: ${receiptProblem}` : "Entry added to the ledger." };
+}
+
+/** Take a wrong entry out. The history keeps it, with the reason. */
+export async function removeFinanceEntry(formData: FormData): Promise<ActionResult> {
+  await requireFinanceProfile();
+  const id = z.uuid().safeParse(formData.get("entryId"));
+  if (!id.success) return { ok: false, message: "Reload the page and try again." };
+  const { error } = await (await createClient()).rpc("remove_finance_entry", { p_id: id.data, p_reason: String(formData.get("reason") ?? "").slice(0, 500) });
+  if (error) return error.code === "P0001" || error.code === "42501" ? { ok: false, message: guardMessage(error, "It couldn't be taken out.") } : dbFailure(error, "It couldn't be taken out. Try again.");
+  revalidatePath("/finance");
+  revalidatePath("/funding", "layout");
+  revalidatePath("/dashboard");
+  return { ok: true, message: "Taken out of the ledger." };
 }
 
 /** Attach a receipt to an entry already in the ledger. */

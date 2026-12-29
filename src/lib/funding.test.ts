@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { givenIn, halfLabel, halfOf, nextHalf, reportDue, reportIsLate } from "@/lib/funding";
 
-const r = (status: "approved" | "closed" | "declined" | "sent" | "received", approved: number | null, returned = 0, half_year = "2027-S1") => ({ status, approved, returned, half_year });
+const r = (status: "approved" | "closed" | "declined" | "sent" | "received", approved: number | null, returned = 0, half_year = "2027-S1", received_amount: number | null = null) => ({ status, approved, returned, half_year, received_amount });
 
 describe("funding", () => {
+  it("frees what never arrived, once the request is finished", () => {
+    expect(givenIn([r("closed", 200, 20, "2027-S1", 150)], "2027-S1")).toBe(130);
+    expect(givenIn([r("received", 200, 0, "2027-S1", 150)], "2027-S1")).toBe(200);
+  });
   it("counts approvals in the half-year and gives back what was returned", () => {
     expect(givenIn([r("approved", 100), r("closed", 50, 12.5), r("declined", null), r("sent", null), r("approved", 40, 0, "2026-S2")], "2027-S1")).toBe(137.5);
   });

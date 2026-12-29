@@ -3,7 +3,7 @@
 import { attempt } from "@/lib/attempt";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { saveBudget } from "@/actions/funding";
 import { CurrencySelect, RateField } from "@/components/money/money-fields";
 import { Field } from "@/components/ui/field";
@@ -11,11 +11,13 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { WButton } from "@/components/workspace/button";
 import { Section } from "@/components/workspace/section";
-import { CURRENCY, toUsd, usd, type Rate } from "@/lib/money";
+import { CURRENCY, toUsd, typedNumber, usd, type Rate } from "@/lib/money";
 
 interface Line { key: number; item: string; quantity: string; cost: string }
 export interface BudgetStart {
   id: string | null;
+  /** The version being changed, so a newer one is never written over. */
+  seen: string | null;
   title: string; programme_on: string; place: string; audience: string; goal: string; needed_by: string;
   price_currency: string; rate: string; own_share: string;
   lines: { item: string; quantity: string; cost: string }[];
@@ -25,6 +27,15 @@ export interface BudgetStart {
 export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rates: Rate[]; today: string }) {
   const router = useRouter();
   const [pending, begin] = useTransition();
+  const [seen] = useState(start.seen);
+  const unsaved = useRef(false);
+  useEffect(() => {
+    const ask = (e: BeforeUnloadEvent) => {
+      if (unsaved.current) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, []);
   const [problem, setProblem] = useState<string | null>(null);
   const nextKey = useRef(start.lines.length || 2);
   const table = useRef<HTMLDivElement>(null);
@@ -34,10 +45,10 @@ export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rate
   const [share, setShare] = useState(start.own_share);
 
   const local = currency !== CURRENCY;
-  const perUsd = local ? Number(rate) : 1;
-  const dollars = (l: Line) => toUsd(Number(l.quantity) * Number(l.cost), perUsd) ?? 0;
+  const perUsd = local ? typedNumber(rate) : 1;
+  const dollars = (l: Line) => toUsd(typedNumber(l.quantity) * typedNumber(l.cost), perUsd) ?? 0;
   const total = Math.round(lines.reduce((n, l) => n + dollars(l), 0) * 100) / 100;
-  const asked = Math.max(0, Math.round((total - (Number(share) || 0)) * 100) / 100);
+  const asked = Math.max(0, Math.round((total - (typedNumber(share) || 0)) * 100) / 100);
   const used = lines.filter((l) => l.item.trim() || l.cost);
   const change = (key: number, part: Partial<Line>) => setLines(lines.map((l) => (l.key === key ? { ...l, ...part } : l)));
   const add = () => {
@@ -57,16 +68,19 @@ export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rate
     begin(async () => {
       const result = await attempt<Awaited<ReturnType<typeof saveBudget>>>(() => saveBudget({
         id: start.id, title: text("title"), programme_on: text("programme_on"), place: text("place"), audience: text("audience"), goal: text("goal"), needed_by: text("needed_by"),
-        price_currency: currency, rate: perUsd, own_share: Number(share) || 0,
-        lines: used.map((l) => ({ item: l.item, quantity: Number(l.quantity), unit_cost: Number(l.cost) })),
+        price_currency: currency, rate: perUsd, seen, own_share: share.trim() ? typedNumber(share) : 0,
+        lines: used.map((l) => ({ item: l.item, quantity: typedNumber(l.quantity), unit_cost: typedNumber(l.cost) })),
       }));
-      if (result.ok && "id" in result && result.id) router.push(`/funding/${result.id}`);
+      if (result.ok && "id" in result && result.id) {
+        unsaved.current = false;
+        router.push(`/funding/${result.id}`);
+      }
       else setProblem(result.message);
     });
   }
 
   return (
-    <form onSubmit={save}>
+    <form onSubmit={save} onChange={() => { unsaved.current = true; }}>
       <Section id="programme" index={1} title="The programme">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="title" label="Name of the programme" className="sm:col-span-2"><Input id="title" name="title" required minLength={3} maxLength={160} defaultValue={start.title} placeholder="Open day at the community hall" /></Field>
@@ -88,8 +102,8 @@ export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rate
           {lines.map((l, i) => (
             <div key={l.key} data-line className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem] items-center gap-2 rounded-control border border-line p-2.5 sm:grid-cols-[minmax(0,1fr)_5.5rem_8rem_7rem_2.25rem] sm:border-0 sm:p-0">
               <Input aria-label={`Line ${i + 1}: item`} value={l.item} maxLength={160} placeholder={["Hall hire", "Flyers", "Refreshments"][i] ?? "Item"} onChange={(e) => change(l.key, { item: e.target.value })} className="col-span-3 sm:col-span-1" />
-              <Input aria-label={`Line ${i + 1}: how many`} type="number" inputMode="decimal" min="0.01" step="0.01" value={l.quantity} onChange={(e) => change(l.key, { quantity: e.target.value })} />
-              <Input aria-label={`Line ${i + 1}: price each, ${currency}`} type="number" inputMode="decimal" min="0.01" step="0.01" placeholder="Price each" value={l.cost} onChange={(e) => change(l.key, { cost: e.target.value })} className="col-span-2 sm:col-span-1" />
+              <Input aria-label={`Line ${i + 1}: how many`} inputMode="decimal" autoComplete="off" value={l.quantity} onChange={(e) => change(l.key, { quantity: e.target.value })} />
+              <Input aria-label={`Line ${i + 1}: price each, ${currency}`} inputMode="decimal" autoComplete="off" placeholder="Price each" value={l.cost} onChange={(e) => change(l.key, { cost: e.target.value })} className="col-span-2 sm:col-span-1" />
               <span className="num col-span-2 text-sm text-ink sm:col-span-1 sm:text-right"><span className="text-ink-3 sm:hidden">USD </span>{dollars(l).toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               <button type="button" aria-label={`Remove line ${i + 1}`} disabled={lines.length === 1} onClick={() => setLines(lines.filter((x) => x.key !== l.key))} className="press grid size-9 place-items-center justify-self-end rounded-full text-ink-3 hover:bg-surface-2 hover:text-neg disabled:opacity-30"><Trash2 className="size-4" aria-hidden /></button>
             </div>
@@ -97,7 +111,7 @@ export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rate
           <WButton type="button" variant="secondary" size="sm" className="justify-self-start" disabled={lines.length >= 40} onClick={add}><Plus aria-hidden /> Add a line</WButton>
         </div>
         <div className="grid items-end gap-4 border-t border-line pt-4 sm:grid-cols-2">
-          <Field id="own_share" label="What your committee will pay itself, USD" hint="Leave it empty if you are asking for all of it."><Input id="own_share" type="number" inputMode="decimal" min="0" step="0.01" value={share} onChange={(e) => setShare(e.target.value)} /></Field>
+          <Field id="own_share" label="What your committee will pay itself, USD" hint="Leave it empty if you are asking for all of it."><Input id="own_share" inputMode="decimal" autoComplete="off" value={share} onChange={(e) => setShare(e.target.value)} /></Field>
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm sm:justify-self-end" aria-live="polite">
             <dt className="text-ink-2">Whole budget</dt><dd className="num text-right text-ink">{usd(total)}</dd>
             <dt className="text-ink-2">You ask IOU for</dt><dd className="num text-right text-[1.375rem] tracking-[-0.02em] text-ink">{usd(asked)}</dd>

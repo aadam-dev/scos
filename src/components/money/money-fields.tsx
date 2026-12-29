@@ -5,7 +5,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { shortDate } from "@/lib/dates";
-import { CURRENCY, currencyChoices, rateIsOld, toUsd, usd, type Rate } from "@/lib/money";
+import { CURRENCY, currencyChoices, rateIsOld, toUsd, typedNumber, usd, type Rate } from "@/lib/money";
 import { useFormReset } from "@/components/money/use-form-reset";
 import { cn } from "@/lib/utils";
 
@@ -24,20 +24,23 @@ export function CurrencySelect({ id, value, onChange, rates }: { id: string; val
 /** "1 USD = [15.2] GHS", with a reminder to check it. */
 export function RateField({ id, currency, value, onChange, rates }: { id: string; currency: string; value: string; onChange: (rate: string) => void; rates: Rate[] }) {
   const saved = rates.find((r) => r.currency === currency);
-  const unchanged = saved && Number(value) === Number(saved.per_usd);
+  const typed = typedNumber(value);
+  const unchanged = saved && typed === Number(saved.per_usd);
+  const far = saved && typed > 0 && (typed > saved.per_usd * 3 || typed < saved.per_usd / 3);
   const old = unchanged && rateIsOld(saved);
   return (
     <Field
       id={id}
       label={`How many ${currency} is 1 USD?`}
       hint={
-        <span className={old ? "text-warn" : undefined}>
+        <span className={old || far ? "text-warn" : undefined}>
+          {far ? `Last time it was ${Number(saved.per_usd)}. Is this right? ` : ""}
           {unchanged ? `Your committee's rate from ${shortDate(saved.checked_on)}. ` : ""}
           Make sure the rate is current before you save.
         </span>
       }
     >
-      <Input id={id} type="number" inputMode="decimal" min="0.000001" step="any" required value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input id={id} inputMode="decimal" autoComplete="off" required value={value} onChange={(e) => onChange(e.target.value)} />
     </Field>
   );
 }
@@ -74,10 +77,10 @@ export function MoneyFields({ fields, rates, className }: { fields: { name: stri
       {local ? <RateField id={`${uid}-rate`} currency={currency} value={rate} onChange={setRate} rates={rates} /> : null}
       <div className={cn("grid gap-4", fields.length > 1 && "sm:grid-cols-2")}>
         {fields.map((f) => {
-          const dollars = local ? toUsd(Number(typed[f.name]), Number(rate)) : null;
+          const dollars = local ? toUsd(typedNumber(typed[f.name]), typedNumber(rate)) : null;
           return (
             <Field key={f.name} id={f.name} label={`${f.label}, ${currency}`} hint={local ? <output htmlFor={`${f.name} ${uid}-rate`} className="num text-[0.875rem] font-medium text-ink">{dollars === null ? "The dollar amount appears here" : `= ${usd(dollars)}`}</output> : undefined}>
-              <Input id={f.name} name={local ? `${f.name}Local` : f.name} type="number" inputMode="decimal" step="0.01" min={f.required ? "0.01" : "0"} required={f.required} value={typed[f.name]} onChange={(e) => setTyped({ ...typed, [f.name]: e.target.value })} />
+              <Input id={f.name} name={local ? `${f.name}Local` : f.name} inputMode="decimal" autoComplete="off" required={f.required} value={typed[f.name]} onChange={(e) => setTyped({ ...typed, [f.name]: e.target.value })} />
               {local ? <input type="hidden" name={f.name} value={dollars ?? ""} /> : null}
             </Field>
           );

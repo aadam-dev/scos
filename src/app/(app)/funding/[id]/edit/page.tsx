@@ -19,7 +19,7 @@ export default async function EditBudgetPage({ params }: PageProps<"/funding/[id
       <BudgetEditor
         rates={rates}
         today={new Date().toISOString().slice(0, 10)}
-        start={{ id, title: r.title, programme_on: r.programme_on, place: r.place, audience: r.audience, goal: r.goal, needed_by: r.needed_by ?? "", price_currency: r.price_currency, rate: String(r.rate), own_share: r.own_share ? String(r.own_share) : "", lines: lines.map((l) => ({ item: l.item, quantity: String(l.quantity), cost: String(l.unit_cost) })) }}
+        start={{ id, seen: r.updated_at, title: r.title, programme_on: r.programme_on, place: r.place, audience: r.audience, goal: r.goal, needed_by: r.needed_by ?? "", price_currency: r.price_currency, rate: String(r.rate), own_share: r.own_share ? String(r.own_share) : "", lines: lines.map((l) => ({ item: l.item, quantity: String(l.quantity), cost: String(l.unit_cost) })) }}
       />
     </>
   );

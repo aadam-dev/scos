@@ -21,8 +21,9 @@ import { cycleTemplate, ENTRY_KINDS } from "@/lib/awareness/template";
 import { isRichDoc, plainText } from "@/lib/awareness/richtext";
 import { canSignOff, currentCycle, isCurator, loadReportContext, NOBODY_TO_SIGN, someoneElseSigns, openCommentCount, toReportInput, type CycleRow, type ReportRow } from "@/lib/awareness/load";
 import { finaliseSubmission } from "@/lib/awareness/submit";
-import { CURRENCY } from "@/lib/money";
-import { localFrom, moneyFrom, rememberRate } from "@/lib/rates";
+import { MOST_USD } from "@/lib/money";
+import { guardMessage } from "@/lib/ops";
+import { localFrom, moneyFrom, rememberRate, type Local } from "@/lib/rates";
 import type { ActionResult } from "@/lib/types";
 
 type Result = ActionResult & { id?: string };
@@ -444,9 +445,12 @@ export async function saveAwarenessSection(sectionId: string, bodyJson: string, 
 
 const fundsSchema = z.object({
   reportId: uuid,
-  collected: z.coerce.number().min(0).max(100_000_000),
-  spent: z.coerce.number().min(0).max(100_000_000),
+  collected: z.number().min(0).max(MOST_USD),
+  spent: z.number().min(0).max(MOST_USD),
 });
+
+/** Left empty means nothing. Anything else has to be a number. */
+const fundsOf = (f: FormData, name: string, local: Local | null) => (String(f.get(local ? `${name}Local` : name) ?? "").trim() ? (moneyFrom(f, name, local)?.usd ?? Number.NaN) : 0);
 
 export async function saveAwarenessFunds(formData: FormData): Promise<ActionResult> {
   const { profile, supabase } = await viewer();
@@ -457,18 +461,13 @@ export async function saveAwarenessFunds(formData: FormData): Promise<ActionResu
   if (local === false) return { ok: false, message: "Fill in the exchange rate." };
   const parsed = fundsSchema.safeParse({
     reportId: formData.get("reportId"),
-    collected: moneyFrom(formData, "collected", local)?.usd ?? 0,
-    spent: moneyFrom(formData, "spent", local)?.usd ?? 0,
+    collected: fundsOf(formData, "collected", local),
+    spent: fundsOf(formData, "spent", local),
   });
   if (!parsed.success) return { ok: false, message: "Check the amounts." };
   const { reportId, collected, spent } = parsed.data;
-  const { data, error } = await supabase
-    .from("awareness_reports")
-    .update({ funds: { collected, spent, currency: CURRENCY } })
-    .eq("id", reportId)
-    .eq("committee_id", profile.committee_id)
-    .select("id");
-  if (error || !data?.length) return { ok: false, message: "Couldn't save the funds. Only the chair or secretary can edit the report record." };
+  const { error } = await supabase.rpc("save_awareness_funds", { p_report: reportId, p_collected: collected, p_spent: spent });
+  if (error) return { ok: false, message: guardMessage(error, "The funds couldn't be saved. Try again.") };
   await rememberRate(supabase, local);
   refresh();
   return { ok: true, message: "Funds saved." };

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ButtonLink, PageHeader, Section, StatusChip, WButton } from "@/components/workspace";
 import { longDate, plural } from "@/lib/dates";
-import { givenIn, halfLabel, officerStatus, reportIsLate } from "@/lib/funding";
+import { arrived, givenIn, halfLabel, officerStatus, reportIsLate, taken } from "@/lib/funding";
 import { fundingList, fundingRecord } from "@/lib/funding-data";
 import { usd } from "@/lib/money";
 import { requireOfficerProfile } from "@/lib/officer";
@@ -30,9 +30,10 @@ export default async function OfficerFundingRequestPage({ params }: PageProps<"/
   const late = list.filter((x) => x.committee_id === r.committee_id && x.id !== r.id && reportIsLate(x));
   const own = officer.id === r.author_id || officer.id === r.sent_by;
   const name = (r.committees?.name ?? "the committee").replace(/ Student Committee$/, "");
+  const got = arrived(r);
   const spent = spending.reduce((n, s) => n + s.amount, 0);
-  const over = Math.max(0, Math.round(((r.approved ?? 0) - spent) * 100) / 100);
-  const hidden = <input type="hidden" name="requestId" value={id} />;
+  const over = Math.max(0, Math.round((got - spent) * 100) / 100);
+  const hidden = <><input type="hidden" name="requestId" value={id} /><input type="hidden" name="seen" value={r.updated_at} /></>;
 
   let next: ReactNode = null;
   if (own && ["sent", "reported"].includes(r.status)) next = <Section id="next" title="Another officer decides" description="You wrote or sent this one yourself." ><p className="text-sm text-ink-2">Ask a colleague to open it.</p></Section>;
@@ -40,15 +41,15 @@ export default async function OfficerFundingRequestPage({ params }: PageProps<"/
     next = (
       <Section id="next" title="Your decision" description={r.needed_by ? `They need an answer by ${longDate(r.needed_by)}.` : undefined}>
         {left === null ? <p role="note" className="rounded-control bg-warn-tint px-3 py-2.5 text-sm text-ink">{`Set the funds for ${halfLabel(r.half_year)} before you approve. `}<ButtonLink href={`/officer/funding?half=${r.half_year}`} size="sm" variant="secondary" className="mt-2">Set the funds</ButtonLink></p> : null}
-        <DecisionForm requestId={id} lines={lines} ownShare={r.own_share} asked={r.asked} left={left} half={halfLabel(r.half_year)} />
+        <DecisionForm key={r.updated_at} requestId={id} seen={r.updated_at} lines={lines} ownShare={r.own_share} asked={r.asked} left={left} half={halfLabel(r.half_year)} />
       </Section>
     );
   else if (r.status === "reported")
     next = (
-      <Section id="next" title="Check the report" description={`${usd(spent)} spent of ${usd(r.approved ?? 0)} approved.`}>
+      <Section id="next" title="Check the report" description={`${usd(spent)} spent of ${usd(got)} that arrived.${got < (r.approved ?? 0) ? ` ${usd(r.approved ?? 0)} was approved.` : ""}`}>
         <ActionForm action={reviewFundingReport} className="grid gap-3">
           {hidden}
-          {over ? <Field id="returned" label="Sent back to IOU, USD" hint={`${usd(over)} was left over. What comes back can be given again.`} className="sm:max-w-72"><Input id="returned" name="returned" type="number" inputMode="decimal" min="0" max={over} step="0.01" defaultValue={over} /></Field> : null}
+          {over ? <Field id="returned" label="Sent back to IOU, USD" hint={`${usd(over)} was left over. What comes back can be given again.`} className="sm:max-w-72"><Input id="returned" name="returned" inputMode="decimal" autoComplete="off" defaultValue={over} /></Field> : null}
           <Field id="note" label="Note to the committee" hint="Needed if you send it back."><Textarea id="note" name="note" rows={2} maxLength={4000} /></Field>
           <div className="flex flex-wrap gap-2"><WButton type="submit" name="accept" value="yes">Accept the report</WButton><WButton type="submit" name="accept" value="no" variant="secondary">Ask for more</WButton></div>
         </ActionForm>
@@ -73,7 +74,7 @@ export default async function OfficerFundingRequestPage({ params }: PageProps<"/
           <Section id="background" title="Before you decide">
             <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2.5 text-sm">
               <dt className="text-ink-2">{`Left to give, ${halfLabel(r.half_year)}`}</dt><dd className="num text-right text-ink">{left === null ? "Not set" : usd(left)}</dd>
-              <dt className="text-ink-2">{`${name} had in the past year`}</dt><dd className="num text-right text-ink">{usd(before.reduce((n, x) => n + (x.approved ?? 0) - x.returned, 0))}<span className="block text-xs text-ink-3">{plural(before.length, "programme")}</span></dd>
+              <dt className="text-ink-2">{`${name} had in the past year`}</dt><dd className="num text-right text-ink">{usd(before.reduce((n, x) => n + taken(x), 0))}<span className="block text-xs text-ink-3">{plural(before.length, "programme")}</span></dd>
               <dt className="text-ink-2">Reports they still owe</dt><dd className={cn("text-right", late.length ? "text-neg" : "text-ink")}>{late.length ? plural(late.length, "late report") : "None"}</dd>
             </dl>
           </Section>

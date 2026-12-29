@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { currencyChoices, rateIsOld, toUsd, usd } from "@/lib/money";
+import { currencyChoices, rateIsOld, toUsd, typedNumber, usd } from "@/lib/money";
+
+describe("amounts as people write them", () => {
+  it.each([["45.75", 45.75], ["45,75", 45.75], ["12,5", 12.5], ["1,250", 1250], ["1,250.50", 1250.5], ["1 250.50", 1250.5], ["12,345,678", 12345678], ["0,307", 0.307], [".5", 0.5], ["7.", 7], ["30", 30]])("reads %s", (text, n) => expect(typedNumber(text)).toBe(n));
+  it.each(["", " ", "12,3456", "1.250,50", "1,25,0", "-5", "1e9", "five", "0x10", null])("refuses %s", (text) => expect(typedNumber(text)).toBeNaN());
+});
 
 describe("exchange rates", () => {
+  it("uses the rate as it is kept, to six decimals", () => expect(toUsd(100_000, 0.30712345)).toBe(Math.round((100_000 / 0.307123) * 100) / 100));
   it("turns local money into dollars, to the cent", () => {
     expect(toUsd(410, 10)).toBe(41);
     expect(toUsd(100, 15.5)).toBe(6.45);

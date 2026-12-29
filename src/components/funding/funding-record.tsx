@@ -62,6 +62,17 @@ export function FundingRecord({ data, officer, me, next, side, addFile }: { data
               </table>
             </div>
             {spending.length ? <p className="flex items-center gap-1.5 text-[0.8125rem] text-ink-3"><ReceiptText className="size-4" aria-hidden />{`${plural(spending.length, "ledger entry", "ledger entries")}, ${noReceipt ? `${noReceipt} without a receipt` : "each with its receipt"}`}</p> : null}
+            {spending.length ? (
+              <ul aria-label="Spending" className="divide-y divide-line">
+                {spending.map((s) => (
+                  <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-2.5 text-sm">
+                    <span className="min-w-0"><span className="block break-words text-ink">{s.note || lines.find((l) => l.id === s.funding_line_id)?.item || "Expense"}</span><span className="text-xs text-ink-3">{shortDate(s.created_at)}</span></span>
+                    <span className="num text-ink">{amount(s.amount)}</span>
+                    {s.receiptId ? <a href={`/api/documents/${s.receiptId}`} target="_blank" aria-label={`Receipt for ${s.note || "this expense"}`} className="text-[0.8125rem] text-ink-2 underline underline-offset-2 hover:text-ink">Receipt</a> : <span className="text-[0.8125rem] text-ink-3">{s.receipt ? "On file" : "No receipt"}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </Section>
           <Section id="programme" title="The programme">
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[8rem_minmax(0,1fr)]">
@@ -79,6 +90,7 @@ export function FundingRecord({ data, officer, me, next, side, addFile }: { data
         <>
           <Section id="stage" title="Where it stands">
             <Metric label={decided ? "Approved" : "Asked for"} value={amount(r.approved ?? r.asked)} unit={CURRENCY} context={decided && r.approved! < r.asked ? `Asked for ${amount(r.asked)}` : FUNDING_STATUS[r.status].label} />
+            {r.received_amount !== null && r.received_amount < (r.approved ?? 0) ? <p className="text-[0.8125rem] text-warn">{`${CURRENCY} ${amount(r.received_amount)} of it arrived.`}</p> : null}
             {r.returned ? <p className="text-[0.8125rem] text-ink-2">{`${CURRENCY} ${amount(r.returned)} went back to the fund.`}</p> : null}
             <Timeline label="Stages of this request" steps={steps(r)} orientation="vertical" />
           </Section>

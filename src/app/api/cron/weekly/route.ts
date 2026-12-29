@@ -31,7 +31,7 @@ export async function GET(request: Request) {
       supabase.from("meetings").select("id", { count: "exact", head: true }).eq("committee_id", id).eq("status", "scheduled").gte("scheduled_at", iso(0)).lt("scheduled_at", iso(7)),
       supabase.from("committee_meeting_plans").select("committee_id", { count: "exact", head: true }).eq("committee_id", id),
       // Expenses entered three days ago or more: time enough to have added the receipt.
-      supabase.from("finance_entries").select("id").eq("committee_id", id).eq("entry_type", "out").is("receipt_path", null).lt("created_at", iso(-3)).limit(1000),
+      supabase.from("finance_entries").select("id").eq("committee_id", id).eq("entry_type", "out").is("receipt_path", null).or("funding_id.is.null,funding_line_id.not.is.null").lt("created_at", iso(-3)).limit(1000),
     ]);
     const firstError = logs.error ?? held.error ?? requests.error ?? ahead.error ?? plan.error ?? spent.error;
     if (firstError) {

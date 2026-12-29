@@ -135,7 +135,7 @@ export async function loadHome() {
     viewer.admin ? rows<{ meeting_id: string; status: string }>(supabase.from("meeting_minutes").select("meeting_id, status, meetings!inner(committee_id)").eq("meetings.committee_id", committeeId)) : none,
     viewer.admin ? rows<{ id: string }>(supabase.from("membership_requests").select("id").eq("committee_id", committeeId).eq("status", "pending")) : none,
     viewer.admin ? rows<{ id: string }>(supabase.from("activities").select("id").eq("committee_id", committeeId).in("lifecycle_status", ["logged", "exported"])) : none,
-    viewer.admin || viewer.treasurer ? rows<{ id: string; entry_type: string; amount: number; currency: string; receipt_path: string | null }>(supabase.from("finance_entries").select("id, entry_type, amount, currency, receipt_path").eq("committee_id", committeeId)) : none,
+    viewer.admin || viewer.treasurer ? rows<{ id: string; entry_type: string; amount: number; currency: string; receipt_path: string | null; funding_id: string | null; funding_line_id: string | null }>(supabase.from("finance_entries").select("id, funding_id, funding_line_id, entry_type, amount, currency, receipt_path").eq("committee_id", committeeId)) : none,
     viewer.admin || viewer.officer ? standings() : none,
     viewer.officer ? monthsFor(null) : committeeId ? monthsFor(committeeId) : none,
     viewer.active ? rows<{ next_on: string }>(supabase.from("outreach_contacts").select("next_on").eq("assigned_to", profile.id).in("status", OPEN_STATUSES).lte("next_on", now.slice(0, 10))) : none,
@@ -143,7 +143,7 @@ export async function loadHome() {
   const runs = unsettled.filter((m) => viewer.admin || m.chair_id === profile.id || m.secretary_id === profile.id);
   const written = (m: Mine) => [m.meeting_minutes].flat().some((x) => x && ["submitted", "published"].includes(x.status));
 
-  const receiptIds = receipts.filter((r) => r.entry_type === "out" && !r.receipt_path).map((r) => r.id);
+  const receiptIds = receipts.filter((r) => r.entry_type === "out" && !(r.funding_id && !r.funding_line_id) && !r.receipt_path).map((r) => r.id);
   const [receiptDocs, reports, myEntries] = await Promise.all([
     receiptIds.length ? rows<{ entity_id: string }>(supabase.from("documents").select("entity_id").eq("entity_type", "finance_entry").in("entity_id", receiptIds)) : none,
     cycle && (viewer.admin || viewer.officer)

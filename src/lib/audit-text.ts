@@ -327,6 +327,7 @@ const APP: Record<string, (c: Ctx) => Said> = {
   "issue.waiting": () => ({ did: "asked the committee about a student's issue" }),
   "issue.solved": () => ({ did: "marked a student's issue as solved", tone: "pos" }),
   "announcement.remind": ({ row }) => ({ did: `reminded ${typeof row.meta?.people === "number" ? `${row.meta.people} ${row.meta.people === 1 ? "person" : "people"}` : "people"} about`, record: text(row.meta?.title) }),
+  "finance.removed": ({ row }) => ({ did: "gave the reason for taking out the ledger entry", record: text(row.meta?.title), tone: "warn", details: [...dollars(row, "amount", "Amount"), `Reason: ${text(row.meta?.reason)}`] }),
   "funding.sent": ({ row }) => ({ did: "asked for funding for", record: text(row.meta?.title), details: dollars(row, "amount", "Asked") }),
   "funding.withdrawn": ({ row }) => ({ did: "took back the funding request for", record: text(row.meta?.title) }),
   "funding.question": ({ row }) => ({ did: "asked a question about the budget for", record: text(row.meta?.title) }),

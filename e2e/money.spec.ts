@@ -176,3 +176,99 @@ test("a student's issue is a conversation with one officer", async ({ browser })
   const { data } = await admin.from("notifications").select("title, body").like("href", `%${url.split("/").at(-1)}`);
   expect(JSON.stringify(data), "a student's issue is never named in a notification").not.toContain(title);
 });
+
+test("a comma is read the way it was meant, and a wrong entry comes out with a reason", async ({ browser }) => {
+  const page = await persona(browser, "Fatima");
+  await page.goto("/finance");
+  await page.waitForLoadState("networkidle");
+  const add = async (amount: string, note: string) => {
+    await page.getByLabel("Amount, USD").fill(amount);
+    await page.getByLabel("Day it was paid").fill(new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10));
+    await page.getByLabel("What was it?").fill(note);
+    await page.getByLabel("For which project").fill("Open day");
+    await page.getByRole("button", { name: "Add to the ledger" }).click();
+  };
+  await add("12,3456", `Unclear ${stamp}`);
+  await expect(page.getByText("Write the amount.")).toBeVisible();
+  await expect(page.getByLabel("What was it?")).toHaveValue(`Unclear ${stamp}`);
+  await add("45,75", `Comma ${stamp}`);
+  const row = page.getByRole("listitem").filter({ hasText: `Comma ${stamp}` });
+  await expect(row).toContainText("45.75");
+  const { data } = await admin.from("finance_entries").select("id, amount, created_at").eq("note", `Comma ${stamp}`).single();
+  expect(data!.amount).toBe(45.75);
+  expect(Date.now() - Date.parse(data!.created_at)).toBeGreaterThan(38 * 86_400_000);
+  await page.getByRole("button", { name: `Take out Comma ${stamp}` }).click();
+  await page.getByLabel("What was wrong with it?").fill("Paid by someone else");
+  await page.getByRole("button", { name: "Take it out" }).click();
+  await expect(row).toHaveCount(0, { timeout: 20_000 });
+  const { data: kept } = await admin.from("audit_log").select("meta").eq("entity_id", data!.id).eq("action", "finance.removed").single();
+  expect(kept!.meta).toMatchObject({ reason: "Paid by someone else", amount: 45.75 });
+});
+
+test("nobody approves or sends a budget they haven't seen, and short money is counted as what arrived", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const title = `Stale page ${stamp}`;
+  const { data: people } = await admin.from("profiles").select("id, committee_id, full_name, email").in("email", ["fatima.diallo@demo.scos.app", "kwame.boateng@demo.scos.app"]);
+  const tre = people!.find((p) => p.email.startsWith("fatima"))!;
+  const today = new Date().toISOString().slice(0, 10);
+  const id = crypto.randomUUID();
+  const line = crypto.randomUUID();
+  const made = await admin.from("funding_requests").insert({ id, committee_id: tre.committee_id, author_id: tre.id, author_name: tre.full_name, title, programme_on: today, half_year: `${today.slice(0, 4)}-S${Number(today.slice(5, 7)) <= 6 ? 1 : 2}`, place: "Hall", audience: "Students", goal: "See that nobody is surprised", asked: 100, status: "draft" });
+  expect(made.error).toBeNull();
+  await admin.from("funding_lines").insert({ id: line, request_id: id, sort: 1, item: "Hall", quantity: 1, unit_cost: 100, usd: 100 });
+  /** What another person's save does: new lines, a new version. */
+  const change = async (cost: number) => {
+    await admin.from("funding_lines").delete().eq("request_id", id);
+    await admin.from("funding_lines").insert({ request_id: id, sort: 1, item: "Hall", quantity: 1, unit_cost: cost, usd: cost });
+    await admin.from("funding_requests").update({ asked: cost, updated_at: new Date().toISOString() }).eq("id", id);
+  };
+
+  const kwame = await persona(browser, "Kwame");
+  await kwame.goto(`/funding/${id}`);
+  await kwame.waitForLoadState("networkidle");
+  await change(120);
+  await kwame.getByRole("button", { name: "Send to the SC Officers" }).click();
+  await expect(kwame.getByText("This budget has changed since you opened it")).toBeVisible({ timeout: 20_000 });
+  await kwame.goto(`/funding/${id}/edit`);
+  await kwame.waitForLoadState("networkidle");
+  await change(130);
+  await kwame.getByLabel("Place").fill("Another hall");
+  await kwame.getByRole("button", { name: "Save and look it over" }).click();
+  await expect(kwame.getByText("Someone else changed this budget")).toBeVisible({ timeout: 20_000 });
+  await expect(kwame.getByLabel("Place")).toHaveValue("Another hall");
+  await kwame.reload();
+
+  await admin.from("funding_requests").update({ status: "sent", sent_by: tre.id, sent_at: new Date().toISOString() }).eq("id", id);
+  const noor = await persona(browser, "Sister Noor");
+  await noor.goto(`/officer/funding/${id}`);
+  await noor.waitForLoadState("networkidle");
+  await noor.getByLabel(/^Hall/).fill("80");
+  await noor.getByLabel("Note to the committee").fill("A smaller hall will do.");
+  await change(740);
+  await noor.getByRole("button", { name: "Approve the lower amount" }).click();
+  await expect(noor.getByText("This budget has changed since you opened it")).toBeVisible({ timeout: 20_000 });
+  expect((await admin.from("funding_requests").select("status, approved").eq("id", id).single()).data).toEqual({ status: "sent", approved: null });
+
+  await admin.from("funding_requests").update({ status: "approved", approved: 200, decided_at: new Date().toISOString() }).eq("id", id);
+  await admin.from("funding_lines").update({ approved: 200 }).eq("request_id", id);
+  const fatima = await persona(browser, "Fatima");
+  await fatima.goto(`/funding/${id}`);
+  await fatima.waitForLoadState("networkidle");
+  await fatima.getByLabel("How much, USD").fill("120,00");
+  await fatima.getByRole("button", { name: "Yes, it arrived" }).click();
+  await expect(fatima.getByText("USD 80.00 of what was approved has not.")).toBeVisible({ timeout: 20_000 });
+  const { data: l } = await admin.from("funding_lines").select("id").eq("request_id", id).single();
+  await admin.from("finance_entries").insert({ committee_id: tre.committee_id, campaign: title, entry_type: "out", amount: 120, note: `Hall short ${stamp}`, funding_id: id, funding_line_id: l!.id, created_by: tre.id });
+  await fatima.reload();
+  await expect(fatima.getByText("USD 0.00", { exact: true })).toBeVisible();
+  await admin.from("funding_requests").update({ status: "reported", report: "It went well.", reported_by: tre.id, reported_at: new Date().toISOString() }).eq("id", id);
+  await noor.goto(`/officer/funding/${id}`);
+  await expect(noor.getByText("USD 120.00 spent of USD 120.00 that arrived.")).toBeVisible();
+  await expect(noor.getByLabel("Sent back to IOU, USD")).toHaveCount(0);
+  await noor.getByRole("button", { name: "Accept the report" }).click();
+  await expect.poll(async () => (await admin.from("funding_requests").select("status, returned").eq("id", id).single()).data, { timeout: 20_000 }).toEqual({ status: "closed", returned: 0 });
+  await fatima.goto(`/funding/${id}`);
+  await fatima.getByRole("link", { name: "Use this budget again" }).click();
+  await expect(fatima.getByLabel("Name of the programme")).toHaveValue(title, { timeout: 20_000 });
+  await expect(fatima.getByLabel("Line 1: item")).toHaveValue("Hall");
+});

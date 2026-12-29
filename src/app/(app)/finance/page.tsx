@@ -6,6 +6,7 @@ import { MoneyFields } from "@/components/money/money-fields";
 import { ReceiptText } from "lucide-react";
 import { addFinanceEntry, addReceipt } from "@/actions/finance";
 import { HistoryButton } from "@/components/audit/history-button";
+import { RemoveEntry } from "@/components/finance/remove-entry";
 import { ActionForm } from "@/components/ui/action-form";
 import { AttachFile } from "@/components/ui/attach-file";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
@@ -38,7 +39,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
     ),
   ]);
   const receiptOf = new Map(receipts.map((r) => [r.entity_id, r.id]));
-  const missing = (e: FinanceEntry) => e.entry_type === "out" && !e.receipt_path && !receiptOf.has(e.id);
+  const missing = (e: FinanceEntry) => e.entry_type === "out" && !(e.funding_id && !e.funding_line_id) && !e.receipt_path && !receiptOf.has(e.id);
 
   // Totals are per currency, so a mixed ledger is never added together.
   const currencies = [...new Set(entries.map((e) => e.currency))];
@@ -46,6 +47,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
   const sum = (list: FinanceEntry[], type: "in" | "out") => list.filter((e) => e.entry_type === type).reduce((n, e) => n + Number(e.amount), 0);
   const months = [...new Set(entries.filter((e) => e.currency === main).map((e) => e.created_at.slice(0, 7)))].sort().slice(-6);
   const withoutReceipt = entries.filter(missing);
+  // Money from and back to IOU stays with its request, and so does spending once its report is sent.
+  const open = (e: FinanceEntry) => !e.funding_id || (Boolean(e.funding_line_id) && budgets.some((b) => b.id === e.funding_id));
   const only = params.show === "missing";
   const list = only ? withoutReceipt : entries;
 
@@ -116,6 +119,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
                             <ReceiptText className="size-4" aria-hidden /> Receipt
                           </a>
                         ) : null}
+                        {open(e) ? <RemoveEntry id={e.id} title={e.note || (e.entry_type === "in" ? "Income" : "Expense")} amount={`${e.currency} ${amount(Number(e.amount))}`} /> : null}
                         <HistoryButton id={e.id} title={e.note || (e.entry_type === "in" ? "Income" : "Expense")} />
                         </>
                       }
@@ -148,6 +152,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
                 ) : null}
               </EntryKind>
               <MoneyFields rates={rates} fields={AMOUNT} />
+              <Field id="on" label="Day it was paid"><Input id="on" name="on" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} /></Field>
               <div className="grid gap-1.5">
                 <Label htmlFor="note">What was it?</Label>
                 <Input id="note" name="note" placeholder="Poster printing" />

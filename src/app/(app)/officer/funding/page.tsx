@@ -57,7 +57,7 @@ export default async function OfficerFundingPage({ searchParams }: PageProps<"/o
             <ActionForm action={setFundingPot} key={`${half}-${pot?.amount ?? ""}`} className="grid gap-3 border-t border-line pt-4">
               <input type="hidden" name="half" value={half} />
               <Field id="amount" label={`Funds for ${halfLabel(half)}, USD`} hint="Only SC Officers see this.">
-                <div className="flex gap-2"><Input id="amount" name="amount" type="number" inputMode="decimal" min="0" step="0.01" required defaultValue={pot ? Number(pot.amount) : undefined} /><WButton type="submit" variant="secondary" className="h-10">{pot ? "Change" : "Set"}</WButton></div>
+                <div className="flex gap-2"><Input id="amount" name="amount" inputMode="decimal" autoComplete="off" required defaultValue={pot ? Number(pot.amount) : undefined} /><WButton type="submit" variant="secondary" className="h-10">{pot ? "Change" : "Set"}</WButton></div>
               </Field>
             </ActionForm>
           </Section>

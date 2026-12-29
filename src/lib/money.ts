@@ -11,8 +11,25 @@ export interface Rate {
   checked_on: string;
 }
 
+/**
+ * A number as people write it: "1,250.50", "45,75" and "1 250" all work. Empty text gives nothing.
+ * Text that could mean two things is refused, never guessed at.
+ */
+export function typedNumber(value: unknown): number {
+  const s = String(value ?? "").trim().replace(/(\d)[\s\u00a0\u202f'](?=\d{3})/g, "$1");
+  if (/^\d*\.?\d+$|^\d+\.$/.test(s)) return Number(s);
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s)) return Number(s.replaceAll(",", ""));
+  if (/^\d+,\d{1,2}$|^0,\d+$/.test(s)) return Number(s.replace(",", "."));
+  return Number.NaN;
+}
+/** More than this in one entry is a slip of the finger or a wrong rate. The database checks it too. */
+export const MOST_USD = 1_000_000;
+/** Rates are kept to six decimals, so they are used that way too. */
+export const roundRate = (r: number) => Math.round(r * 1e6) / 1e6;
+
 /** Local money to dollars, to the cent. Null until both numbers make sense. The database rounds the same way. */
-export function toUsd(local: number, perUsd: number): number | null {
+export function toUsd(local: number, rate: number): number | null {
+  const perUsd = roundRate(rate);
   if (!(local > 0) || !(perUsd > 0) || !Number.isFinite(local) || !Number.isFinite(perUsd)) return null;
   // The small nudge keeps halves of a cent rounding up in spite of binary fractions.
   return Math.round((local / perUsd) * 100 + 1e-7) / 100;

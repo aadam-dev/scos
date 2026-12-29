@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ButtonLink, PageHeader, Section, StatusChip, WButton } from "@/components/workspace";
 import { longDate, shortDate } from "@/lib/dates";
-import { FUNDING_STATUS, reportDue, reportIsLate } from "@/lib/funding";
+import { arrived, FUNDING_STATUS, reportDue, reportIsLate } from "@/lib/funding";
 import { fundingRecord } from "@/lib/funding-data";
 import { usd } from "@/lib/money";
 import { requireFinanceProfile } from "@/lib/profile";
@@ -23,7 +23,9 @@ export default async function FundingRequestPage({ params }: PageProps<"/funding
   if (r.committee_id !== profile.committee_id) notFound();
   const admin = profile.role === "chair" || profile.role === "secretary";
   const today = new Date().toISOString().slice(0, 10);
-  const hidden = <input type="hidden" name="requestId" value={id} />;
+  const hidden = <><input type="hidden" name="requestId" value={id} /><input type="hidden" name="seen" value={r.updated_at} /></>;
+  const got = arrived(r);
+  const toCome = r.received_amount === null ? 0 : Math.round(((r.approved ?? 0) - got) * 100) / 100;
   const spent = spending.reduce((n, s) => n + s.amount, 0);
   const firstLine = lines.find((l) => (l.approved ?? 0) > 0)?.id;
 
@@ -58,7 +60,7 @@ export default async function FundingRequestPage({ params }: PageProps<"/funding
         <ActionForm action={confirmFunding} className="grid gap-3 sm:grid-cols-2">
           {hidden}
           <Field id="on" label="Day it arrived"><Input id="on" name="on" type="date" required max={today} defaultValue={today} /></Field>
-          <Field id="amount" label="How much, USD" hint={`${usd(r.approved ?? 0)} was approved.`}><Input id="amount" name="amount" type="number" inputMode="decimal" step="0.01" min="0.01" max={r.approved ?? undefined} required defaultValue={r.approved ?? undefined} /></Field>
+          <Field id="amount" label="How much, USD" hint={`${usd(r.approved ?? 0)} was approved.`}><Input id="amount" name="amount" inputMode="decimal" autoComplete="off" required defaultValue={r.approved ?? undefined} /></Field>
           <WButton type="submit" className="justify-self-start">Yes, it arrived</WButton>
         </ActionForm>
       </Section>
@@ -67,7 +69,18 @@ export default async function FundingRequestPage({ params }: PageProps<"/funding
     const after = r.programme_on <= today;
     next = (
       <Section id="next" title={after ? "Tell the officers how it went" : "Spend it, line by line"} description={after ? `Your report is ${reportIsLate(r) ? "late. It was" : ""} due ${longDate(reportDue(r))}.` : "Add each payment to the ledger and pick its budget line. The report is due two weeks after the programme."} actions={<ButtonLink href={firstLine ? `/finance?line=${firstLine}#add-entry` : "/finance#add-entry"} size="sm" variant={spent && after ? "secondary" : "primary"}>Add spending</ButtonLink>}>
-        <p className="text-sm text-ink-2"><span className="num text-ink">{usd(spent)}</span> spent so far. <span className="num text-ink">{usd(Math.max(0, (r.approved ?? 0) - spent))}</span> of IOU&apos;s money left.</p>
+        <p className="text-sm text-ink-2"><span className="num text-ink">{usd(spent)}</span> spent so far. <span className="num text-ink">{usd(Math.max(0, got - spent))}</span> of IOU&apos;s money left.</p>
+        {toCome > 0 ? (
+          <details className="text-sm text-ink-2">
+            <summary className="cursor-pointer">{`${usd(got)} arrived. ${usd(toCome)} of what was approved has not.`}</summary>
+            <ActionForm action={confirmFunding} className="mt-3 grid gap-3 sm:grid-cols-2">
+              {hidden}
+              <Field id="more-on" label="Day more arrived"><Input id="more-on" name="on" type="date" required max={today} defaultValue={today} /></Field>
+              <Field id="more" label="How much, USD"><Input id="more" name="amount" inputMode="decimal" autoComplete="off" required defaultValue={toCome} /></Field>
+              <WButton type="submit" size="sm" variant="secondary" className="justify-self-start">Add it</WButton>
+            </ActionForm>
+          </details>
+        ) : null}
         {after && spent ? (
           <ActionForm action={sendFundingReport} className="grid gap-3 border-t border-line pt-4">
             {hidden}
@@ -79,6 +92,8 @@ export default async function FundingRequestPage({ params }: PageProps<"/funding
       </Section>
     );
   }
+  if (r.status === "declined" || r.status === "withdrawn" || r.status === "closed")
+    next = <Section id="next" title={r.status === "closed" ? "Planning it again?" : "Try again?"} description="Start a new budget with the same lines. Nothing here changes."><ButtonLink href={`/funding/new?from=${id}`} size="sm" variant="secondary" className="justify-self-start">Use this budget again</ButtonLink></Section>;
   const canAdd = ["draft", "sent", "question", "approved", "received"].includes(r.status);
   return (
     <>
