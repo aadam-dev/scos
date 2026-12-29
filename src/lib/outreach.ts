@@ -68,6 +68,8 @@ export const isBlank = (r: SheetRow) => SHEET_COLUMNS.every((k) => !r[k].trim())
 /** Cells copied from Excel or Google Sheets, laid over the rows from the cell they were pasted into. */
 export function pasteInto(rows: SheetRow[], text: string, row: number, column: number, max = 50): SheetRow[] {
   const lines = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n").map((l) => l.split("\t"));
+  // The heading row of a spreadsheet is not a person.
+  if (lines.length > 1 && lines[0]!.length > 1 && lines[0]!.every((c) => /^\s*(full )?(names?|phone|phone number|number|mobile|whatsapp|e-?mail|email address|interest|interested in|notes?)?\s*$/i.test(c))) lines.shift();
   const out = rows.map((r) => ({ ...r }));
   lines.forEach((cells, i) => {
     const at = row + i;

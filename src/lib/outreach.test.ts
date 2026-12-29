@@ -14,6 +14,10 @@ describe("the outreach sheet", () => {
     expect(rows[0]).toEqual({ name: "Ama", phone: "1", email: "2", interest: "3" });
     expect(pasteInto([{ ...EMPTY_ROW }], "a\nb\nc", 0, 0, 2)).toHaveLength(2);
   });
+  it("leaves out the heading row, but never a person", () => {
+    expect(pasteInto([{ ...EMPTY_ROW }], "Name\tPhone number\tEmail\nAma\t1\ta@x.org", 0, 0)).toEqual([{ name: "Ama", phone: "1", email: "a@x.org", interest: "" }]);
+    expect(pasteInto([{ ...EMPTY_ROW }], "Name\t020\nAma\t1", 0, 0)).toHaveLength(2);
+  });
   it("knows an empty row", () => {
     expect(isBlank({ ...EMPTY_ROW, name: "  " })).toBe(true);
     expect(isBlank({ ...EMPTY_ROW, phone: "1" })).toBe(false);
