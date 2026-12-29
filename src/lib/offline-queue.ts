@@ -14,6 +14,10 @@ export type OfflineActivityPayload = {
   queuedAt: string;
   /** Who wrote it, so nobody else who signs in on this device sends it as their own. */
   owner: string;
+  /** Becomes the log's own id, so sending it twice still saves it once. */
+  key: string;
+  /** Also draft it as Awareness Month evidence. */
+  awareness?: "team_activity" | "individual_outreach";
 };
 
 function openDb(): Promise<IDBDatabase> {

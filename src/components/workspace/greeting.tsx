@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn, firstName } from "@/lib/utils";
 
 /**
  * The top of a home: a large greeting, one sentence on how many things need the
@@ -64,6 +64,6 @@ export function greetingPart(timeZone = "Africa/Accra", now = new Date()): "morn
 
 export function greetingFor(name: string | null | undefined, timeZone = "Africa/Accra", now = new Date()) {
   const part = greetingPart(timeZone, now);
-  const first = (name ?? "").trim().split(/\s+/)[0];
+  const first = firstName(name);
   return first ? `Good ${part}, ${first}` : `Good ${part}`;
 }

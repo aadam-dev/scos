@@ -293,3 +293,8 @@ export async function syncMinuteActionsToPlanning(formData: FormData) {
   revalidatePath(editorPath(id));
   return back(id, recorded.tasks ? `${recorded.tasks} action item(s) added to Planning.` : "Everything is already in Planning.");
 }
+
+/** Both buttons under the minutes: keep them as a draft, or send them for sign-off. */
+export async function writeMinutes(formData: FormData) {
+  return formData.get("then") === "send" ? submitMinutesForSignOff(formData) : saveMeetingMinutesDraft(formData);
+}

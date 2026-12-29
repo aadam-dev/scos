@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { notFound } from "next/navigation";
 import { returnMinutes, signOffMinutes } from "@/actions/minutes";
 import { MinutesView } from "@/components/meetings/minutes-view";
@@ -162,12 +163,12 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
           >
             {canSignOff ? (
               <div className="grid gap-4 rounded-card bg-surface p-4 shadow-card md:grid-cols-2">
-                <form action={signOffMinutes}>
+                <SafeForm action={signOffMinutes}>
                   <input type="hidden" name="meetingId" value={id} />
                   <p className="mb-2 text-[0.875rem] text-ink-2">I have read these minutes and they are a true record.</p>
                   <FormSubmitButton pendingLabel="Signing off...">Sign off and publish</FormSubmitButton>
-                </form>
-                <form action={returnMinutes} className="grid gap-2">
+                </SafeForm>
+                <SafeForm action={returnMinutes} className="grid gap-2">
                   <input type="hidden" name="meetingId" value={id} />
                   <Label htmlFor="return-note">Or send them back</Label>
                   <Textarea id="return-note" name="note" rows={3} required minLength={3} maxLength={1000} placeholder="What needs changing" />
@@ -176,7 +177,7 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
                       Send back with this note
                     </FormSubmitButton>
                   </div>
-                </form>
+                </SafeForm>
               </div>
             ) : (
               <p className="rounded-card bg-surface p-4 text-[0.875rem] text-ink-2 shadow-card">

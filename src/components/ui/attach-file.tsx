@@ -2,6 +2,7 @@
 
 import { Paperclip } from "lucide-react";
 import { useActionState, useRef } from "react";
+import { send } from "@/lib/attempt";
 import type { ActionResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +12,7 @@ import { cn } from "@/lib/utils";
  */
 export function AttachFile({ action, name, value, label, describe }: { action: (f: FormData) => Promise<ActionResult>; name: string; value: string; label: string; describe: string }) {
   const form = useRef<HTMLFormElement>(null);
-  const [state, submit, pending] = useActionState<ActionResult | null, FormData>(async (_, f) => action(f), null);
+  const [state, submit, pending] = useActionState<ActionResult | null, FormData>(async (_, f) => send(action, f), null);
   return (
     <form ref={form} action={submit} className="flex items-center gap-2">
       <input type="hidden" name={name} value={value} />

@@ -1,3 +1,4 @@
+import { firstName } from "@/lib/utils";
 import { Suspense } from "react";
 import { FocusRow } from "@/components/layout/focus-row";
 import { WorkspaceTheme } from "@/components/layout/theme";
@@ -20,7 +21,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     profile?.orientation_completed_at && profile.details_confirmed_at && card
       ? {
           userId: profile.id,
-          firstName: (profile.full_name ?? "").replace(/^(Sister|Brother|Demo) /, "").split(/\s+/)[0] ?? "",
+          firstName: firstName(profile.full_name),
           roleLabel: card.title,
           demo,
           tours: buildGuide(apps, card.title),

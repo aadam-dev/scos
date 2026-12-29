@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { Video } from "lucide-react";
 import { deleteWebinar, upsertWebinar } from "@/actions/public-tools";
 import { Alert } from "@/components/ui/alert";
@@ -37,10 +38,10 @@ export default async function WebinarsPage({ searchParams }: PageProps<"/admin/w
                 </div>
                 <div className="flex gap-2">
                   <ButtonLink href={w.join_url} variant="secondary" size="sm" target="_blank" rel="noreferrer">Open the link</ButtonLink>
-                  <form action={deleteWebinar}>
+                  <SafeForm action={deleteWebinar}>
                     <input type="hidden" name="id" value={w.id} />
                     <FormSubmitButton size="sm" variant="ghost" pendingLabel="Removing..." aria-label={`Remove ${w.title}`}>Remove</FormSubmitButton>
-                  </form>
+                  </SafeForm>
                 </div>
               </li>
             ))}
@@ -50,7 +51,7 @@ export default async function WebinarsPage({ searchParams }: PageProps<"/admin/w
         )}
       </Section>
       <Section id="new" title="Add a session">
-        <form action={upsertWebinar} className="grid gap-4 md:grid-cols-2">
+        <SafeForm action={upsertWebinar} className="grid gap-4 md:grid-cols-2">
           <Field id="title" label="What is it called?" className="md:col-span-2"><Input id="title" name="title" required /></Field>
           <Field id="summary" label="What it covers" className="md:col-span-2"><Textarea id="summary" name="summary" required rows={3} /></Field>
           <Field id="format" label="Kind">
@@ -71,7 +72,7 @@ export default async function WebinarsPage({ searchParams }: PageProps<"/admin/w
           <Field id="timezone" label="Time zone"><Input id="timezone" name="timezone" defaultValue="Africa/Accra" /></Field>
           <label className="flex items-center gap-2.5 text-sm md:col-span-2"><input type="checkbox" name="published" defaultChecked className="size-4 accent-[var(--brand)]" /> Show it on the public page</label>
           <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Save session</FormSubmitButton>
-        </form>
+        </SafeForm>
       </Section>
     </>
   );

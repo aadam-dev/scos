@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { CalendarDays } from "lucide-react";
 import { closeMeetingSession, openMeetingSession } from "@/actions/meetings";
 import { AgendaPlanningPicker } from "@/components/meetings/agenda-planning-picker";
@@ -43,10 +44,10 @@ export default async function ManageMeetingsPage({ searchParams }: PageProps<"/a
                     {m.opened_at && !m.closed_at ? (
                       <>
                       <ButtonLink href={`/admin/meetings/${m.id}/check-in`} variant="secondary" size="sm">QR code</ButtonLink>
-                      <form action={closeMeetingSession}>
+                      <SafeForm action={closeMeetingSession}>
                         <input type="hidden" name="meetingId" value={m.id} />
                         <FormSubmitButton size="sm" pendingLabel="Closing...">Close meeting</FormSubmitButton>
-                      </form>
+                      </SafeForm>
                       </>
                     ) : null}
                     {m.closed_at ? <ButtonLink href={`/admin/meetings/${m.id}/minutes`} variant="secondary" size="sm">Minutes</ButtonLink> : null}
@@ -61,7 +62,7 @@ export default async function ManageMeetingsPage({ searchParams }: PageProps<"/a
         )}
       </Section>
       <Section id="start" title="Start one right now" description="For a meeting nobody scheduled. Check-in opens straight away.">
-        <form action={openMeetingSession} className="grid gap-4 md:grid-cols-2">
+        <SafeForm action={openMeetingSession} className="grid gap-4 md:grid-cols-2">
           <Field id="title" label="What is it called?" className="md:col-span-2">
             <Input id="title" name="title" required />
           </Field>
@@ -92,7 +93,7 @@ export default async function ManageMeetingsPage({ searchParams }: PageProps<"/a
           <div className="md:col-span-2">
             <FormSubmitButton pendingLabel="Opening...">Open check-in</FormSubmitButton>
           </div>
-        </form>
+        </SafeForm>
       </Section>
     </>
   );

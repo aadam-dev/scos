@@ -5,11 +5,12 @@ import { useActionState } from "react";
 import { removeLog } from "@/actions/activities";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { WButton, buttonClass } from "@/components/workspace/button";
+import { attempt } from "@/lib/attempt";
 import type { ActionResult } from "@/lib/types";
 
 /** Takes back a log that has not gone to IOU. It can't be undone, so it asks once. */
 export function RemoveLog({ id, title }: { id: string; title: string }) {
-  const [state, submit, pending] = useActionState<ActionResult | null, FormData>(async (_, form) => removeLog(form), null);
+  const [state, submit, pending] = useActionState<ActionResult | null, FormData>(async (_, form) => attempt(() => removeLog(form)), null);
   return (
     <Dialog>
       <DialogTrigger aria-label={`Remove ${title}`} title="Remove" className="press grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-neg focus-visible:outline-2 focus-visible:outline-[var(--focus)]">

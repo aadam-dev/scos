@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { addActivityToAwareness } from "@/lib/awareness/from-activity";
 import { notify } from "@/lib/notify";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/profile";
@@ -13,6 +14,8 @@ const schema = z.object({
   location: z.string().trim().min(2).max(300),
   participationType: z.enum(["on_ground", "virtual"]),
   owner: z.uuid().optional(),
+  key: z.uuid().optional(),
+  awareness: z.enum(["team_activity", "individual_outreach"]).optional(),
 });
 
 /** Flushes a single offline-queued hour log. Used by the service worker sync. */
@@ -37,6 +40,7 @@ export async function POST(request: Request) {
   const { data: activity, error } = await supabase
     .from("activities")
     .insert({
+      ...(parsed.data.key ? { id: parsed.data.key } : {}),
       committee_id: profile.committee_id,
       title: parsed.data.title,
       date: parsed.data.date,
@@ -53,6 +57,11 @@ export async function POST(request: Request) {
     .select("id")
     .single();
 
+  // The first answer was lost on the way back: it is already in the logbook.
+  if (error?.code === "23505" && parsed.data.key) {
+    const { data: mine } = await supabase.from("activities").select("id").eq("id", parsed.data.key).eq("created_by", profile.id).maybeSingle();
+    if (mine) return NextResponse.json({ ok: true, id: mine.id });
+  }
   if (error || !activity) {
     return NextResponse.json({ error: "The log could not be saved." }, { status: 500 });
   }
@@ -67,6 +76,10 @@ export async function POST(request: Request) {
   if (participantError) {
     await supabase.from("activities").delete().eq("id", activity.id);
     return NextResponse.json({ error: "Could not record hours" }, { status: 500 });
+  }
+
+  if (parsed.data.awareness) {
+    await addActivityToAwareness({ supabase, profile: { id: profile.id, committee_id: profile.committee_id }, activity: { ...parsed.data, id: activity.id }, kind: parsed.data.awareness, photo: null });
   }
 
   await notify(supabase, { kind: "log.recorded", committeeId: profile.committee_id, memberName: profile.full_name, title: parsed.data.title, activityId: activity.id, hasEvidence: false });

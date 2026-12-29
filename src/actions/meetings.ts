@@ -101,7 +101,7 @@ export async function openMeetingSession(formData: FormData) {
 const CHECK_IN_ANSWER: Record<string, string> = {
   ok: "Attendance marked.",
   already: "Attendance already recorded.",
-  wrong_code: "Invalid session code.",
+  wrong_code: "That code isn't right. Check it with whoever is running the meeting.",
   too_many: "Too many tries. Wait a few minutes and ask the chair for the code.",
   closed: "Session is closed.",
   not_found: "Choose an active meeting.",

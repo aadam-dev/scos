@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { archiveCommitteeAsset, uploadCommitteeAsset } from "@/actions/public-tools";
 import { ASSET_KIND, AssetList } from "@/components/archive/asset-list";
 import { Alert } from "@/components/ui/alert";
@@ -24,16 +25,16 @@ export default async function ManageArchivePage({ searchParams }: PageProps<"/ad
             base="/admin/archive"
             kind={typeof category === "string" && category in ASSET_KIND ? category : undefined}
             actions={(id, title) => (
-              <form action={archiveCommitteeAsset}>
+              <SafeForm action={archiveCommitteeAsset}>
                 <input type="hidden" name="id" value={id} />
                 <FormSubmitButton size="sm" variant="ghost" pendingLabel="..." aria-label={`Put away ${title}`}>Put away</FormSubmitButton>
-              </form>
+              </SafeForm>
             )}
           />
         }
         side={
           <Section id="new" title="Add a file">
-            <form action={uploadCommitteeAsset} className="grid gap-4">
+            <SafeForm action={uploadCommitteeAsset} className="grid gap-4">
               <Field id="file" label="File" hint="PDF, picture, Word, PowerPoint or zip, up to 20 MB.">
                 <Input id="file" name="file" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp,.docx,.pptx,.zip" />
               </Field>
@@ -49,7 +50,7 @@ export default async function ManageArchivePage({ searchParams }: PageProps<"/ad
               <Field id="description" label="What it is for"><Textarea id="description" name="description" rows={2} /></Field>
               <Field id="tags" label="Words to find it by" hint="Separate them with commas."><Input id="tags" name="tags" placeholder="awareness, flyer" /></Field>
               <FormSubmitButton pendingLabel="Uploading..." className="justify-self-start">Add file</FormSubmitButton>
-            </form>
+            </SafeForm>
           </Section>
         }
       />

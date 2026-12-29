@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { updateOnboardingProfile } from "@/actions/auth";
 import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
@@ -21,7 +22,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/onboa
       <PageHeader title="Tell us about you" description={officer ? "Use the name committees know you by. It goes in the audit trail beside what you decide." : "Your name and joining date are printed on your service reports. The rest helps your committee."} />
       {typeof message === "string" ? <Alert variant="warning" className="mt-4">{message}</Alert> : null}
       <Section id="details" title="Your details">
-        <form action={updateOnboardingProfile} className="grid gap-5 sm:grid-cols-2">
+        <SafeForm action={updateOnboardingProfile} className="grid gap-5 sm:grid-cols-2">
           <Field id="fullName" label="Full name" hint="As it should appear on certificates. After this, your chair or secretary corrects it." className="sm:col-span-2"><Input id="fullName" name="fullName" autoComplete="name" defaultValue={profile?.full_name ?? ""} required /></Field>
           <Field id="joinedDate" label={officer ? "When you became an officer" : "When you joined the committee"}><Input id="joinedDate" name="joinedDate" type="date" defaultValue={profile?.joined_date ?? today()} required /></Field>
           <Field id="phone" label="Phone or WhatsApp"><Input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+233" /></Field>
@@ -39,7 +40,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/onboa
           )}
           <Field id="bio" label="A line about you" className="sm:col-span-2"><Textarea id="bio" name="bio" rows={3} defaultValue={profile?.bio ?? ""} /></Field>
           <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Save and continue</FormSubmitButton>
-        </form>
+        </SafeForm>
       </Section>
     </div>
   );

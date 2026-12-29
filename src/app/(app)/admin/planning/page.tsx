@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { Target } from "lucide-react";
 import { createPlanningItem, updatePlanningItemStatus } from "@/actions/planning";
 import { PlanBoard, type PlanItem } from "@/components/planning/plan-board";
@@ -24,7 +25,7 @@ export default async function ManagePlansPage({ searchParams }: PageProps<"/admi
           Add a plan
           <span className="text-[1.375rem] leading-none font-light text-ink-3 transition-transform duration-200 group-open:rotate-45" aria-hidden>+</span>
         </summary>
-        <form action={createPlanningItem} className="grid gap-4 rounded-card bg-surface p-5 shadow-card md:grid-cols-3">
+        <SafeForm action={createPlanningItem} className="grid gap-4 rounded-card bg-surface p-5 shadow-card md:grid-cols-3">
           <Field id="title" label="What is the plan?" className="md:col-span-3">
             <Input id="title" name="title" required minLength={3} placeholder="Careers talk at the senior high school" />
           </Field>
@@ -65,13 +66,13 @@ export default async function ManagePlansPage({ searchParams }: PageProps<"/admi
           <div className="md:col-span-3">
             <FormSubmitButton pendingLabel="Adding...">Add plan</FormSubmitButton>
           </div>
-        </form>
+        </SafeForm>
       </details>
       {items.length ? (
         <PlanBoard
           items={items as unknown as PlanItem[]}
           actions={(item) => (
-            <form action={updatePlanningItemStatus} className="flex items-center gap-2 border-t border-line pt-3">
+            <SafeForm action={updatePlanningItemStatus} className="flex items-center gap-2 border-t border-line pt-3">
               <input type="hidden" name="itemId" value={item.id} />
               <Select name="status" defaultValue={item.status} aria-label={`Move ${item.title}`} className="h-8 text-[0.8125rem]">
                 {PLAN_STATUS.map((s) => (
@@ -79,7 +80,7 @@ export default async function ManagePlansPage({ searchParams }: PageProps<"/admi
                 ))}
               </Select>
               <FormSubmitButton size="sm" variant="outline" pendingLabel="...">Move</FormSubmitButton>
-            </form>
+            </SafeForm>
           )}
         />
       ) : (

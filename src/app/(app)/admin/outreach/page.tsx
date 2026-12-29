@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { HeartHandshake } from "lucide-react";
 import { upsertOutreachOpportunity } from "@/actions/public-tools";
 import { Alert } from "@/components/ui/alert";
@@ -43,7 +44,7 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
         }
         side={
           <Section id="new" title="Add a shift">
-            <form action={upsertOutreachOpportunity} className="grid gap-4">
+            <SafeForm action={upsertOutreachOpportunity} className="grid gap-4">
               <Field id="title" label="What is it?"><Input id="title" name="title" required /></Field>
               <Field id="summary" label="What people will do"><Textarea id="summary" name="summary" required rows={3} /></Field>
               <Field id="location" label="Where"><Input id="location" name="location" /></Field>
@@ -56,7 +57,7 @@ export default async function OutreachPage({ searchParams }: PageProps<"/admin/o
                 <input type="checkbox" name="published" className="size-4 accent-[var(--brand)]" /> Show it on the public site
               </label>
               <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Save shift</FormSubmitButton>
-            </form>
+            </SafeForm>
           </Section>
         }
       />

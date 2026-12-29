@@ -1,3 +1,4 @@
+import { firstName } from "@/lib/utils";
 import { DeviceCard } from "@/components/pwa/phone-alerts";
 import { pushKey } from "@/lib/push";
 import { SEMESTER_TARGET } from "@/content/hours-guide";
@@ -28,7 +29,6 @@ import { pct } from "@/lib/standing";
 
 export const metadata = { title: "Home | SCOS" };
 
-const firstName = (name: string) => name.replace(/^(Sister|Brother|Demo) /, "").split(/\s+/)[0] ?? "";
 
 export default async function HomePage() {
   const home = await loadHome();

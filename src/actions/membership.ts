@@ -74,32 +74,9 @@ export async function requestCommitteeMembership(formData: FormData) {
 
   if (!user) return redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("membership_status, committee_id")
-    .eq("id", user.id)
-    .single();
-
-  if (!profile || profile.membership_status !== "pending_review" || profile.committee_id) {
-    return redirect("/membership?message=You already have committee access or a request in progress.");
-  }
-
-  const { error } = await supabase.from("membership_requests").upsert(
-    {
-      committee_id: parsed.data.committeeId,
-      user_id: user.id,
-      status: "pending",
-      message: parsed.data.message,
-      positions: parsed.data.positions,
-      reviewed_by: null,
-      reviewed_at: null,
-    },
-    { onConflict: "committee_id,user_id" },
-  );
-
-  if (error) {
-    return redirect("/membership?message=Could not submit request.");
-  }
+  // The database checks that nothing else is waiting, and lets someone who was declined ask again.
+  const { error } = await supabase.rpc("ask_to_join", { p_committee: parsed.data.committeeId, p_message: parsed.data.message, p_positions: parsed.data.positions });
+  if (error) return redirect(`/membership?message=${encodeURIComponent(guardMessage(error, "Your request couldn't be sent. Try again."))}`);
 
   const { data: applicant } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
   await notify(supabase, {
@@ -116,10 +93,12 @@ export async function requestCommitteeMembership(formData: FormData) {
 export async function reviewMembershipRequest(formData: FormData) {
   const requestId = String(formData.get("requestId") || "");
   const decision = String(formData.get("decision") || "");
+  const note = String(formData.get("note") || "").trim().slice(0, 500);
 
   if (!z.string().uuid().safeParse(requestId).success || !["approved", "rejected"].includes(decision)) {
     return redirect("/admin/intake?message=Invalid review action.");
   }
+  if (decision === "rejected" && note.length < 3) return redirect("/admin/intake?message=Say why you are declining. They will see it.");
 
   const supabase = await createClient();
   const admin = await requireAdminProfile();
@@ -131,7 +110,7 @@ export async function reviewMembershipRequest(formData: FormData) {
     .maybeSingle();
 
   // The database checks who may decide, that the request is still open, and records it.
-  const { error } = await supabase.rpc("decide_membership_request", { p_request: requestId, p_approve: decision === "approved" });
+  const { error } = await supabase.rpc("decide_membership_request", { p_request: requestId, p_approve: decision === "approved", p_note: note || null });
   if (error || !request) {
     return redirect(`/admin/intake?message=${encodeURIComponent(guardMessage(error, "The request couldn't be decided. Try again."))}`);
   }
@@ -154,7 +133,7 @@ export async function reviewMembershipRequest(formData: FormData) {
   revalidatePath("/admin/intake");
   revalidatePath("/dashboard");
   revalidatePath("/membership");
-  return redirect(`/admin/intake?message=Request ${decision}.`);
+  return redirect(`/admin/intake?message=${decision === "approved" ? "Accepted. They have been told." : "Declined. They have been told why and can ask again."}`);
 }
 
 const statusSchema = z.object({

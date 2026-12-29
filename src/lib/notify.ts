@@ -424,10 +424,10 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         audience: "member",
         category: "record",
         type: event.approved ? "membership_approved" : "membership_rejected",
-        title: event.approved ? "SC membership approved" : "SC membership request update",
+        title: event.approved ? "SC membership approved" : "Your request to join was declined",
         body: event.approved
           ? "You can now complete orientation and access SCOS."
-          : "Your join request was not approved. Contact your SC leadership if this is unexpected.",
+          : "Open it to read why. You can ask again, or choose another committee.",
         href: event.approved ? "/orientation" : "/membership",
         committeeId: event.committeeId,
         memberId: event.memberId,

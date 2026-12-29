@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AtSign, Check, MessageSquare, RotateCcw } from "lucide-react";
 import { addAwarenessComment, resolveAwarenessComment } from "@/actions/awareness-builder";
 import { WButton } from "@/components/workspace";
+import { attempt } from "@/lib/attempt";
 import { cn } from "@/lib/utils";
 
 export interface ThreadComment {
@@ -55,7 +56,7 @@ export function CommentThread({
     fd.set("sectionKey", sectionKey);
     mentions.forEach((m) => fd.append("mentions", m));
     start(async () => {
-      const result = await addAwarenessComment(fd);
+      const result = await attempt(() => addAwarenessComment(fd));
       if (!result.ok) {
         setError(result.message);
         return;
@@ -73,7 +74,7 @@ export function CommentThread({
     fd.set("id", id);
     if (reopen) fd.set("reopen", "true");
     start(async () => {
-      const result = await resolveAwarenessComment(fd);
+      const result = await attempt(() => resolveAwarenessComment(fd));
       if (!result.ok) setError(result.message);
       router.refresh();
     });

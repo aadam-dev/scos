@@ -227,7 +227,7 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
         title="Who's coming"
         description={
           meeting.status === "completed"
-            ? `${present} checked in. Answers below were given before the meeting.`
+            ? `${manage || review ? `${present} checked in. ` : present ? "You were there. " : ""}Answers below were given before the meeting.`
             : `${tally("accepted").length} coming · ${tally("tentative").length} maybe · ${tally("declined").length} can't · ${tally("pending").length} not answered`
         }
       >

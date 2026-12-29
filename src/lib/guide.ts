@@ -36,7 +36,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   "/profile": "Your details and how SCOS reaches you: on screen, by email straight away, or in one daily summary. You can also download your logbook and put your meetings in your phone's calendar.",
   "/activities": "Every service activity you have logged, with its stage from draft to reviewed by IOU. SCOS keeps the record; IOU decides on the hours.",
   "/activities/new": "Log an activity while it is fresh: what you did, where, how long, and a photo or file as evidence. With no signal, it waits on your phone and is sent later.",
-  "/reports": "Turn your logbook into a report for IOU. Pick the period, check the total, and download it.",
+  "/reports": "Turn your logbook into a report for IOU. Check the total, and download it.",
   "/rewards": "What IOU offers active committee members. See what you have done, what is left, and ask for a reward once the list is complete.",
   "/admin/activities": "Your committee's logs, ready to check before they go to IOU. Ask for missing evidence, mark what you have sent, then mark what IOU has reviewed.",
   "/admin/reports": "Export the whole committee's logbook for a period, ready to send to IOU.",

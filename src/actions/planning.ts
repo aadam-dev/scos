@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { requireAdminProfile } from "@/lib/profile";
+import { guardMessage } from "@/lib/ops";
+import { requireAdminProfile, requireProfile } from "@/lib/profile";
+import type { ActionResult } from "@/lib/types";
 import { queueCommitteeEmail } from "@/lib/email";
 
 const planningSchema = z.object({
@@ -99,4 +101,15 @@ export async function updatePlanningItemStatus(formData: FormData) {
   revalidatePath("/admin/planning");
   revalidatePath("/planning");
   return redirect("/admin/planning?message=Status updated.");
+}
+
+/** The person looking after a task starts it, finishes it or opens it again. The database checks it is theirs. */
+export async function moveMyTask(formData: FormData): Promise<ActionResult> {
+  const input = z.object({ item: z.uuid(), to: z.enum(["active", "completed"]) }).safeParse({ item: formData.get("itemId"), to: formData.get("to") });
+  if (!input.success) return { ok: false, message: "Reload the page and try again." };
+  await requireProfile();
+  const { error } = await (await createClient()).rpc("move_my_task", { p_item: input.data.item, p_status: input.data.to });
+  if (error) return { ok: false, message: guardMessage(error, "That didn't save. Try again.") };
+  for (const path of ["/planning", "/admin/planning", "/dashboard"]) revalidatePath(path);
+  return { ok: true, message: input.data.to === "completed" ? "Done." : "Started." };
 }

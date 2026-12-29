@@ -6,6 +6,7 @@ import { uploadActivityMedia } from "@/actions/activities";
 import { PhotoConsent } from "@/components/activities/photo-consent";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { WButton } from "@/components/workspace/button";
+import { send } from "@/lib/attempt";
 import type { ActionResult } from "@/lib/types";
 
 /** Choose a file, say who is in it, done. */
@@ -14,7 +15,7 @@ export function AddEvidence({ id, title }: { id: string; title: string }) {
   const [preview, setPreview] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const [state, submit, pending] = useActionState<ActionResult | null, FormData>(async (_, form) => {
-    const result = await uploadActivityMedia(form);
+    const result = await send(uploadActivityMedia, form);
     if (result.ok) setFile(null);
     return result;
   }, null);

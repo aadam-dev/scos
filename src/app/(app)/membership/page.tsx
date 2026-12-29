@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { Clock } from "lucide-react";
 import { redirect } from "next/navigation";
 import { signOut } from "@/actions/auth";
@@ -16,9 +17,9 @@ export const metadata = { title: "Join a committee | SCOS" };
 
 function SignOut({ label }: { label: string }) {
   return (
-    <form action={signOut}>
+    <SafeForm action={signOut}>
       <FormSubmitButton variant="outline" size="sm" pendingLabel="Signing out...">{label}</FormSubmitButton>
-    </form>
+    </SafeForm>
   );
 }
 
@@ -54,11 +55,16 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
             <p className="flex items-center gap-2 text-[0.875rem] [&_svg]:size-4">
               <Clock aria-hidden /> {request.committee_name ?? "The committee"} is looking at it. You&apos;ll be told when they answer.
             </p>
-          ) : null}
+          ) : (
+            <p className="text-[0.875rem]">
+              {request.committee_name ?? "The committee"} said no this time.{request.note ? <> They wrote: “{request.note}”</> : null}
+            </p>
+          )}
         </Section>
-      ) : (
-        <Section title="Ask to join" description="If your chair has already invited this address, sign in again and you are in.">
-          <form action={requestCommitteeMembership} className="grid gap-5">
+      ) : null}
+      {request && request.status !== "rejected" ? null : (
+        <Section title={request ? "Ask again, or choose another committee" : "Ask to join"} description="If your chair has already invited this address, sign in again and you are in.">
+          <SafeForm action={requestCommitteeMembership} className="grid gap-5">
             <Field id="committeeId" label="Your committee">
               <Select id="committeeId" name="committeeId" required defaultValue="">
                 <option value="" disabled>Choose a committee</option>
@@ -67,7 +73,7 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
                 ))}
               </Select>
             </Field>
-            <Field id="message" label="A little about yourself" hint="Your studies, what you have done before, and anyone on the committee who knows you.">
+            <Field id="message" label="A little about yourself" hint="Your studies, what you have done before, and anyone on the committee who knows you. At least 40 letters.">
               <Textarea id="message" name="message" rows={6} required minLength={40} maxLength={2000} />
             </Field>
             <fieldset className="grid gap-3 sm:grid-cols-2">
@@ -80,7 +86,7 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
               ))}
             </fieldset>
             <FormSubmitButton pendingLabel="Sending..." className="justify-self-start">Send request</FormSubmitButton>
-          </form>
+          </SafeForm>
         </Section>
       )}
     </div>

@@ -1,4 +1,5 @@
-import { saveMeetingMinutesDraft, submitMinutesForSignOff } from "@/actions/minutes";
+import { SafeForm } from "@/components/ui/safe-form";
+import { writeMinutes } from "@/actions/minutes";
 import { ChevronDown } from "lucide-react";
 import { AttendanceMarks, type MarkPerson } from "@/components/meetings/attendance-marks";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
@@ -39,7 +40,7 @@ export function StructuredMinutesForm({
   const items = mergeAgendaWithMinutes(agenda, existing);
 
   return (
-    <form className="space-y-6">
+    <SafeForm action={writeMinutes} className="space-y-6">
       <input type="hidden" name="meetingId" value={meetingId} />
 
       <AttendanceMarks people={people} />
@@ -140,13 +141,13 @@ export function StructuredMinutesForm({
       </section>
 
       <div className="flex flex-wrap gap-3">
-        <FormSubmitButton formAction={saveMeetingMinutesDraft} variant="outline" pendingLabel="Saving...">
+        <FormSubmitButton name="then" value="keep" variant="outline" pendingLabel="Saving...">
           Save draft
         </FormSubmitButton>
-        <FormSubmitButton formAction={submitMinutesForSignOff} pendingLabel="Sending...">
+        <FormSubmitButton name="then" value="send" pendingLabel="Sending...">
           Send to the chair for sign-off
         </FormSubmitButton>
       </div>
-    </form>
+    </SafeForm>
   );
 }

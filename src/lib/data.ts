@@ -298,7 +298,7 @@ export async function getMyMembershipRequest() {
 
   const { data } = await supabase
     .from("membership_requests")
-    .select("id, status, message, committee_id, committees(name)")
+    .select("id, status, message, decision_note, committee_id, committees(name)")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(1)
@@ -312,6 +312,7 @@ export async function getMyMembershipRequest() {
     id: data.id,
     status: data.status as string,
     message: data.message as string,
+    note: (data.decision_note as string | null) ?? null,
     committee_name: committee?.name ?? null,
   };
 }

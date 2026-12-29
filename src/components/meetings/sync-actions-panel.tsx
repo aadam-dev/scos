@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import Link from "@/components/workspace/link";
 import { syncMinuteActionsToPlanning } from "@/actions/minutes";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
@@ -53,14 +54,14 @@ export function SyncActionsPanel({
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <form action={syncMinuteActionsToPlanning}>
+        <SafeForm action={syncMinuteActionsToPlanning}>
           <input type="hidden" name="meetingId" value={meetingId} />
           <FormSubmitButton pendingLabel="Syncing...">
             {pendingCount
               ? `Add ${pendingCount} item(s) to planning`
               : "All action items already synced"}
           </FormSubmitButton>
-        </form>
+        </SafeForm>
         <Link
           href="/admin/planning"
           className="inline-flex h-10 items-center rounded-md border border-line-strong px-4 text-sm font-medium text-ink hover:bg-surface"

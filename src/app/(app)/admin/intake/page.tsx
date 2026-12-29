@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { updateIntakeStatus } from "@/actions/public-tools";
 import { JoinRequests } from "@/components/members/join-requests";
 import { Alert } from "@/components/ui/alert";
@@ -40,7 +41,7 @@ function Enquiries({ kind, rows, empty }: { kind: "internship" | "outreach"; row
             <p className="text-xs text-ink-3">{[r.about, r.email, r.phone].filter(Boolean).join(", ")}</p>
             {r.note ? <p className="mt-1 max-w-[65ch] text-[0.875rem] text-ink-2">{r.note}</p> : null}
           </div>
-          <form action={updateIntakeStatus} className="flex items-center gap-2">
+          <SafeForm action={updateIntakeStatus} className="flex items-center gap-2">
             <input type="hidden" name="kind" value={kind} />
             <input type="hidden" name="id" value={r.id} />
             <Select name="status" defaultValue={r.status} aria-label={`Status for ${r.full_name}`} className="h-8 w-32 text-[0.8125rem]">
@@ -49,7 +50,7 @@ function Enquiries({ kind, rows, empty }: { kind: "internship" | "outreach"; row
               ))}
             </Select>
             <FormSubmitButton size="sm" variant="outline" pendingLabel="...">Save</FormSubmitButton>
-          </form>
+          </SafeForm>
         </li>
       ))}
     </ul>

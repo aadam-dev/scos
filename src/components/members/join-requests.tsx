@@ -1,5 +1,7 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { UserPlus } from "lucide-react";
 import { reviewMembershipRequest } from "@/actions/membership";
+import { DeclineRequest } from "@/components/members/decline-request";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { EmptyState } from "@/components/workspace";
 
@@ -30,15 +32,12 @@ export function JoinRequests({ requests }: { requests: JoinRequest[] }) {
             {r.positions.length ? <p className="mt-1 text-[0.8125rem] text-ink-3">Would like: {r.positions.join(" or ")}</p> : null}
           </div>
           <div className="flex gap-2">
-            {(["approved", "rejected"] as const).map((decision) => (
-              <form key={decision} action={reviewMembershipRequest}>
-                <input type="hidden" name="requestId" value={r.id} />
-                <input type="hidden" name="decision" value={decision} />
-                <FormSubmitButton size="sm" variant={decision === "approved" ? "default" : "outline"} pendingLabel="Saving..." aria-label={`${decision === "approved" ? "Accept" : "Decline"} ${r.full_name}`}>
-                  {decision === "approved" ? "Accept" : "Decline"}
-                </FormSubmitButton>
-              </form>
-            ))}
+            <SafeForm action={reviewMembershipRequest}>
+              <input type="hidden" name="requestId" value={r.id} />
+              <input type="hidden" name="decision" value="approved" />
+              <FormSubmitButton size="sm" pendingLabel="Saving..." aria-label={`Accept ${r.full_name}`}>Accept</FormSubmitButton>
+            </SafeForm>
+            <DeclineRequest id={r.id} name={r.full_name} />
           </div>
         </li>
       ))}

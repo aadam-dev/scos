@@ -5,6 +5,7 @@ import { Lock } from "lucide-react";
 import { saveNotificationPreferences } from "@/actions/notifications";
 import { buttonClass } from "@/components/workspace/button";
 import { CATEGORY_LABELS, MANDATORY_CATEGORIES, NOTIFICATION_CATEGORIES } from "@/lib/notification-categories";
+import { attempt } from "@/lib/attempt";
 import type { ActionResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +24,7 @@ const EMAIL_CHOICES = [
  */
 export function PreferencesForm({ prefs }: { prefs: Prefs }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(
-    async (_prev, formData) => saveNotificationPreferences(formData),
+    async (_prev, formData) => attempt(() => saveNotificationPreferences(formData)),
     null,
   );
 

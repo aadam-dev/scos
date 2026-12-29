@@ -14,6 +14,7 @@ export interface PlanItem {
   target_date: string | null;
   location: string | null;
   source_meeting_id: string | null;
+  owner_id: string | null;
   owner: { full_name: string } | { full_name: string }[] | null;
 }
 

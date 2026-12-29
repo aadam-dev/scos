@@ -202,7 +202,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
                   <BellLink unread={unread} square />
                 </span>
               </>
-            ) : (
+            ) : viewer ? null : (
               <Link href="/login" className="rounded-control px-3 py-1.5 text-sm font-medium text-brand hover:bg-brand-tint">
                 Sign in
               </Link>

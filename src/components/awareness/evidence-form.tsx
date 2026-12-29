@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ENTRY_KINDS, PLACE_SUGGESTIONS, PLATFORM_SUGGESTIONS, type EntryKind } from "@/lib/awareness/template";
+import { attempt } from "@/lib/attempt";
 import { cn } from "@/lib/utils";
 import { compressImage } from "./compress-image";
 
@@ -164,8 +165,8 @@ export function EvidenceForm({
 
     startTransition(async () => {
       setMessage(null);
-      const saved = await saveAwarenessEntry(fd);
-      if (!saved.ok || !saved.id) {
+      const saved = await attempt<Awaited<ReturnType<typeof saveAwarenessEntry>>>(() => saveAwarenessEntry(fd));
+      if (!saved.ok || !("id" in saved) || !saved.id) {
         setMessage({ ok: false, text: saved.message });
         return;
       }
@@ -199,7 +200,7 @@ export function EvidenceForm({
     if (change.showsPeople !== undefined) fd.set("showsPeople", String(change.showsPeople));
     if (change.consentConfirmed !== undefined) fd.set("consent", String(change.consentConfirmed));
     if (change.remove) fd.set("remove", "true");
-    const result = await updateAwarenessImage(fd);
+    const result = await attempt(() => updateAwarenessImage(fd));
     if (!result.ok) setMessage({ ok: false, text: result.message });
     else if (change.remove) setExisting((list) => list.filter((x) => x.id !== img.id));
     else setExisting((list) => list.map((x) => (x.id === img.id ? { ...x, ...change } : x)));

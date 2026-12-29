@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { MoneyFields } from "@/components/money/money-fields";
 import { committeeRates } from "@/lib/rates";
 import type { Rate } from "@/lib/money";
@@ -220,7 +221,7 @@ function Notice({ tone, title, children }: { tone: "warn" | "pos"; title: string
 
 function CurateButton({ id, action, label, icon }: { id: string; action: string; label: string; icon: React.ReactNode }) {
   return (
-    <form action={async (fd: FormData) => {
+    <SafeForm action={async (fd: FormData) => {
       "use server";
       await curateAwarenessEntry(fd);
     }}>
@@ -229,7 +230,7 @@ function CurateButton({ id, action, label, icon }: { id: string; action: string;
       <button type="submit" aria-label={label} title={label} className="grid size-7 place-items-center rounded-control text-ink-3 hover:bg-surface-2 hover:text-ink">
         {icon}
       </button>
-    </form>
+    </SafeForm>
   );
 }
 

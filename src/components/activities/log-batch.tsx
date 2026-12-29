@@ -5,6 +5,7 @@ import { askForEvidence, moveLogs, type Move, type MoveResult } from "@/actions/
 import { HistoryButton } from "@/components/audit/history-button";
 import { Input } from "@/components/ui/input";
 import { StatusChip, WButton, type StatusTone } from "@/components/workspace";
+import { attempt } from "@/lib/attempt";
 import { cn } from "@/lib/utils";
 
 export interface BatchLog {
@@ -33,7 +34,7 @@ export function LogBatch({ logs }: { logs: BatchLog[] }) {
     for (const id of ids) form.append("activityId", id);
     form.set("reason", reason);
     if (move !== "ask") form.set("move", move);
-    const result = move === "ask" ? await askForEvidence(form) : await moveLogs(form);
+    const result = await attempt<MoveResult>(() => (move === "ask" ? askForEvidence(form) : moveLogs(form)));
     if (result.ok) {
       setPicked(new Set());
       setReason("");

@@ -1,5 +1,6 @@
 "use client";
 
+import { attempt } from "@/lib/attempt";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -85,7 +86,7 @@ export function SectionEditor({
     if (!editor || !dirty.current) return true;
     dirty.current = false;
     setSave("saving");
-    const result = await saveAwarenessSection(sectionId, JSON.stringify(editor.getJSON()));
+    const result = await attempt(() => saveAwarenessSection(sectionId, JSON.stringify(editor.getJSON())));
     if (result.ok) {
       setSave("saved");
       setError(null);

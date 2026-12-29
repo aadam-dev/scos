@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { CalendarCheck } from "lucide-react";
 import { updateAttendanceStatus } from "@/actions/meetings";
 import { Alert } from "@/components/ui/alert";
@@ -45,7 +46,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/admin
         }
         side={
           <Section id="correct" title="Correct a mark" description="The reason is kept on the record.">
-            <form action={updateAttendanceStatus} className="grid gap-4">
+            <SafeForm action={updateAttendanceStatus} className="grid gap-4">
               <Field id="meetingId" label="Meeting">
                 <Select id="meetingId" name="meetingId" required>
                   {meetings.map((m) => (
@@ -71,7 +72,7 @@ export default async function AttendancePage({ searchParams }: PageProps<"/admin
                 <Input id="reason" name="reason" maxLength={300} placeholder="Came late, phone had no data" />
               </Field>
               <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Save mark</FormSubmitButton>
-            </form>
+            </SafeForm>
           </Section>
         }
       />

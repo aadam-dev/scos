@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { CalendarCheck, Camera, FileText, Gauge, HeartHandshake, LifeBuoy, Megaphone, Trophy, Wallet } from "lucide-react";
 import Link from "@/components/workspace/link";
 import type { ReactNode } from "react";
@@ -103,12 +104,12 @@ export default async function OrientationPage({ searchParams }: PageProps<"/orie
             {status.completed ? (
               <ButtonLink href={o.next.href} variant="secondary" size="sm" className="justify-self-start">{o.next.label}</ButtonLink>
             ) : (
-              <form action={completeOrientationChecklist} className="grid gap-4 border-t border-line pt-4">
+              <SafeForm action={completeOrientationChecklist} className="grid gap-4 border-t border-line pt-4">
                 <label className="flex items-start gap-2.5 text-sm">
                   <input type="checkbox" name="acknowledged" required className="mt-0.5 size-4 accent-[var(--brand)]" /> I have read this and I agree.
                 </label>
                 <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Finish orientation</FormSubmitButton>
-              </form>
+              </SafeForm>
             )}
           </Section>
         }

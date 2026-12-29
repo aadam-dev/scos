@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import { CalendarCheck, Check } from "lucide-react";
 import { markPresent } from "@/actions/meetings";
 import { Alert } from "@/components/ui/alert";
@@ -33,7 +34,7 @@ export default async function CheckInPage({ searchParams }: PageProps<"/meetings
                 You&apos;re checked in.
               </p>
             ) : (
-              <form action={markPresent} className="grid gap-4">
+              <SafeForm action={markPresent} className="grid gap-4">
                 <input type="hidden" name="meetingId" value={m.id} />
                 <input type="hidden" name="markedVia" value={m.attendance_mode} />
                 {m.attendance_mode === "code" ? (
@@ -42,7 +43,7 @@ export default async function CheckInPage({ searchParams }: PageProps<"/meetings
                   </Field>
                 ) : null}
                 <FormSubmitButton pendingLabel="Checking in..." className="h-12 w-full text-base">I&apos;m here</FormSubmitButton>
-              </form>
+              </SafeForm>
             )}
           </Section>
         ))

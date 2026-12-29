@@ -1,5 +1,6 @@
 "use client";
 
+import { SafeForm } from "@/components/ui/safe-form";
 import { useState } from "react";
 import { scheduleMeeting } from "@/actions/meeting-schedule";
 import { Input } from "@/components/ui/input";
@@ -41,7 +42,7 @@ export function ScheduleMeetingForm({ zones, people, meId, defaultChair, default
   const [chosen, setChosen] = useState<string[]>([meId]);
 
   return (
-    <form action={scheduleMeeting} className="grid gap-5">
+    <SafeForm action={scheduleMeeting} className="grid gap-5">
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Label htmlFor="m-title">Title</Label>
@@ -220,6 +221,6 @@ export function ScheduleMeetingForm({ zones, people, meId, defaultChair, default
           Save as draft
         </WButton>
       </div>
-    </form>
+    </SafeForm>
   );
 }

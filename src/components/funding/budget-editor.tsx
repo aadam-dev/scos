@@ -1,5 +1,6 @@
 "use client";
 
+import { attempt } from "@/lib/attempt";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
@@ -54,12 +55,12 @@ export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rate
     const text = (k: string) => String(f.get(k) ?? "");
     setProblem(null);
     begin(async () => {
-      const result = await saveBudget({
+      const result = await attempt<Awaited<ReturnType<typeof saveBudget>>>(() => saveBudget({
         id: start.id, title: text("title"), programme_on: text("programme_on"), place: text("place"), audience: text("audience"), goal: text("goal"), needed_by: text("needed_by"),
         price_currency: currency, rate: perUsd, own_share: Number(share) || 0,
         lines: used.map((l) => ({ item: l.item, quantity: Number(l.quantity), unit_cost: Number(l.cost) })),
-      });
-      if (result.ok && result.id) router.push(`/funding/${result.id}`);
+      }));
+      if (result.ok && "id" in result && result.id) router.push(`/funding/${result.id}`);
       else setProblem(result.message);
     });
   }

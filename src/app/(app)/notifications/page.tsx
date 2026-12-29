@@ -1,3 +1,4 @@
+import { SafeForm } from "@/components/ui/safe-form";
 import Link from "@/components/workspace/link";
 import { Bell, CheckCheck, Settings2 } from "lucide-react";
 import { markNotificationsRead } from "@/actions/notifications";
@@ -58,11 +59,11 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
         actions={
           <>
             {unread > 0 ? (
-              <form action={markNotificationsRead}>
+              <SafeForm action={markNotificationsRead}>
                 <button type="submit" className={buttonClass("secondary", "sm")}>
                   <CheckCheck aria-hidden /> Mark all read
                 </button>
-              </form>
+              </SafeForm>
             ) : null}
             <Link href="/profile#notifications" className={buttonClass("quiet", "sm")}>
               <Settings2 aria-hidden /> Settings
@@ -133,12 +134,12 @@ export default async function NotificationsPage({ searchParams }: PageProps<"/no
                     meta={[n.body, categoryLabel(n.category), timeOf(n.created_at)]}
                     trailing={
                       !n.read_at ? (
-                        <form action={markNotificationsRead}>
+                        <SafeForm action={markNotificationsRead}>
                           <input type="hidden" name="id" value={n.id} />
                           <button type="submit" className={buttonClass("quiet", "sm")} aria-label={`Mark “${n.title}” read`}>
                             Mark read
                           </button>
-                        </form>
+                        </SafeForm>
                       ) : null
                     }
                   />

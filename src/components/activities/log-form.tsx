@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { createActivity, type LogResult } from "@/actions/activities";
 import { PhotoConsent } from "@/components/activities/photo-consent";
 import { Alert } from "@/components/ui/alert";
@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { WButton } from "@/components/workspace/button";
 import { kindOf, longestLog, SERVICE_KINDS } from "@/content/hours-guide";
+import { NOT_SENT, send } from "@/lib/attempt";
 import { countQueuedActivities, FLUSHED, queueOfflineActivity } from "@/lib/offline-queue";
 
 /**
@@ -24,6 +25,8 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
   const [spent, setSpent] = useState("1");
   const guide = kindOf(kind);
   const [saved, setSaved] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const busy = useRef(false);
   const [state, submit, pending] = useActionState<LogResult | null, FormData>(async (_, form) => {
     if (!navigator.onLine) {
       try {
@@ -37,7 +40,12 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
           participationType: form.get("participationType") === "virtual" ? "virtual" : "on_ground",
           queuedAt: new Date().toISOString(),
           owner: userId,
+          key: crypto.randomUUID(),
+          awareness: form.get("countForAwareness") === "on" ? (form.get("awarenessKind") === "individual_outreach" ? "individual_outreach" : "team_activity") : undefined,
         });
+        formRef.current?.reset();
+        setSpent("1");
+        setImage(false);
         setSaved(await countQueuedActivities());
         return { ok: true, message: "You're offline, so this is kept on this device. It goes to your logbook when you're back online. Add the photo then." };
       } catch {
@@ -45,13 +53,17 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
       }
     }
     try {
-      const result = await createActivity(form);
+      const result: LogResult = await send(createActivity, form);
       if (result.ok && result.where) router.push(result.where);
       return result;
     } catch {
-      return { ok: false, message: "The connection dropped before this was saved. Try again." };
+      return { ok: false, message: NOT_SENT };
     }
   }, null);
+  // One press, one log: the next press counts once this one is answered.
+  useEffect(() => {
+    if (!pending) busy.current = false;
+  }, [pending, state]);
   useEffect(() => {
     const count = () => void countQueuedActivities().then(setSaved, () => undefined);
     count();
@@ -61,9 +73,12 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
 
   return (
     <form
+      ref={formRef}
       className="grid gap-5 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
+        if (busy.current) return;
+        busy.current = true;
         const form = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
         startTransition(() => submit(form));
       }}

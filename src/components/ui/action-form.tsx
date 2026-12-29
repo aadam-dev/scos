@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useRef } from "react";
+import { send } from "@/lib/attempt";
 import type { ActionResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -16,11 +17,16 @@ type ActionFormProps = Omit<React.FormHTMLAttributes<HTMLFormElement>, "action">
  */
 export function ActionForm({ action, children, className, ...props }: ActionFormProps) {
   const refused = useRef(false);
+  const busy = useRef(false);
   const [state, formAction] = useActionState<ActionResult | null, FormData>(
     async (_previous, formData) => {
-      const result = await action(formData);
-      refused.current = result ? !result.ok : false;
-      return result;
+      try {
+        const result = await send(action, formData);
+        refused.current = result ? !result.ok : false;
+        return result;
+      } finally {
+        busy.current = false;
+      }
     },
     null,
   );
@@ -29,6 +35,11 @@ export function ActionForm({ action, children, className, ...props }: ActionForm
     <form
       action={formAction}
       className={className}
+      onSubmit={(e) => {
+        // A second press before the first is answered would save it twice.
+        if (busy.current) e.preventDefault();
+        else busy.current = true;
+      }}
       onReset={(e) => {
         if (refused.current) e.preventDefault();
         refused.current = false;

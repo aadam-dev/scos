@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getMemberActivities } from "@/lib/data";
 import { requireProfile } from "@/lib/profile";
+import { fileSlug } from "@/lib/utils";
 import { buildIndividualLogbook } from "@/lib/export/logbook";
 
 export async function GET() {
@@ -12,7 +13,7 @@ export async function GET() {
     headers: {
       "Cache-Control": "private, no-store",
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="scos-${profile.full_name.replaceAll(" ", "-").toLowerCase()}-logbook.xlsx"`,
+      "Content-Disposition": `attachment; filename="${fileSlug("scos-logbook", profile.full_name)}.xlsx"`,
     },
   });
 }
