@@ -76,19 +76,21 @@ const HALF = "2099-S1"; // far away, so it never mixes with the demo's own numbe
 // 2. Everyone replies to one event, three times each.
 {
   const event = await must(admin.from("events").select("id, committee_id").eq("published", true).limit(1).single());
-  const before = await must(admin.from("event_rsvps").select("profile_id, status").eq("event_id", event.id));
+  const before = await must(admin.from("event_rsvps").select("*").eq("event_id", event.id));
   const r = await rush(members.flatMap((p) => { const db = as(p.id); return ["interested", "cancelled", "going"].map((status) => () => db.from("event_rsvps").upsert({ event_id: event.id, profile_id: p.id, status }, { onConflict: "event_id,profile_id" })); }));
   nobodyBroken("Event replies", r);
   const rows = await must(admin.from("event_rsvps").select("profile_id").eq("event_id", event.id));
   const accepted = r.refused.length === 0;
   check("Event replies: one each", new Set(rows.map((x) => x.profile_id)).size === rows.length && (!accepted || members.every((m) => rows.some((x) => x.profile_id === m.id))), `${rows.length} replies, ${r.refused.length} refused by a rule`);
   await must(admin.from("event_rsvps").delete().eq("event_id", event.id));
-  if (before.length) await must(admin.from("event_rsvps").insert(before.map((x) => ({ ...x, event_id: event.id }))));
+  if (before.length) await must(admin.from("event_rsvps").insert(before));
 }
 
 // 3. 47 of 50 places are gone and ten more are confirmed at once.
 {
-  const claims = await must(admin.from("reward_claims").insert(members.slice(0, 57).map((p, i) => ({ profile_id: p.id, person_name: p.full_name, committee_id: p.committee_id, stage: 2, reward: "semester_25", half_year: HALF, status: i < 47 ? "confirmed" : "claimed" }))).select("id, status"));
+  // Only people without this reward already: SCOS gives it once per person.
+  const had = new Set((await must(admin.from("reward_claims").select("profile_id"))).map((x) => x.profile_id));
+  const claims = await must(admin.from("reward_claims").insert(members.filter((p) => !had.has(p.id)).slice(0, 57).map((p, i) => ({ profile_id: p.id, person_name: p.full_name, committee_id: p.committee_id, stage: 2, reward: "semester_25", half_year: HALF, status: i < 47 ? "confirmed" : "claimed" }))).select("id, status"));
   const db = as(officer.id);
   const r = await rush(claims.filter((c) => c.status === "claimed").map((c) => () => db.rpc("move_reward", { p_claim: c.id, p_to: "confirmed" })));
   nobodyBroken("Last reward places", r);
@@ -124,7 +126,7 @@ const HALF = "2099-S1"; // far away, so it never mixes with the demo's own numbe
 
 // 6. Everyone answers one message at once.
 {
-  const a = await must(admin.from("announcements").insert({ id: randomUUID(), scope: "programme", title: "Stress", body: "Are you coming?", ask: "coming", created_by: officer.id, happens_at: new Date(Date.now() + 864e5).toISOString(), published_at: new Date().toISOString() }).select("id").single());
+  const a = await must(admin.from("announcements").insert({ id: randomUUID(), scope: "global", title: "Stress", body: "Are you coming?", ask: "coming", created_by: officer.id, happens_at: new Date(Date.now() + 864e5).toISOString(), published_at: new Date().toISOString() }).select("id").single());
   await must(admin.from("announcement_recipients").insert(members.map((m) => ({ announcement_id: a.id, profile_id: m.id, committee_id: m.committee_id }))));
   const r = await rush(members.map((m) => { const db = as(m.id); return () => db.rpc("reply_announcement", { p_id: a.id, p_reply: "yes" }); }));
   nobodyBroken("Message replies", r);
