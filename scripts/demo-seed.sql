@@ -388,6 +388,11 @@ insert into public.finance_entries (id, committee_id, campaign, entry_type, amou
 select pg_temp.did('ffin:' || k), (select id from c where city = 'Accra'), 'Study evenings before exams', kind, amt, 'USD', note, (select id from p where email = 'fatima.diallo@demo.scos.app'), now() - ago * interval '1 day', pg_temp.did('fund:2'), case when line > 0 then pg_temp.did('line:2.' || line) end, case when line > 0 then 'GHS' end, loc, case when line > 0 then 12.5 end
 from (values (1, 'in', 84, 'Funding from IOU', 18, 0, null::numeric), (2, 'out', 60, 'Tutor, three evenings', 4, 1, 750)) v(k, kind, amt, note, ago, line, loc);
 
+insert into public.finance_entries (id, committee_id, campaign, entry_type, amount, currency, note, created_by, created_at, funding_id, funding_line_id)
+select pg_temp.did('ffin2:' || k), f.committee_id, f.title, kind, amt, 'USD', v.note, f.author_id, now() - ago * interval '1 day', f.id, case when line is not null then pg_temp.did('line:' || line) end
+from (values (1, 4, 'in', 240, 'Funding from IOU', 38, null), (2, 4, 'out', 180, 'Booth, two days', 23, '4.1'), (3, 5, 'in', 130, 'Funding from IOU', 44, null), (4, 5, 'out', 130, 'Flyers', 31, '5.1')) v(k, req, kind, amt, note, ago, line)
+join public.funding_requests f on f.id = pg_temp.did('fund:' || req);
+
 insert into public.rep_meetings (id, title, starts_at, link, agenda, created_by, opened_at, closed_at, created_at)
 select pg_temp.did('rep:' || k), title, at, 'https://meet.example.com/all-rep', agenda, (select id from p where platform = 'officer'), case when k = 1 then at end, case when k = 1 then at + interval '80 minutes' end, at - interval '16 days'
 from (values (1, 'First All Rep meeting', (current_date - 40)::timestamptz + interval '15 hours', 'The semester plan, and what each committee needs.'),

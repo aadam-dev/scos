@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getOfficerProfile } from "@/lib/officer";
-import { dbFailure, parseDate } from "@/lib/ops";
+import { dbFailure, guardMessage, parseDate } from "@/lib/ops";
 import { canTransition, type AwarenessReportStatus } from "@/lib/awareness-state";
 import type { ActionResult } from "@/lib/types";
 
@@ -216,6 +216,7 @@ export async function extendAwarenessDeadline(formData: FormData): Promise<Actio
   const { error } = existing
     ? await supabase.from("awareness_reports").update({ deadline_override: iso }).eq("id", existing.id)
     : await supabase.from("awareness_reports").insert({ cycle_id: parsed.data.cycleId, committee_id: parsed.data.committeeId, status: "draft", deadline_override: iso });
+  if (error?.code === "P0001") return { ok: false, message: guardMessage(error, "Pick a later day.") };
   if (error) return dbFailure(error, "Couldn't extend the deadline.");
   const { data: cycle } = await supabase.from("awareness_cycles").select("title").eq("id", parsed.data.cycleId).maybeSingle();
   await notify(supabase, {

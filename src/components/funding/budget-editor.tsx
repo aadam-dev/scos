@@ -3,7 +3,7 @@
 import { attempt } from "@/lib/attempt";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { saveBudget } from "@/actions/funding";
 import { CurrencySelect, RateField } from "@/components/money/money-fields";
 import { Field } from "@/components/ui/field";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { WButton } from "@/components/workspace/button";
 import { Section } from "@/components/workspace/section";
+import { useUnsaved } from "@/lib/use-unsaved";
 import { CURRENCY, toUsd, typedNumber, usd, type Rate } from "@/lib/money";
 
 interface Line { key: number; item: string; quantity: string; cost: string }
@@ -28,14 +29,7 @@ export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rate
   const router = useRouter();
   const [pending, begin] = useTransition();
   const [seen] = useState(start.seen);
-  const unsaved = useRef(false);
-  useEffect(() => {
-    const ask = (e: BeforeUnloadEvent) => {
-      if (unsaved.current) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, []);
+  const unsavedRef = useUnsaved();
   const [problem, setProblem] = useState<string | null>(null);
   const nextKey = useRef(start.lines.length || 2);
   const table = useRef<HTMLDivElement>(null);
@@ -72,7 +66,7 @@ export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rate
         lines: used.map((l) => ({ item: l.item, quantity: typedNumber(l.quantity), unit_cost: typedNumber(l.cost) })),
       }));
       if (result.ok && "id" in result && result.id) {
-        unsaved.current = false;
+        unsavedRef.current = false;
         router.push(`/funding/${result.id}`);
       }
       else setProblem(result.message);
@@ -80,7 +74,7 @@ export function BudgetEditor({ start, rates, today }: { start: BudgetStart; rate
   }
 
   return (
-    <form onSubmit={save} onChange={() => { unsaved.current = true; }}>
+    <form onSubmit={save} onChange={() => { unsavedRef.current = true; }}>
       <Section id="programme" index={1} title="The programme">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="title" label="Name of the programme" className="sm:col-span-2"><Input id="title" name="title" required minLength={3} maxLength={160} defaultValue={start.title} placeholder="Open day at the community hall" /></Field>

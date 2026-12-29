@@ -31,6 +31,13 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
   // Names and addresses are readable by SC Officers only; the database returns nothing to anyone else.
   const { data: contacts } = officer.platform_role === "officer" ? await (await createClient()).from("committee_contacts").select("id, committee_id, full_name, title, email").order("title") : { data: [] };
   const inTouch = (contacts ?? []) as { id: string; committee_id: string; full_name: string; title: string; email: string }[];
+  const { data: leaders } = open && officer.platform_role === "officer"
+    ? await (await createClient()).from("profiles").select("id, full_name, role, position, email, phone").eq("committee_id", open.row.committee_id).eq("membership_status", "active").or("role.in.(chair,secretary),position.eq.vice_chair").order("role", { ascending: false })
+    : { data: [] };
+  const talkTo = [
+    ...(leaders ?? []).map((p) => ({ id: p.id as string, name: p.full_name as string, title: p.role === "chair" ? "Chair" : p.role === "secretary" ? "Secretary" : "Vice chair", email: p.email as string | null, phone: p.phone as string | null })),
+    ...inTouch.filter((c) => c.committee_id === open?.row.committee_id && !leaders?.some((p) => p.email === c.email)).map((c) => ({ id: c.id, name: c.full_name, title: c.title, email: c.email as string | null, phone: null })),
+  ];
   const nameOf = new Map([...active, ...waiting].map((c) => [c.row.committee_id, c.row.name]));
 
   return (
@@ -78,6 +85,22 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
               )}
             </div>
           </div>
+          {officer.platform_role === "officer" ? (
+            <div className="grid gap-2 border-t border-line pt-4">
+              <h3 className="text-sm font-semibold">Who to talk to</h3>
+              {talkTo.length ? (
+                <ul role="list" className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+                  {talkTo.map((p) => (
+                    <li key={p.id} className="grid min-w-0 gap-0.5">
+                      <span className="text-ink">{p.name} <span className="text-ink-3">{p.title}</span></span>
+                      {p.phone ? <a href={`tel:${p.phone.replace(/[^+\d]/g, "")}`} className="w-fit text-brand hover:underline">{p.phone}</a> : null}
+                      {p.email ? <a href={`mailto:${p.email}`} className="w-fit max-w-full truncate text-brand hover:underline">{p.email}</a> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-[0.8125rem] text-ink-2">Nobody leads this committee on SCOS yet.</p>}
+            </div>
+          ) : null}
         </Section>
       ) : null}
       {open && officer.platform_role === "officer" ? <SemesterPanel committeeId={open.row.committee_id} officer /> : null}

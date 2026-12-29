@@ -20,6 +20,12 @@ describe("audit wording", () => {
     expect(sentence(one({ actor_id: "noor", entity_type: "awareness_reports", action: "status:accepted", meta: { title: "Awareness Month 2026" } }))).toBe("Sister Noor accepted the report for Awareness Month 2026");
   });
 
+  it("keeps two different acts apart, however close together", () => {
+    const step = (action: string) => row({ actor_id: "noor", action, entity_type: "awareness_judging", entity_id: "j1", meta: { title: "Awareness Month", reason: "Missed the photos" } });
+    expect(toLines([step("judging.published"), step("judging.score_changed")], people)).toHaveLength(2);
+    expect(toLines([step("judging.published"), row({ actor_id: "noor", action: "status:published", entity_type: "awareness_judging", entity_id: "j1" })], people)).toHaveLength(1);
+  });
+
   it("shows before and after in the units people use", () => {
     expect(one({ meta: { title: "x", changes: { duration_minutes: { from: 120, to: 90 } } } }).details).toEqual(["Time spent: 2 h → 1.5 h"]);
     expect(one({ entity_type: "finance_entries", meta: { title: "Posters", changes: { amount: { from: 500, to: 460 } } } }).details).toEqual(["Amount: 500.00 → 460.00"]);

@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyState, Section } from "@/components/workspace";
 import { ASKS, type Ask } from "@/lib/announcements";
 import { plural } from "@/lib/dates";
+import { useUnsaved } from "@/lib/use-unsaved";
 
 const ICONS = { none: Newspaper, coming: CalendarCheck, confirm: CheckCheck, answer: MessageCircleQuestion };
 export interface Sizes { everyone: number; leads: number; committees: { id: string; name: string; people: number }[] }
@@ -18,6 +19,7 @@ const card = "press flex cursor-pointer items-start gap-3 rounded-card border bo
 
 /** Write once: pick what you need back, who it is for, and see how many people it reaches before it goes. */
 export function Composer({ scope, sizes, today }: { scope: "global" | "committee"; sizes: Sizes; today: string }) {
+  const unsavedRef = useUnsaved();
   const [ask, setAsk] = useState<Ask>("none");
   const [audience, setAudience] = useState<"everyone" | "leads" | "committees">("everyone");
   const [chosen, setChosen] = useState<string[]>([]);
@@ -28,7 +30,7 @@ export function Composer({ scope, sizes, today }: { scope: "global" | "committee
   const needle = find.trim().toLowerCase();
 
   return (
-    <ActionForm action={sendAnnouncement}>
+    <ActionForm action={sendAnnouncement} onChange={() => { unsavedRef.current = true; }}>
       <input type="hidden" name="scope" value={scope} />
       <Section id="kind" index={1} title="What do you need back?">
         <fieldset className="grid gap-2.5 sm:grid-cols-2">

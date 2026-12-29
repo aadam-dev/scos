@@ -84,7 +84,7 @@ export type NotifyEvent =
   | { kind: "issue.to_officers"; requestId: string; committeeName: string; urgent: boolean }
   | { kind: "issue.to_owner"; memberId: string; requestId: string; committeeName: string; urgent: boolean; handed: boolean }
   | { kind: "issue.reply"; committeeId: string; memberId: string; requestId: string; to: "looking" | "waiting" | "solved" }
-  | { kind: "rep_meeting.planned"; title: string; startsAt: string }
+  | { kind: "rep_meeting.planned" | "rep_meeting.moved" | "rep_meeting.removed"; title: string; startsAt: string }
   | { kind: "reward.claimed"; memberName: string; reward: string }
   | { kind: "reward.moved"; committeeId: string; memberId: string; reward: string; to: "confirmed" | "declined" | "sent" | "given"; note: string | null }
   | { kind: "log.send_point"; committeeId: string; memberId: string; hours: number }
@@ -477,6 +477,10 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
       return { ...base, audience: "member", category: "record", type: event.kind, title: event.handed ? "An issue was given to you" : `${event.committeeName} answered on an issue`, body: event.urgent ? "It is marked urgent." : "Open it to read the conversation.", href: `/officer/requests/${event.requestId}`, memberId: event.memberId };
     case "issue.reply":
       return { ...base, audience: "member", category: "record", type: event.kind, title: { looking: "An officer replied to your issue", waiting: "An officer needs something from you", solved: "Your issue was marked as solved" }[event.to], body: event.to === "solved" ? "Reply if it isn't." : "Open it to read the conversation.", href: `/requests/${event.requestId}`, committeeId: event.committeeId, memberId: event.memberId };
+    case "rep_meeting.moved":
+      return { ...base, audience: "everyone", category: "meetings", type: event.kind, title: `New time: ${event.title}`, body: `Now ${dayTime(event.startsAt)} GMT.`, href: "/meetings/all-rep" };
+    case "rep_meeting.removed":
+      return { ...base, audience: "everyone", category: "meetings", type: event.kind, title: `Not taking place: ${event.title}`, body: `It was planned for ${dayTime(event.startsAt)} GMT.`, href: "/meetings/all-rep" };
     case "rep_meeting.planned":
       return { ...base, audience: "everyone", category: "meetings", type: event.kind, title: event.title, body: `${dayTime(event.startsAt)} GMT, for every committee. Being there counts towards your rewards.`, href: "/meetings/all-rep" };
     case "reward.claimed":

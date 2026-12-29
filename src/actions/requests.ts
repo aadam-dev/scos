@@ -123,10 +123,11 @@ export async function answerRequest(f: FormData): Promise<ActionResult> {
 /* ── All Rep meetings ───────────────────────────────────────────────────── */
 const REP = ["/officer/all-rep", "/meetings/all-rep", "/rewards"];
 
+const repMeeting = z.object({ title: z.string().min(3, "Give the meeting a name.").max(160), date: z.iso.date("Pick the day."), time: z.string().regex(/^\d{2}:\d{2}$/, "Pick the time."), link: z.union([z.literal(""), z.url({ protocol: /^https$/, error: "The link has to start with https://" }).max(500)]), agenda: z.string().max(4000) });
+const readRepMeeting = (f: FormData) => repMeeting.safeParse({ title: str(f, "title"), date: str(f, "date"), time: str(f, "time"), link: str(f, "link"), agenda: str(f, "agenda") });
+
 export async function planRepMeeting(f: FormData): Promise<ActionResult> {
-  const input = z
-    .object({ title: z.string().min(3, "Give the meeting a name.").max(160), date: z.iso.date("Pick the day."), time: z.string().regex(/^\d{2}:\d{2}$/, "Pick the time."), link: z.union([z.literal(""), z.url({ protocol: /^https$/, error: "The link has to start with https://" }).max(500)]), agenda: z.string().max(4000) })
-    .safeParse({ title: str(f, "title"), date: str(f, "date"), time: str(f, "time"), link: str(f, "link"), agenda: str(f, "agenda") });
+  const input = readRepMeeting(f);
   if (!input.success) return { ok: false, message: input.error.issues[0]?.message ?? BAD.message };
   if (!(await isOfficer())) return NOT_OFFICER;
   const db = await createClient();
@@ -137,12 +138,30 @@ export async function planRepMeeting(f: FormData): Promise<ActionResult> {
   return result;
 }
 
+export async function changeRepMeeting(f: FormData): Promise<ActionResult> {
+  const input = readRepMeeting(f);
+  const meeting = id.safeParse(f.get("meetingId"));
+  if (!input.success) return { ok: false, message: input.error.issues[0]?.message ?? BAD.message };
+  if (!meeting.success) return BAD;
+  if (!(await isOfficer())) return NOT_OFFICER;
+  const db = await createClient();
+  const starts = `${input.data.date}T${input.data.time}:00Z`;
+  const { data: moved, error } = await db.rpc("change_rep_meeting", { p_meeting: meeting.data, p_title: input.data.title, p_starts: starts, p_link: input.data.link, p_agenda: input.data.agenda });
+  const result = answer(error, REP, moved ? "Saved. Every member has been told the new time." : "Saved.", "The meeting couldn't be saved. Try again.");
+  if (result.ok && moved) await notify(db, { kind: "rep_meeting.moved", title: input.data.title, startsAt: starts });
+  return result;
+}
+
 export async function moveRepMeeting(f: FormData): Promise<ActionResult> {
   const input = z.object({ meeting: id, to: z.enum(["open", "close", "cancel"]) }).safeParse({ meeting: f.get("meetingId"), to: f.get("to") });
   if (!input.success) return BAD;
   if (!(await isOfficer())) return NOT_OFFICER;
-  const { error } = await (await createClient()).rpc("move_rep_meeting", { p_meeting: input.data.meeting, p_to: input.data.to });
-  return answer(error, REP, { open: "Check-in is open. Show the code on the screen.", close: "Check-in is closed.", cancel: "Meeting removed." }[input.data.to], "That didn't go through. Try again.");
+  const db = await createClient();
+  const { data: m } = await db.from("rep_meetings").select("title, starts_at").eq("id", input.data.meeting).maybeSingle();
+  const { error } = await db.rpc("move_rep_meeting", { p_meeting: input.data.meeting, p_to: input.data.to });
+  const result = answer(error, REP, { open: "Check-in is open. Show the code on the screen.", close: "Check-in is closed.", cancel: "Meeting removed. Every member has been told." }[input.data.to], "That didn't go through. Try again.");
+  if (result.ok && input.data.to === "cancel" && m) await notify(db, { kind: "rep_meeting.removed", title: m.title, startsAt: m.starts_at });
+  return result;
 }
 
 export async function checkInRepMeeting(f: FormData): Promise<ActionResult> {

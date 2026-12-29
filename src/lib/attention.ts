@@ -49,7 +49,7 @@ export interface AttentionFacts {
   funding?: { id: string; title: string; step: "send" | "question" | "arrived" | "report"; due?: string; late?: boolean }[];
   /** My issues, or my committee's, that an officer is waiting on. */
   issuesWaiting?: { id: string; title: string }[];
-  officer: null | { behind?: string[]; issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
+  officer: null | { prizesIn?: string; behind?: string[]; issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
   /** Messages from the officers or our chair that ask for something back. */
   messages?: { id: string; title: string; ask: "coming" | "confirm" | "answer"; urgent: boolean; happens_at: string | null; reply_by: string | null }[];
   /** An Awareness Month prize to choose, and prizes the chair still has to name someone for. */
@@ -97,7 +97,7 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
   if (f.officer?.rewards)
     out.push({ id: "officer-rewards", icon: "people", tone: "brand", title: `${plural(f.officer.rewards, "reward")} to confirm`, reason: "Members who have finished everything on IOU's list.", pill: "To confirm", href: "/officer/rewards", action: "Open", weight: 64 });
   if (f.officer?.prizes)
-    out.push({ id: "officer-prizes", icon: "awareness", tone: "brand", title: `${plural(f.officer.prizes, "Awareness prize")} to confirm`, reason: "The person is named and has picked.", pill: "To confirm", href: "/officer/awareness/judging", action: "Open", weight: 63 });
+    out.push({ id: "officer-prizes", icon: "awareness", tone: "brand", title: `${plural(f.officer.prizes, "Awareness prize")} to confirm`, reason: "The person is named and has picked.", pill: "To confirm", href: `/officer/awareness/judging${f.officer.prizesIn ? `?cycle=${f.officer.prizesIn}` : ""}`, action: "Open", weight: 63 });
   if (f.prizes?.choose)
     out.push({ id: "prize-choose", icon: "awareness", tone: "pos", title: "Pick your Awareness Month prize", reason: "Your committee placed in the top, and one of the prizes is yours.", pill: "Yours", href: "/awareness/results", action: "Choose", weight: 82 });
   if (f.prizes?.name)

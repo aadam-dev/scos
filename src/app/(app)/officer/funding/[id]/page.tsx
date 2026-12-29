@@ -36,10 +36,10 @@ export default async function OfficerFundingRequestPage({ params }: PageProps<"/
   const hidden = <><input type="hidden" name="requestId" value={id} /><input type="hidden" name="seen" value={r.updated_at} /></>;
 
   let next: ReactNode = null;
-  if (own && ["sent", "reported"].includes(r.status)) next = <Section id="next" title="Another officer decides" description="You wrote or sent this one yourself." ><p className="text-sm text-ink-2">Ask a colleague to open it.</p></Section>;
-  else if (r.status === "sent")
+  if (own && ["sent", "question", "reported"].includes(r.status)) next = <Section id="next" title="Another officer decides" description="You wrote or sent this one yourself." ><p className="text-sm text-ink-2">Ask a colleague to open it.</p></Section>;
+  else if (r.status === "sent" || r.status === "question")
     next = (
-      <Section id="next" title="Your decision" description={r.needed_by ? `They need an answer by ${longDate(r.needed_by)}.` : undefined}>
+      <Section id="next" title={r.status === "question" ? "Waiting for their answer" : "Your decision"} description={r.status === "question" ? "You asked a question. You can add to it, or decide without waiting." : r.needed_by ? `They need an answer by ${longDate(r.needed_by)}.` : undefined}>
         {left === null ? <p role="note" className="rounded-control bg-warn-tint px-3 py-2.5 text-sm text-ink">{`Set the funds for ${halfLabel(r.half_year)} before you approve. `}<ButtonLink href={`/officer/funding?half=${r.half_year}`} size="sm" variant="secondary" className="mt-2">Set the funds</ButtonLink></p> : null}
         <DecisionForm key={r.updated_at} requestId={id} seen={r.updated_at} lines={lines} ownShare={r.own_share} asked={r.asked} left={left} half={halfLabel(r.half_year)} />
       </Section>

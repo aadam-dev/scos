@@ -84,7 +84,7 @@ export default async function OfficerDeskPage() {
           <>
             {inTrouble.length ? (
               <Insight className="mt-4" tone="attention" headline="Gone quiet" figure={inTrouble.length} source={{ kind: "rule", label: "No meeting or service for 45 days" }} action={{ label: "See why", href: "/officer/committees" }}>
-                {inTrouble.map((a) => a.row.name.replace(/ Student Committee$/, "")).join(", ")}. A phone call now is easier than a missing report later.
+                {inTrouble.map((a) => a.row.name.replace(/ Student Committee$/, "")).join(", ")}. A call to the chair now is easier than a missing report later. Open a committee to see who to talk to.
               </Insight>
             ) : null}
             <Section id="standing" title="How they are doing">

@@ -7,6 +7,10 @@ const now = new Date("2026-12-24T09:00:00Z");
 const none: AttentionFacts = { openMeetings: [], invites: [], myLogsWithoutEvidence: 0, plans: [], orientationPending: false, quizPending: false, awareness: null, admin: null, finance: null, officer: null };
 
 describe("needs you", () => {
+  it("opens the Awareness Month the prizes belong to", () => {
+    const [prizes] = attentionFrom({ ...none, officer: { waiting: [], late: [], quiet: [], prizes: 3, prizesIn: "spring" } }, new Date("2026-12-29"));
+    expect(prizes!.href).toBe("/officer/awareness/judging?cycle=spring");
+  });
   it("is empty when nothing is waiting", () => expect(attentionFrom(none, now)).toEqual([]));
 
   it("puts an open meeting before everything else", () => {

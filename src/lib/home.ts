@@ -165,10 +165,10 @@ export async function loadHome() {
   const { data: closed } = viewer.admin && committeeId ? await supabase.from("committee_semesters").select("starts_on, ends_on, reopened_at").eq("committee_id", committeeId) : { data: [] };
   const semester = viewer.admin && term?.semester_start && term.semester_end ? semesterStage(term, closed ?? [], now.slice(0, 10)) : null;
 
-  type Award = { profile_id: string | null; committee_id: string; choice: string | null; part: string };
+  type Award = { cycle_id: string; profile_id: string | null; committee_id: string; choice: string | null; part: string };
   const seesMoney = viewer.admin || viewer.treasurer;
   const [awards, askedOfficers, rewards, ourFunding, budgets, issuesWaiting, messages] = await Promise.all([
-    rows<Award>(supabase.from("prize_awards").select("profile_id, committee_id, choice, part").eq("status", "named")),
+    rows<Award>(supabase.from("prize_awards").select("cycle_id, profile_id, committee_id, choice, part").eq("status", "named")),
     viewer.officer ? rows<{ id: string; kind: string; urgent: boolean; first_reply_at: string | null; created_at: string }>(supabase.from("officer_requests").select("id, kind, urgent, first_reply_at, created_at").eq("status", "open")) : none,
     viewer.officer ? rows<{ id: string }>(supabase.from("reward_claims").select("id").eq("status", "claimed")) : none,
     seesMoney && committeeId
@@ -229,6 +229,7 @@ export async function loadHome() {
           budgets: { decide: budgets.filter((r) => r.status === "sent").length, reports: budgets.filter((r) => r.status === "reported").length },
           rewards: rewards.length,
           prizes: awards.filter((a) => a.choice && a.profile_id !== profile.id).length,
+          prizesIn: awards.find((a) => a.choice && a.profile_id !== profile.id)?.cycle_id,
         }
       : null,
   };

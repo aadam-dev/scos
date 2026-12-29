@@ -33,27 +33,23 @@ export function ReplyCard({ id, ask, mine }: { id: string; ask: Ask; mine: Recei
         <WButton type="submit" variant={mine.replied_at ? "secondary" : "primary"} className="justify-self-start">{mine.replied_at ? "Change my answer" : "Send my answer"}</WButton>
       </ActionForm>
     );
+  // One form, so a note that is being written goes along with whichever answer is pressed.
   return (
-    <div className="grid gap-5" key={mine.replied_at ?? ""}>
-      <ActionForm action={replyToAnnouncement}>
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="note" value={mine.note ?? ""} />
-        <div role="group" aria-label="Can you come?" className="grid grid-cols-3 gap-2">
-          {CHOICES.map((c) => (
-            <button key={c.key} type="submit" name="reply" value={c.key} aria-pressed={mine.reply === c.key} className={buttonClass("secondary", "lg", cn("px-2", mine.reply === c.key && c.on))}>
-              <c.icon aria-hidden /> {c.label}
-            </button>
-          ))}
-        </div>
-      </ActionForm>
+    <ActionForm action={replyToAnnouncement} className="grid gap-5" key={mine.replied_at ?? ""}>
+      <input type="hidden" name="id" value={id} />
+      <div role="group" aria-label="Can you come?" className="grid grid-cols-3 gap-2">
+        {CHOICES.map((c) => (
+          <button key={c.key} type="submit" name="reply" value={c.key} aria-pressed={mine.reply === c.key} className={buttonClass("secondary", "lg", cn("px-2", mine.reply === c.key && c.on))}>
+            <c.icon aria-hidden /> {c.label}
+          </button>
+        ))}
+      </div>
       {mine.reply ? (
-        <ActionForm action={replyToAnnouncement} className="grid gap-3">
-          <input type="hidden" name="id" value={id} />
-          <input type="hidden" name="reply" value={mine.reply} />
+        <div className="grid gap-3">
           <Field id="note" label="Add a note (optional)"><Textarea id="note" name="note" rows={2} maxLength={1000} defaultValue={mine.note ?? ""} placeholder="I'll be ten minutes late" /></Field>
-          <WButton type="submit" variant="secondary" className="justify-self-start">Save the note</WButton>
-        </ActionForm>
+          <WButton type="submit" name="reply" value={mine.reply} variant="secondary" className="justify-self-start">Save the note</WButton>
+        </div>
       ) : null}
-    </div>
+    </ActionForm>
   );
 }

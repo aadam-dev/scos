@@ -298,7 +298,7 @@ const APP: Record<string, (c: Ctx) => Said> = {
   "document.upload": ({ row }) => ({ did: "added a file:", record: text(row.meta?.name) }),
   "document.delete": () => ({ did: "removed a file", tone: "warn" }),
   "export.awareness_report": ({ row }) => ({ did: row.entity_type === "awareness_programme" ? "exported the Awareness summary for every committee" : "downloaded the Awareness report" }),
-  "judging.setup": ({ row, title }) => ({ did: "set the places and closing day for judging", record: title, details: [row.meta?.winners ? `Top places: ${show("number", row.meta.winners, new Map())}` : "", row.meta?.closes_at ? `Closes: ${show("time", row.meta.closes_at, new Map())}` : ""].filter(Boolean) }),
+  "judging.setup": ({ row, title }) => ({ did: "set the places and closing day for judging", record: title, details: [row.meta?.winners ? `Top places: ${Number(row.meta.winners)}` : "", row.meta?.closes_at ? `Closes: ${show("time", row.meta.closes_at, new Map())}` : ""].filter(Boolean) }),
   "judging.criteria": ({ title }) => ({ did: "changed the judging criteria for", record: title }),
   "judging.judge_added": ({ row }) => ({ did: "added a judge:", record: text(row.meta?.judge) }),
   "judging.judge_removed": ({ row }) => ({ did: "removed a judge:", record: text(row.meta?.judge), tone: "warn", details: reason(row) }),
@@ -340,6 +340,7 @@ const APP: Record<string, (c: Ctx) => Said> = {
   "funding.closed": ({ row }) => ({ did: "accepted the funding report for", record: text(row.meta?.title), tone: "pos" }),
   "funding.pot": ({ row }) => ({ did: "set the funds available for", record: text(row.meta?.title), details: dollars(row, "amount", "Available") }),
   "rep_meeting.planned": ({ row }) => ({ did: "planned", record: text(row.meta?.title) }),
+  "rep_meeting.changed": ({ row }) => ({ did: "changed the meeting", record: text(row.meta?.title), details: [`Starts: ${show("time", row.meta?.starts_at, new Map())}`] }),
   "rep_meeting.open": ({ row }) => ({ did: "opened check-in for", record: text(row.meta?.title) }),
   "rep_meeting.close": ({ row }) => ({ did: "closed check-in for", record: text(row.meta?.title) }),
   "rep_meeting.cancel": ({ row }) => ({ did: "removed the meeting", record: text(row.meta?.title), tone: "warn" }),
@@ -454,6 +455,8 @@ const actorOf = (row: AuditRow, people: People): { actor: string; officer: boole
 };
 
 const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** What SCOS itself recorded, such as "prize.given". Two different ones are two different acts, however close. */
+const isStep = (r: AuditRow) => r.action.includes(".");
 const rootOf = (r: AuditRow) => (r.parent_id && r.parent_type !== "awareness_entry" ? r.parent_id : r.entity_id);
 
 /** How a step reads when it is folded under a bigger one. Many of one kind become a count. */
@@ -481,7 +484,7 @@ export function toLines(rows: AuditRow[], people: People): AuditLine[] {
     for (let i = groups.length - 1; root && i >= 0 && !home; i--) {
       const g = groups[i]!;
       if (Math.abs(Date.parse(g.at(-1)!.created_at) - at) > 3000) break;
-      if (rootOf(g[0]!) === root && g[0]!.actor_id === row.actor_id) home = g;
+      if (rootOf(g[0]!) === root && g[0]!.actor_id === row.actor_id && !(isStep(row) && g.some((r) => isStep(r) && r.action !== row.action))) home = g;
     }
     if (home) home.push(row);
     else groups.push([row]);

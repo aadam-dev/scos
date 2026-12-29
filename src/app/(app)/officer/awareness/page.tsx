@@ -1,6 +1,7 @@
+import { ExtendDeadline } from "@/components/officer/extend-deadline";
 import Link from "@/components/workspace/link";
-import { Bell, CalendarPlus, FileSpreadsheet, HeartHandshake, Scale } from "lucide-react";
-import { extendAwarenessDeadline, nudgeAwarenessCommittee, openAwarenessCycle } from "@/actions/awareness";
+import { Bell, FileSpreadsheet, HeartHandshake, Scale } from "lucide-react";
+import { nudgeAwarenessCommittee, openAwarenessCycle } from "@/actions/awareness";
 import { AwarenessLive } from "@/components/awareness/awareness-live";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input } from "@/components/ui/input";
@@ -40,6 +41,12 @@ const FILTERS = [
   { key: "review", label: "To review" },
   { key: "done", label: "Accepted" },
 ] as const;
+
+/** The first day later than the deadline they have, and never one that has gone. */
+function dayAfter(deadline: string | null) {
+  const from = Math.max(deadline ? Date.parse(deadline) : 0, Date.now() - 86_400_000);
+  return new Date(from + 86_400_000).toISOString().slice(0, 10);
+}
 
 export default async function OfficerAwarenessPage({ searchParams }: Props) {
   const officer = await requireOfficerProfile();
@@ -198,23 +205,10 @@ export default async function OfficerAwarenessPage({ searchParams }: Props) {
                               <input type="hidden" name="committeeId" value={r.committee_id} />
                               <input type="hidden" name="cycleId" value={current.id} />
                               <WButton size="sm" variant="secondary" type="submit" title="Remind the chair and secretary">
-                                <Bell aria-hidden /> Nudge
+                                <Bell aria-hidden /> Remind
                               </WButton>
                             </ActionForm>
-                            <details className="relative">
-                              <summary className="inline-flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-control px-3 text-[0.8125rem] text-ink-2 hover:bg-surface-2">
-                                <CalendarPlus className="size-3.5" aria-hidden /> Extend
-                              </summary>
-                              <ActionForm action={extendAwarenessDeadline} className="absolute right-0 z-10 mt-1 grid w-60 gap-2 rounded-card border border-line bg-surface p-3 shadow-pop">
-                                <input type="hidden" name="committeeId" value={r.committee_id} />
-                                <input type="hidden" name="cycleId" value={current.id} />
-                                <Label htmlFor={`ext-${r.committee_id}`}>New deadline for {r.committee_name}</Label>
-                                <Input id={`ext-${r.committee_id}`} name="deadline" type="date" required className="h-9" />
-                                <WButton size="sm" type="submit">
-                                  Extend
-                                </WButton>
-                              </ActionForm>
-                            </details>
+                            <ExtendDeadline committeeId={r.committee_id} cycleId={current.id} name={r.committee_name} now={r.deadline ? formatDeadline(r.deadline) : null} earliest={dayAfter(r.deadline ?? current.deadline)} />
                           </>
                         ) : null}
                       </div>
