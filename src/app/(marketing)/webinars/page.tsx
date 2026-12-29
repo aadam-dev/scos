@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,8 +85,8 @@ export default async function WebinarsPage() {
             <Card className="border-ink-200">
               <CardContent className="py-12 text-center">
                 <p className="text-sm text-ink-600">
-                  No upcoming published webinars yet. Committee chairs can post sessions from Admin
-                  &gt; Webinars.
+                  No webinars are listed here at the moment.{" "}
+                  <Link href="/events" className="font-medium text-brand-700 underline underline-offset-2">See all upcoming events</Link>.
                 </p>
               </CardContent>
             </Card>

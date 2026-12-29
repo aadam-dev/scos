@@ -46,7 +46,7 @@ const MESSAGES: [string, string, string][] = [
 const QUESTIONS: [string, string][] = [
   ["Does SCOS approve service hours?", "No. Members claim hours, committees check the proof, and IOU decides. Certificates count only hours marked as reviewed by IOU."],
   ["Is this an IOU product?", "No. It is an independent project built for Student Committees, and its documents say so."],
-  ["Who can see a member's records?", "Their own committee can see their logs. Only the member, the chair and the secretary see the proof, and SC Officers do once a log has been sent to IOU. Public pages never name members."],
+  ["Who can see a member's records?", "Their own committee can see their logs. Only the member, the chair and the secretary see the proof, and SC Officers do once a log has been sent to IOU. Public pages never list members. A certificate shows its owner's name only to someone who has its code."],
   ["Can someone change the record?", "A log can be corrected before it is sent. Every change stays in the history, which nobody can edit. A closed semester can only be reopened by an SC Officer, with a reason."],
   ["What happens when a chair leaves?", "The record stays with the committee. The outgoing chair closes the semester, and the next one starts with everything in place."],
   ["Do judges need an account?", "No. An SC Officer sends each judge a private link. It opens only the reports they are judging, and it can be cancelled."],

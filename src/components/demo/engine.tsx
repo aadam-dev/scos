@@ -34,6 +34,8 @@ export interface Exercise<S> {
   steps: Step<S>[];
   Screen: (props: ScreenProps<S>) => ReactNode;
   remember?: (s: S) => Partial<Story>;
+  /** When the ending depends on what the visitor chose. Replaces the parts of the usual ending it names. */
+  ending?: (s: S) => { title?: string; text?: string; told?: string };
 }
 
 /** Lets exercises with different state sit in one list. */

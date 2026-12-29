@@ -1,7 +1,6 @@
-import { knownMessage } from "@/lib/known-message";
 import type { Metadata } from "next";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Alert } from "@/components/ui/alert";
+import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
@@ -13,8 +12,6 @@ export const metadata: Metadata = {
   title: "Outreach - Ghana Accra Student Committee",
   description: "Join Accra SC outreach shifts and build toward community service hours.",
 };
-
-type Props = { searchParams: Promise<{ message?: string }> };
 
 async function getPublishedOutreach() {
   try {
@@ -30,9 +27,8 @@ async function getPublishedOutreach() {
   }
 }
 
-export default async function OutreachPage({ searchParams }: Props) {
-  const [params, opportunities] = await Promise.all([searchParams, getPublishedOutreach()]);
-  const message = knownMessage("outreach", params.message);
+export default async function OutreachPage() {
+  const opportunities = await getPublishedOutreach();
 
   return (
     <div className="bg-paper">
@@ -46,11 +42,6 @@ export default async function OutreachPage({ searchParams }: Props) {
           start after you become a member and log the activity in SCOS.
         </p>
 
-        {message ? (
-          <Alert className="mt-6" variant="success">
-            {message}
-          </Alert>
-        ) : null}
 
         <div className="mt-12 space-y-8">
           {opportunities.length === 0 ? (
@@ -91,7 +82,7 @@ export default async function OutreachPage({ searchParams }: Props) {
                     ) : null}
                   </dl>
 
-                  <form action={submitOutreachSignup} className="grid gap-3">
+                  <ActionForm action={submitOutreachSignup} className="grid gap-3">
                     <input type="hidden" name="opportunityId" value={op.id} />
                     <div>
                       <Label htmlFor={`name-${op.id}`}>Full name</Label>
@@ -107,13 +98,13 @@ export default async function OutreachPage({ searchParams }: Props) {
                     </div>
                     <div>
                       <Label htmlFor={`note-${op.id}`}>Note</Label>
-                      <Textarea id={`note-${op.id}`} name="note" rows={3} />
+                      <Textarea id={`note-${op.id}`} name="note" rows={3} maxLength={2000} />
                     </div>
                     <div className="hidden" aria-hidden="true">
                       <Input name="website" tabIndex={-1} autoComplete="off" />
                     </div>
                     <FormSubmitButton pendingLabel="Sending...">Sign up for this shift</FormSubmitButton>
-                  </form>
+                  </ActionForm>
                 </CardContent>
               </Card>
             ))

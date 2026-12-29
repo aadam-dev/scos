@@ -49,6 +49,15 @@ describe("demo exercises", () => {
     expect(chair["send-logs-to-iou"].initial(left).log.title).toBe("Beach clean");
   });
 
+  it("ends with what the visitor chose", async () => {
+    const { EXERCISES: member } = await import("./member");
+    const { EXERCISES: chair } = await import("./chair");
+    expect(member["reply-to-an-event"].ending!({ answer: "no" }).title).toMatch(/can't come/);
+    expect(member["answer-a-message"].ending!({ reply: "No" }).told).toMatch(/can't come/);
+    expect(member["answer-a-message"].ending!({ reply: "Yes" }).told).toMatch(/are coming/);
+    expect(chair["publish-an-event"].ending!({ who: "members" }).text).toMatch(/Only your committee/);
+  });
+
   it("points at something on the screen for every step", () => {
     const dir = path.resolve(__dirname);
     for (const f of readdirSync(dir).filter((x) => /^(member|chair|treasurer|officer|judge|anyone)\.tsx$/.test(x))) {

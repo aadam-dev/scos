@@ -9,7 +9,11 @@ import { Choices, DemoText, SampleFile, Sheet, Suggest } from "./parts";
 
 const BEFORE = 310;
 const money = (n: number) => `USD ${n.toLocaleString("en-GB", { minimumFractionDigits: 2 })}`;
-const amountOf = (v: string) => Number(v.replace(/[^\d.]/g, "")) || 0;
+/** "45", "12.50" and "12,50" are amounts, in Arabic digits too. Anything else is not. */
+const amountOf = (v: string) => {
+  const t = v.trim().replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/^(\d+)[,٫](\d{1,2})$/, "$1.$2");
+  return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : 0;
+};
 const fine = (v: string) => amountOf(v) > 0 && amountOf(v) <= BEFORE;
 
 const expense = exercise<{ what: string | null; amount: string; amountDone: boolean; receipt: boolean; saved: boolean }>({
@@ -41,6 +45,7 @@ const expense = exercise<{ what: string | null; amount: string; amountDone: bool
             <Field id="demo-amount" label="Amount in US dollars">
               <DemoText id="demo-amount" inputMode="decimal" value={s.amount} maxLength={8} placeholder="45" onChange={(amount) => set({ amount, amountDone: s.amountDone && fine(amount) })} onDone={() => set({ amountDone: fine(s.amount) })} />
               {s.amount && amountOf(s.amount) > BEFORE ? <p role="alert" className="text-xs text-neg">That is more than the balance. Try a smaller amount.</p> : null}
+              {s.amount && !amountOf(s.amount) ? <p role="alert" className="text-xs text-neg">Type an amount such as 45 or 12.50.</p> : null}
               <Suggest label="Example" items={["45"]} onPick={(amount) => set({ amount, amountDone: true })} />
             </Field>
           </Spot>
@@ -86,6 +91,7 @@ const funding = exercise<{ priced: boolean; rate: string; rateDone: boolean; sha
             <Spot name="rate">
               <Field id="demo-rate" label="How many GHS is 1 USD?" hint="Make sure the rate is current before you save.">
                 <DemoText id="demo-rate" inputMode="decimal" value={s.rate} maxLength={7} placeholder={String(RATE)} onChange={(v) => set({ rate: v, rateDone: s.rateDone && fineRate(v) })} onDone={() => set({ rateDone: fineRate(s.rate) })} />
+                {s.rate && !fineRate(s.rate) ? <p role="alert" className="text-xs text-neg">Type a rate between 1 and 1,000, such as {RATE}.</p> : null}
                 <Suggest label="Example" items={[String(RATE)]} onPick={(v) => set({ rate: v, rateDone: true })} />
               </Field>
             </Spot>
@@ -95,6 +101,7 @@ const funding = exercise<{ priced: boolean; rate: string; rateDone: boolean; sha
           </>
         )}
         <p className="flex items-baseline justify-between gap-3 border-t border-line pt-3 text-sm text-ink-2" aria-live="polite">You ask IOU for<span className="num text-[1.5rem] font-light text-ink">{money(Math.max(0, asked))}</span></p>
+        {s.priced && s.rateDone && s.share !== null && asked <= 0 ? <p role="alert" className="text-sm text-neg">At that rate your committee can pay for all of it, so there is nothing to ask for. Try {RATE}, or a smaller share.</p> : null}
         <Spot name="send" className="w-fit">
           {s.sent ? null : <WButton type="button" size="lg" disabled={!s.priced || !s.rateDone || s.share === null || asked <= 0} onClick={() => set({ sent: true })}>Send to the SC Officers</WButton>}
         </Spot>

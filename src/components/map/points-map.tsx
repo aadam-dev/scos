@@ -258,8 +258,9 @@ export function PointsMap({
             "text-field": palestine.name,
             "text-size": 14,
             "text-font": ["Noto Sans Regular"],
-            "text-anchor": "left",
-            "text-offset": [1, 0],
+            // Over the sea, so it never covers a neighbouring committee.
+            "text-anchor": "right",
+            "text-offset": [-1, 0],
             "text-allow-overlap": true,
             "text-ignore-placement": true,
           },
@@ -269,10 +270,10 @@ export function PointsMap({
         void usedTiles;
       };
 
-      // On a slow line the map may never finish; show the plain list instead of a grey box.
+      // On a slow line the map may never finish; show the drawn map instead of a grey box.
       const slow = window.setTimeout(() => {
         if (!cancelled) failRef.current();
-      }, 8000);
+      }, 15_000);
       map.on("load", () => {
         window.clearTimeout(slow);
         overlay();

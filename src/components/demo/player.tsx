@@ -85,6 +85,7 @@ function Run({ useCase, exercise }: { useCase: UseCase; exercise: AnyExercise })
   };
 
   const { Screen } = exercise;
+  const finish = { ...useCase.finish, ...(finished ? exercise.ending?.(s) : undefined) };
   const next = USE_CASES[(USE_CASES.findIndex((u) => u.slug === useCase.slug) + 1) % USE_CASES.length]!;
 
   return (
@@ -108,10 +109,10 @@ function Run({ useCase, exercise }: { useCase: UseCase; exercise: AnyExercise })
             <div className="grid gap-1.5">
               <h3 ref={end} tabIndex={-1} className="flex items-center gap-2 text-[1.0625rem] font-medium text-ink outline-none">
                 <span aria-hidden className="grid size-6 place-items-center rounded-full bg-pos-soft text-pos"><Check className="size-3.5" strokeWidth={3} /></span>
-                {useCase.finish.title}
+                {finish.title}
               </h3>
-              <p className="max-w-[68ch] text-sm text-ink-2">{useCase.finish.text}</p>
-              {useCase.finish.told ? <p className="max-w-[68ch] text-sm text-ink-2">{useCase.finish.told}</p> : null}
+              <p className="max-w-[68ch] text-sm text-ink-2">{finish.text}</p>
+              {finish.told ? <p className="max-w-[68ch] text-sm text-ink-2">{finish.told}</p> : null}
               <p className="text-xs text-ink-3">In SCOS: {useCase.where}</p>
             </div>
             <div className="flex flex-wrap gap-2">

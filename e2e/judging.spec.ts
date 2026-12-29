@@ -122,6 +122,25 @@ test("an officer sets up judging, and a judge scores through a link without an a
   await expect(officer.getByText("Ranking", { exact: true })).toHaveCount(0);
 });
 
+test("a comment written with no connection is kept, and saved when the connection is back", async ({ browser }) => {
+  const context = await browser.newContext();
+  const judge = await context.newPage();
+  await judge.goto(`${link}/${accra.report}`);
+  const opener = judge.getByRole("button", { name: "Score", exact: true });
+  if (await opener.isVisible()) await opener.click();
+  const words = "Written on the bus, with no signal.";
+  const kept = async () => (await admin.from("awareness_scores").select("comment").eq("report_id", accra.report)).data?.map((x) => x.comment);
+  await context.setOffline(true);
+  await judge.getByLabel(/Comment for the committee/).fill(words);
+  await judge.getByLabel(/Comment for the committee/).blur();
+  await expect(judge.getByText(/No connection/)).toBeVisible();
+  expect(await kept()).not.toContain(words);
+  await context.setOffline(false);
+  await expect(judge.getByText("All saved")).toBeVisible({ timeout: 20_000 });
+  expect(await kept()).toContain(words);
+  await context.close();
+});
+
 test("a link opens nothing but its own Awareness Month", async ({ request }) => {
   const stranger = await request.get(`/judge/${"A".repeat(43)}`);
   expect(await stranger.text()).toContain("This link doesn&#x27;t work");

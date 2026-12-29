@@ -20,7 +20,7 @@ const check = exercise<{ code: string; codeDone: boolean; result: "real" | "unkn
   steps: [
     { key: "code", say: `Type the code from the certificate, ${DEMO_CODE}, or tap it.`, done: (s) => s.codeDone || s.tried, auto: (s) => ({ ...s, code: DEMO_CODE, codeDone: true }) },
     { key: "check", say: "Check it.", done: (s) => s.tried, auto: (s) => ({ ...s, result: "real", tried: true }) },
-    { key: "wrong", say: "Now see what happens with a made-up code.", done: (s) => s.tried && s.result === "unknown", auto: (s) => ({ ...s, result: "unknown" }) },
+    { key: "wrong", say: "Now see what happens with a made-up code.", done: (s) => s.tried && s.result === "unknown", auto: (s) => ({ ...s, code: "ABCD-1234-EFGH", result: "unknown" }) },
   ],
   Screen: ({ s, set }) => {
     const look = () => set(bare(s.code) === bare(DEMO_CODE) ? { result: "real", tried: true } : { result: "unknown" });

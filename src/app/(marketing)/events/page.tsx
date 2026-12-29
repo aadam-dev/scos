@@ -1,3 +1,4 @@
+import { dayTime } from "@/lib/dates";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { buttonClass } from "@/components/workspace/button";
@@ -54,7 +55,7 @@ export default async function PublicEventsPage() {
               <h2 className="mt-2 text-xl font-semibold">{e.title}</h2>
               <p className="mt-2 text-sm text-muted-foreground">{e.summary}</p>
               <p className="mt-3 text-sm">
-                {new Date(e.starts_at).toLocaleString()}
+                {dayTime(e.starts_at)} GMT
                 {e.location ? ` · ${e.location}` : ""}
               </p>
               {e.join_url ? (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/workspace/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronUp } from "lucide-react";
 import { giveComment, giveScore } from "@/actions/judge";
 import { CriterionField } from "@/components/judging/criterion-field";
@@ -37,6 +37,9 @@ export function ScoreSheet({
   const saved = useRef(initialScores);
   const savedComment = useRef(initialComment);
   const waiting = useRef(0);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // A comment that could not be saved stays in the box, so it is tried again rather than forgotten.
+  const unsaved = useRef(false);
 
   const done = criteria.filter((c) => scores[c.key] !== undefined).length;
   const complete = done === criteria.length;
@@ -56,7 +59,8 @@ export function ScoreSheet({
       undo?.();
       setStatus({ text: result.message, bad: true });
     } else if (waiting.current === 0) {
-      setStatus((s) => (s?.bad ? s : { text: "All saved" }));
+      if (unsaved.current && box.current) comment(box.current.value);
+      else setStatus((s) => (s?.bad ? s : { text: "All saved" }));
     }
     return result.ok;
   }
@@ -78,11 +82,29 @@ export function ScoreSheet({
   }
 
   function comment(value: string) {
+    unsaved.current = false;
     if (value.trim() === savedComment.current.trim()) return;
-    void run(() => giveComment(judgeKey, reportId, value)).then((ok) => {
+    void run(
+      () => giveComment(judgeKey, reportId, value),
+      () => {
+        unsaved.current = true;
+      },
+    ).then((ok) => {
       if (ok) savedComment.current = value;
     });
   }
+
+  const retry = useRef(() => {});
+  useEffect(() => {
+    retry.current = () => {
+      if (unsaved.current && box.current) comment(box.current.value);
+    };
+  });
+  useEffect(() => {
+    const again = () => retry.current();
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, []);
 
   return (
     <aside
@@ -92,7 +114,7 @@ export function ScoreSheet({
       <div className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-5">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-ink">Your scores</p>
-          <p role="status" className={cn("truncate text-[0.75rem]", status?.bad ? "text-neg" : "text-ink-3")}>
+          <p role="status" className={cn("text-[0.75rem]", status?.bad ? "text-neg" : "truncate text-ink-3")}>
             {status?.text ?? (complete ? "All scored. You can still change them." : `${done} of ${criteria.length} scored`)}
           </p>
         </div>
@@ -117,6 +139,7 @@ export function ScoreSheet({
           </label>
           <textarea
             id="judge-comment"
+            ref={box}
             rows={3}
             maxLength={1500}
             defaultValue={initialComment}

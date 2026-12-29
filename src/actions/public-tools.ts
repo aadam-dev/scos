@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import type { ActionResult } from "@/lib/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
@@ -31,17 +32,17 @@ async function notifyCommitteeAdmins(committeeId: string, subject: string, body:
 }
 
 const internshipSchema = z.object({
-  fullName: z.string().trim().min(2).max(120),
-  email: z.email().max(254),
-  phone: z.string().max(40).optional(),
-  schoolProgram: z.string().max(200).optional(),
+  fullName: z.string().trim().min(2, "Write your full name.").max(120, "That name is too long."),
+  email: z.email("Check your email address. It should look like name@example.com.").max(254, "That email address is too long."),
+  phone: z.string().max(40, "That phone number is too long.").optional(),
+  schoolProgram: z.string().max(200, "Shorten the name of your school or programme.").optional(),
   track: z.enum(["local_internship", "volunteer"]),
-  availability: z.string().max(500).optional(),
-  motivation: z.string().min(20).max(4000),
+  availability: z.string().max(500, "Shorten your availability to 500 letters.").optional(),
+  motivation: z.string().trim().min(20, "Tell us a little more about why: at least 20 letters.").max(4000, "Shorten your reason to 4,000 letters."),
   website: z.string().max(500).optional(), // honeypot
 });
 
-export async function submitInternshipApplication(formData: FormData) {
+export async function submitInternshipApplication(formData: FormData): Promise<ActionResult> {
   const parsed = internshipSchema.safeParse({
     fullName: formData.get("fullName"),
     email: formData.get("email"),
@@ -54,13 +55,13 @@ export async function submitInternshipApplication(formData: FormData) {
   });
 
   if (!parsed.success) {
-    return redirect("/internships?message=Check the form and try again.");
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   }
   if (parsed.data.website) {
-    return redirect("/internships?message=Thanks. We received your interest.");
+    return { ok: true, message: "Thanks. We received your interest." };
   }
   if (!(await allowPublicSubmission("internship", parsed.data.email))) {
-    return redirect("/internships?message=We've had several forms from you already. Try again in an hour.");
+    return { ok: false, message: "We've had several forms from you already. Try again in an hour." };
   }
 
   const supabase = createAdminClient();
@@ -73,7 +74,7 @@ export async function submitInternshipApplication(formData: FormData) {
     .maybeSingle();
 
   if (!committee) {
-    return redirect("/internships?message=Committee is not ready to receive applications yet.");
+    return { ok: false, message: "Committee is not ready to receive applications yet." };
   }
 
   const { error } = await supabase.from("internship_applications").insert({
@@ -88,7 +89,7 @@ export async function submitInternshipApplication(formData: FormData) {
   });
 
   if (error) {
-    return redirect("/internships?message=Could not submit. Please try again shortly.");
+    return { ok: false, message: "Could not submit. Please try again shortly." };
   }
 
   await notifyCommitteeAdmins(
@@ -103,19 +104,19 @@ Track: ${parsed.data.track}
 Review it in SCOS Admin > Intake.`,
   );
 
-  return redirect("/internships?message=Thanks. Accra SC will review your interest.");
+  return { ok: true, message: "Thanks. The Accra committee will read this and contact you." };
 }
 
 const outreachSignupSchema = z.object({
   opportunityId: z.string().uuid(),
-  fullName: z.string().trim().min(2).max(120),
-  email: z.email().max(254),
-  phone: z.string().max(40).optional(),
-  note: z.string().max(2000).optional(),
+  fullName: z.string().trim().min(2, "Write your full name.").max(120, "That name is too long."),
+  email: z.email("Check your email address. It should look like name@example.com.").max(254, "That email address is too long."),
+  phone: z.string().max(40, "That phone number is too long.").optional(),
+  note: z.string().max(2000, "Shorten your note to 2,000 letters.").optional(),
   website: z.string().max(500).optional(),
 });
 
-export async function submitOutreachSignup(formData: FormData) {
+export async function submitOutreachSignup(formData: FormData): Promise<ActionResult> {
   const parsed = outreachSignupSchema.safeParse({
     opportunityId: formData.get("opportunityId"),
     fullName: formData.get("fullName"),
@@ -126,13 +127,13 @@ export async function submitOutreachSignup(formData: FormData) {
   });
 
   if (!parsed.success) {
-    return redirect("/outreach?message=Check the form and try again.");
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form and try again." };
   }
   if (parsed.data.website) {
-    return redirect("/outreach?message=Thanks. We received your signup.");
+    return { ok: true, message: "Thanks. We received your signup." };
   }
   if (!(await allowPublicSubmission("outreach", parsed.data.email))) {
-    return redirect("/outreach?message=We've had several signups from you already. Try again in an hour.");
+    return { ok: false, message: "We've had several signups from you already. Try again in an hour." };
   }
 
   const supabase = createAdminClient();
@@ -144,7 +145,7 @@ export async function submitOutreachSignup(formData: FormData) {
     .single();
 
   if (!opportunity) {
-    return redirect("/outreach?message=That opportunity is no longer open.");
+    return { ok: false, message: "That opportunity is no longer open." };
   }
 
   const { error } = await supabase.from("outreach_signups").insert({
@@ -157,7 +158,7 @@ export async function submitOutreachSignup(formData: FormData) {
   });
 
   if (error) {
-    return redirect("/outreach?message=Could not submit signup. Try again shortly.");
+    return { ok: false, message: "Could not submit signup. Try again shortly." };
   }
 
   await notifyCommitteeAdmins(
@@ -168,7 +169,7 @@ export async function submitOutreachSignup(formData: FormData) {
 Review in SCOS Admin > Intake.`,
   );
 
-  return redirect("/outreach?message=Thanks. The committee will contact you about next steps.");
+  return { ok: true, message: "Thanks. The committee will contact you about next steps." };
 }
 
 export async function submitAcademyQuiz(formData: FormData) {

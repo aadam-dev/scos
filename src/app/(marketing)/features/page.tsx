@@ -224,7 +224,7 @@ export default function FeaturesPage() {
             </h2>
             <p className="body-large text-ink-600">
               People see only what their role allows, and the database itself enforces it.
-              Members sign in with Google, so SCOS never holds a password. Every change to a
+              Members sign in with their Google account, so there is no new password to remember. Every change to a
               record is kept in a history that nobody can edit.
             </p>
           </div>

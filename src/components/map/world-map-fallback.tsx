@@ -54,15 +54,17 @@ export function WorldMapFallback({
             strokeWidth={1.5}
           />
         ))}
-        {COUNTRY_LABELS.filter((c) => c.code === "PS").map((c) => {
+        {/* Country names stand in for the outlines this drawing doesn't have. */}
+        {COUNTRY_LABELS.map((c) => {
           const { x, y } = project(c.anchor[0], c.anchor[1]);
+          const ours = c.code === "PS";
           return (
             <text
               key={c.code}
-              x={x}
-              y={y}
-              textAnchor="middle"
-              className="fill-[color:var(--ink,#1a1d26)] text-[11px] font-semibold"
+              x={ours ? x - 11 : x}
+              y={ours ? y + 4 : y - 10}
+              textAnchor={ours ? "end" : "middle"}
+              className={ours ? "fill-[color:var(--ink,#1a1d26)] text-[13px] font-semibold" : "fill-[color:var(--ink-3,#5b6272)] text-[8px]"}
             >
               {c.name}
             </text>
@@ -79,7 +81,7 @@ export function WorldMapFallback({
         })}
       </svg>
       <p className="absolute bottom-2 left-3 text-[11px] text-muted-foreground">
-        Drawn map · Palestine labelled · OpenStreetMap-independent names
+        A simple map, because the full one didn&apos;t load. Tap a pin, or use the list.
       </p>
     </div>
   );

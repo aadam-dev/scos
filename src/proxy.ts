@@ -4,6 +4,12 @@ import { allowRequest } from "@/lib/security/rate-limit";
 import { updateSession } from "@/lib/supabase/middleware";
 
 export async function proxy(request: NextRequest) {
+  // An address cut off in the middle of a letter ("%E0%A4") can't be read, and would crash the page.
+  try {
+    decodeURIComponent(request.nextUrl.pathname);
+  } catch {
+    return NextResponse.redirect(new URL("/", request.nextUrl.origin));
+  }
   const limit = limitFor(request.nextUrl.pathname);
   if (limit) {
     const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";

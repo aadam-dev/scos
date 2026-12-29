@@ -1,6 +1,5 @@
-import { knownMessage } from "@/lib/known-message";
 import type { Metadata } from "next";
-import { Alert } from "@/components/ui/alert";
+import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
@@ -14,11 +13,7 @@ export const metadata: Metadata = {
   description: "Express interest in local internship or volunteer opportunities with Accra SC.",
 };
 
-type Props = { searchParams: Promise<{ message?: string }> };
-
-export default async function InternshipsPage({ searchParams }: Props) {
-  const message = knownMessage("internships", (await searchParams).message);
-
+export default function InternshipsPage() {
   return (
     <div className="bg-paper">
       <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
@@ -31,11 +26,6 @@ export default async function InternshipsPage({ searchParams }: Props) {
           not place you on the roster. Hours begin only after membership and logged activities.
         </p>
 
-        {message ? (
-          <Alert className="mt-6" variant="success">
-            {message}
-          </Alert>
-        ) : null}
 
         <Card className="mt-10 border-ink-200">
           <CardHeader>
@@ -43,7 +33,7 @@ export default async function InternshipsPage({ searchParams }: Props) {
             <CardDescription>Chair or secretary will follow up from the Accra inbox.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form action={submitInternshipApplication} className="grid gap-4 md:grid-cols-2">
+            <ActionForm action={submitInternshipApplication} className="grid gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
                 <Label htmlFor="fullName">Full name</Label>
                 <Input id="fullName" name="fullName" required />
@@ -73,7 +63,8 @@ export default async function InternshipsPage({ searchParams }: Props) {
               </div>
               <div className="md:col-span-2">
                 <Label htmlFor="motivation">Why Accra SC?</Label>
-                <Textarea id="motivation" name="motivation" required rows={5} />
+                <Textarea id="motivation" name="motivation" required minLength={20} maxLength={4000} rows={5} aria-describedby="motivation-hint" />
+                <p id="motivation-hint" className="mt-1 text-xs text-ink-600">A sentence or two, at least 20 letters.</p>
               </div>
               <div className="hidden" aria-hidden="true">
                 <Label htmlFor="website">Website</Label>
@@ -82,7 +73,7 @@ export default async function InternshipsPage({ searchParams }: Props) {
               <div className="md:col-span-2">
                 <FormSubmitButton pendingLabel="Sending...">Submit interest</FormSubmitButton>
               </div>
-            </form>
+            </ActionForm>
           </CardContent>
         </Card>
       </div>

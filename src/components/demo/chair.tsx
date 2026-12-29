@@ -54,7 +54,7 @@ const send = exercise<SendState>({
           {row("nana", "Tutoring at the community centre", "Nana Adjei · Other on-ground event · 2 h")}
         </Spot>
         <Spot name="send" className="w-fit">
-          <WButton type="button" size="lg" disabled={!s.picked.length || s.sent} onClick={() => set({ sent: true, picked: ["amina", "nana"] })}>
+          <WButton type="button" size="lg" disabled={s.picked.length < 2 || s.sent} onClick={() => set({ sent: true })}>
             <Send aria-hidden /> {s.sent ? "Sent to IOU" : `Mark ${s.picked.length || ""} as sent to IOU`.replace("  ", " ")}
           </WButton>
         </Spot>
@@ -162,6 +162,7 @@ const minutes = exercise<{ said: string; saidDone: boolean; decision: string | n
 const publish = exercise<{ title: string; titleDone: boolean; who: string | null; live: boolean; shared: boolean }>({
   screen: "New event",
   initial: () => ({ title: "", titleDone: false, who: null, live: false, shared: false }),
+  ending: (s) => (s.who === "members" ? { text: "Only your committee's members can see it, once they sign in. You see who is coming as they answer." } : {}),
   steps: [
     { key: "title", say: "Give the event a name people will understand.", done: (s) => s.titleDone, auto: (s) => ({ ...s, title: "Book drive for Madina schools", titleDone: true }) },
     { key: "who", say: "Choose who can see it.", done: (s) => s.who !== null, auto: (s) => ({ ...s, who: "everyone" }) },

@@ -15,7 +15,7 @@ export default function PrivacyPage() {
 
         <div className="prose prose-ink max-w-none">
           <p className="body-large text-ink-600 mb-8">
-            Last updated: {new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+            Last updated: December 2026
           </p>
 
           <section className="mb-8">

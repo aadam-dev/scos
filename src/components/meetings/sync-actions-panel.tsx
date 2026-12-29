@@ -70,7 +70,7 @@ export function SyncActionsPanel({
       </div>
       {actionsSyncedAt ? (
         <p className="text-xs text-ink-3">
-          Last synced {new Date(actionsSyncedAt).toLocaleString()}.
+          Last synced {new Date(actionsSyncedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.
         </p>
       ) : null}
     </div>

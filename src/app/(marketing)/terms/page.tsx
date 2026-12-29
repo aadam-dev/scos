@@ -15,7 +15,7 @@ export default function TermsPage() {
 
         <div className="prose prose-ink max-w-none">
           <p className="body-large text-ink-600 mb-8">
-            Last updated: {new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+            Last updated: December 2026
           </p>
 
           <section className="mb-8">
@@ -34,8 +34,8 @@ export default function TermsPage() {
               as-is and may be updated or modified at any time.
             </p>
             <p className="text-ink-600 leading-relaxed">
-              SCOS is an independent project and is not affiliated with, endorsed by, or
-              operated by International Open University (IOU). It was built by Aadam
+              SCOS is an independent project. It is not yet an official service of International
+              Open University (IOU), which does not operate or endorse it. It was built by Aadam
               (aadambuilds.dev) for IOU&apos;s Accra, Ghana Student Committee, and expanded for every
               Student Committee. Use of the Platform does not imply
               IOU approval of committee operations or recorded service hours.

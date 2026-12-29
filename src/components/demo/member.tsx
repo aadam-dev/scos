@@ -145,6 +145,12 @@ const checkIn = exercise<{ open: boolean; code: string; codeDone: boolean; in: b
 const reply = exercise<{ open: boolean; answer: "going" | "maybe" | "no" | null; calendar: boolean }>({
   screen: "Events",
   initial: () => ({ open: false, answer: null, calendar: false }),
+  ending: (s) =>
+    s.answer === "no"
+      ? { title: "They know you can't come", text: "The organisers see your answer, so nobody waits for you. You can change it until the event starts." }
+      : s.answer === "maybe"
+        ? { title: "You might be going", text: "The organisers see your maybe. The event is in your events, and in your phone's calendar if you added it. Change your answer once you know." }
+        : {},
   steps: [
     { key: "open", say: "Open the event to see the details.", done: (s) => s.open, auto: (s) => ({ ...s, open: true }) },
     { key: "answer", say: "Tell them whether you're coming. Any answer helps the organisers.", done: (s) => s.answer !== null, auto: (s) => ({ ...s, answer: "going" }) },
@@ -324,6 +330,10 @@ const qrCode = exercise<{ link: string; label: string; worded: boolean; got: boo
 const answer = exercise<{ read: boolean; reply: string | null }>({
   screen: "Announcements",
   initial: () => ({ read: false, reply: null }),
+  ending: (s) => ({
+    text: `You won't be reminded about these again. You can still change your reply until the webinar starts${s.reply === "No" ? "." : ", and it is in your calendar link."}`,
+    told: `The officers see that you confirmed, and that you ${s.reply === "No" ? "can't come" : s.reply === "Maybe" ? "might come" : "are coming"}.`,
+  }),
   steps: [
     { key: "read", say: "This one is urgent. Read it, then confirm.", done: (s) => s.read, auto: (s) => ({ ...s, read: true }) },
     { key: "reply", say: "Now the invitation. Can you come?", done: (s) => s.reply !== null, auto: (s) => ({ ...s, reply: "Yes" }) },

@@ -37,41 +37,24 @@ export const COUNTRY_LABELS: CountryLabel[] = [
   { code: "FR", name: "France", anchor: [2.5, 46.5] },
 ];
 
-/** Palestine boundary placeholders (West Bank + Gaza simplified rings). */
+const ring = (points: [number, number][]): GeoJSON.Polygon => ({ type: "Polygon", coordinates: [[...points, points[0]]] });
+
+/** Simplified outlines for a world-scale map: the West Bank and Gaza. */
 export const PALESTINE_POLYGONS: GeoJSON.FeatureCollection = {
   type: "FeatureCollection",
   features: [
     {
       type: "Feature",
       properties: { name: "Palestine", part: "West Bank" },
-      geometry: {
-        type: "Polygon",
-        coordinates: [
-          [
-            [34.9, 31.3],
-            [35.55, 31.3],
-            [35.55, 32.55],
-            [34.9, 32.55],
-            [34.9, 31.3],
-          ],
-        ],
-      },
+      geometry: ring([
+        [35.3976, 31.4891], [34.9274, 31.3534], [34.9705, 31.6168], [35.2259, 31.7543], [34.9746, 31.8666],
+        [35.1839, 32.5325], [35.5457, 32.394], [35.5453, 31.7825],
+      ]),
     },
     {
       type: "Feature",
       properties: { name: "Palestine", part: "Gaza" },
-      geometry: {
-        type: "Polygon",
-        coordinates: [
-          [
-            [34.2, 31.22],
-            [34.57, 31.22],
-            [34.57, 31.6],
-            [34.2, 31.6],
-            [34.2, 31.22],
-          ],
-        ],
-      },
+      geometry: ring([[34.22, 31.32], [34.265, 31.22], [34.37, 31.3], [34.36, 31.37], [34.56, 31.54], [34.49, 31.595]]),
     },
   ],
 };

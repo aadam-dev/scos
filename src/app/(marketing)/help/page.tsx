@@ -1,173 +1,69 @@
 import type { Metadata } from "next";
-import {
-  BookOpen,
-  Users,
-  Calendar,
-  ClipboardList,
-  FileText,
-  HelpCircle,
-  MessageSquare,
-} from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { ButtonLink } from "@/components/workspace/button";
+import { USE_CASES } from "@/content/demo/use-cases";
 
 export const metadata: Metadata = {
-  title: "Help Center | SCOS",
-  description:
-    "Documentation and guides for using SCOS - the Student Committee Operating System.",
+  title: "Help | SCOS",
+  description: "Short answers, and a practice run for each job in SCOS.",
 };
 
-const helpCategories = [
-  {
-    icon: BookOpen,
-    title: "Getting Started",
-    description: "New to SCOS? Start here for onboarding guides and platform overview.",
-    articles: [
-      "How to sign in with Google",
-      "Understanding your dashboard",
-      "Completing orientation",
-      "Navigating the platform",
-    ],
-  },
-  {
-    icon: Calendar,
-    title: "Meetings",
-    description: "Learn how to schedule meetings, track attendance, and manage minutes.",
-    articles: [
-      "Scheduling a meeting",
-      "Taking attendance",
-      "Creating meeting minutes",
-      "Publishing and sharing minutes",
-    ],
-  },
-  {
-    icon: ClipboardList,
-    title: "Activities",
-    description: "Track and log your community service activities with evidence.",
-    articles: [
-      "Logging a new activity",
-      "Uploading evidence",
-      "Where a log has got to with IOU",
-      "Viewing your hours summary",
-    ],
-  },
-  {
-    icon: Users,
-    title: "Member Management",
-    description: "Guides for chairs and secretaries on managing committee members.",
-    articles: [
-      "Managing the committee roster",
-      "Approving join requests",
-      "Reviewing member participation",
-      "Exporting member reports",
-    ],
-  },
-  {
-    icon: FileText,
-    title: "Reports",
-    description: "Generate and export reports for IOU review and personal records.",
-    articles: [
-      "Generating your activity report",
-      "Exporting committee logbook",
-      "Downloading meeting minutes",
-      "Understanding report formats",
-    ],
-  },
-  {
-    icon: HelpCircle,
-    title: "Troubleshooting",
-    description: "Common issues and solutions for platform problems.",
-    articles: [
-      "Can&apos;t sign in with Google",
-      "Upload failed - what to do",
-      "Missing data or records",
-      "Contacting support",
-    ],
-  },
+const TOPICS: { title: string; slugs: string[] }[] = [
+  { title: "Your hours", slugs: ["log-your-hours", "get-a-certificate", "earn-your-rewards"] },
+  { title: "Meetings and events", slugs: ["check-in", "reply-to-an-event", "schedule-a-meeting", "write-the-minutes", "publish-an-event"] },
+  { title: "Running a committee", slugs: ["send-logs-to-iou", "record-a-visit", "awareness-report", "ask-the-officers", "close-the-semester"] },
+  { title: "Money", slugs: ["record-an-expense", "ask-for-funding"] },
+];
+
+const ANSWERS: [string, string][] = [
+  ["I can't sign in with Google", "Use the Google account your committee has on its list. If Google shows an error, close the window and try again, or open SCOS in Chrome or Safari instead of inside WhatsApp."],
+  ["I signed in, but I only see a page about joining", "Your account isn't linked to a committee yet. Choose your committee and ask to join. The chair or secretary approves you."],
+  ["A photo or file won't upload", "Check that it is a photo or a PDF and not too large. A screenshot of the photo is usually small enough. What you typed stays on the page."],
+  ["I wrote a log with no internet", "It waits on your phone and is sent when you are back online. Open SCOS once you have a connection."],
+  ["Something is missing or wrong", "Tell your chair or secretary first: they can correct most records. If it still isn't right, contact us."],
 ];
 
 export default function HelpPage() {
+  const byslug = new Map(USE_CASES.map((u) => [u.slug as string, u]));
   return (
-    <div className="bg-white">
-      {/* Hero */}
-      <section className="relative overflow-hidden border-b border-ink-200">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-brand-100/50 via-transparent to-transparent" />
-        <div className="relative mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-          <div className="max-w-3xl">
-            <p className="caption text-brand-700 mb-4">Help Center</p>
-            <h1 className="heading-1 text-ink-900 mb-6">
-              How can we help?
-            </h1>
-            <p className="body-large text-ink-600">
-              Find guides, documentation, and answers to common questions about using SCOS.
-            </p>
-          </div>
+    <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:py-20">
+      <h1 className="text-4xl font-semibold tracking-tight text-ink">Help</h1>
+      <p className="mt-3 max-w-[60ch] text-lg text-ink-2">Try a job for yourself with made-up records, or find a quick answer below. Inside SCOS, the Guide button walks you through each page.</p>
+
+      <div className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
+        {TOPICS.map((t) => (
+          <section key={t.title} aria-label={t.title}>
+            <h2 className="text-lg font-semibold text-ink">{t.title}</h2>
+            <ul className="mt-2 divide-y divide-line border-y border-line">
+              {t.slugs.map((slug) => (
+                <li key={slug}>
+                  <Link href={`/demo/${slug}`} className="flex min-h-11 items-center justify-between gap-3 py-2 text-ink-2 hover:text-ink">
+                    {byslug.get(slug)?.title} <ArrowRight className="size-4 shrink-0 text-ink-3" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      <section className="mt-14" aria-labelledby="answers">
+        <h2 id="answers" className="text-2xl font-semibold tracking-tight text-ink">Quick answers</h2>
+        <div className="mt-4 divide-y divide-line border-y border-line">
+          {ANSWERS.map(([q, a]) => (
+            <details key={q} className="group py-1">
+              <summary className="flex min-h-11 cursor-pointer items-center font-medium text-ink">{q}</summary>
+              <p className="max-w-[68ch] pb-4 text-ink-2">{a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
-      {/* Help Categories */}
-      <section className="py-16 lg:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {helpCategories.map((category) => (
-              <Card
-                key={category.title}
-                className="border-ink-200 bg-ink-50/30 transition-all hover:border-brand-300"
-              >
-                <CardHeader className="pb-3">
-                  <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-brand-100 to-brand-50 text-brand-700">
-                    <category.icon className="h-5 w-5" strokeWidth={1.5} />
-                  </div>
-                  <h3 className="heading-4 text-ink-900">{category.title}</h3>
-                </CardHeader>
-                <CardContent>
-                  <p className="body-small text-ink-600 mb-4">
-                    {category.description}
-                  </p>
-                  <ul className="space-y-2">
-                    {category.articles.map((article) => (
-                      <li
-                        key={article}
-                        className="text-sm text-ink-500 hover:text-brand-700 cursor-pointer transition-colors"
-                      >
-                        {article}
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Contact Support */}
-      <section className="border-t border-ink-200 bg-ink-50/50 py-16 lg:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="rounded-2xl bg-gradient-to-br from-ink-900 to-ink-800 p-8 md:p-12 text-center">
-            <div className="mx-auto max-w-2xl">
-              <div className="mb-4 flex justify-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-700 text-white">
-                  <MessageSquare className="h-6 w-6" strokeWidth={1.5} />
-                </div>
-              </div>
-              <h2 className="heading-2 text-white mb-4">
-                Can&apos;t find what you need?
-              </h2>
-              <p className="body-large text-ink-400 mb-6">
-                Our support team is here to help. Reach out and we&apos;ll get back to you
-                as soon as possible.
-              </p>
-              <Link
-                href="/contact"
-                className="inline-flex items-center justify-center rounded-md bg-white px-6 py-3 text-sm font-medium text-ink-900 hover:bg-ink-100 transition-colors"
-              >
-                Contact Support
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      <div className="mt-12 flex flex-wrap items-center gap-4">
+        <ButtonLink href="/contact" size="lg">Contact us</ButtonLink>
+        <Link href="/demo" className="text-sm font-medium text-brand-strong underline underline-offset-4">See the whole demo</Link>
+      </div>
     </div>
   );
 }

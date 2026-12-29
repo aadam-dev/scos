@@ -11,7 +11,7 @@ export default async function JudgeHome({ params }: PageProps<"/judge/[key]">) {
   const s = await resolveJudge(key);
   if (!s) return <Closed icon={LinkIcon} title="This link doesn't work" text="It may have been replaced, or part of it may be missing. Ask the SC officer who sent it for a new one. If you are an officer, sign in first." />;
   if (s.judging.status === "setup") return <Closed icon={Lock} title={`Welcome, ${s.judge.name}`} text={`Judging for ${s.cycle.title} hasn't opened yet. Keep this link: it will work as soon as it does.`} />;
-  if (!s.open) return <Closed icon={Lock} title="Judging has closed" text={`Thank you, ${s.judge.name}. Your scores for ${s.cycle.title} are in. The officers will share the results after the all-rep meeting.`} />;
+  if (!s.open) return <Closed icon={Lock} title="Judging has closed" text={`Thank you, ${s.judge.name}. The scores you gave for ${s.cycle.title} are kept. The officers will share the results after the all-rep meeting.`} />;
 
   const reports = await reportsFor(s);
   const done = reports.filter((r) => r.complete).length;
