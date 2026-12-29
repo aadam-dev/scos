@@ -19,7 +19,7 @@ import { composeReport } from "@/lib/awareness/compose";
 import { reportChecklist } from "@/lib/awareness/checklist";
 import { cycleTemplate, ENTRY_KINDS } from "@/lib/awareness/template";
 import { isRichDoc, plainText } from "@/lib/awareness/richtext";
-import { canSignOff, currentCycle, isCurator, loadReportContext, openCommentCount, toReportInput, type CycleRow, type ReportRow } from "@/lib/awareness/load";
+import { canSignOff, currentCycle, isCurator, loadReportContext, NOBODY_TO_SIGN, someoneElseSigns, openCommentCount, toReportInput, type CycleRow, type ReportRow } from "@/lib/awareness/load";
 import { finaliseSubmission } from "@/lib/awareness/submit";
 import { CURRENCY } from "@/lib/money";
 import { localFrom, moneyFrom, rememberRate } from "@/lib/rates";
@@ -565,6 +565,7 @@ export async function requestChairReview(): Promise<ActionResult> {
   const ctx = await reportForViewer(supabase, profile.committee_id);
   if (!ctx?.report) return { ok: false, message: "Start the report first." };
   if (!["draft", "returned"].includes(ctx.report.status)) return { ok: false, message: "The report is already with the officers." };
+  if (!someoneElseSigns(profile.id, ctx.people)) return { ok: false, message: NOBODY_TO_SIGN };
   const model = composeReport(toReportInput(ctx));
   const check = reportChecklist(model, openCommentCount(ctx));
   if (!check.ready) {
@@ -584,6 +585,18 @@ export async function requestChairReview(): Promise<ActionResult> {
   });
   refresh();
   return { ok: true, message: "Sent to the chair for sign-off." };
+}
+
+/** Undo a report sent for sign-off too early, or by the only person who could sign it. */
+export async function takeBackReport(): Promise<ActionResult> {
+  const { profile, supabase } = await viewer();
+  const ctx = await reportForViewer(supabase, profile.committee_id);
+  if (!ctx?.report || ctx.report.internal_status !== "chair_review" || !["draft", "returned"].includes(ctx.report.status)) return { ok: false, message: "It isn't waiting for sign-off any more. Reload the page." };
+  if (!isCurator(profile)) return { ok: false, message: "Only the chair or secretary can take it back." };
+  const { error } = await supabase.from("awareness_reports").update({ internal_status: "compiling" }).eq("id", ctx.report.id).eq("internal_status", "chair_review");
+  if (error) return { ok: false, message: "Couldn't take it back. Try again." };
+  refresh();
+  return { ok: true, message: "Back with the team." };
 }
 
 const decisionSchema = z.object({ decision: z.enum(["approve", "return"]), note: z.string().trim().max(2000).optional() });

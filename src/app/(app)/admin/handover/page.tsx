@@ -19,7 +19,7 @@ export default async function HandoverPage() {
   const [{ count: files }, { data: plans }, { data: people }] = await Promise.all([
     supabase.from("committee_assets").select("id", { count: "exact", head: true }).eq("committee_id", id).eq("archived", false),
     supabase.from("planning_items").select("id, title, status, target_date").eq("committee_id", id).in("status", ["idea", "planned", "scheduled", "active"]).order("target_date", { ascending: true, nullsFirst: false }),
-    supabase.from("profiles").select("id, full_name, role").eq("committee_id", id).eq("membership_status", "active").order("full_name"),
+    supabase.from("profiles").select("id, full_name, role").eq("committee_id", id).eq("membership_status", "active").neq("platform_role", "officer").order("full_name"),
   ]);
   const open = plans ?? [];
   const members = people ?? [];
@@ -54,7 +54,7 @@ export default async function HandoverPage() {
           </Section>
         }
         side={
-          <Section id="pass-on" title="Pass it on" description="The new chair and secretary take over at once. If you name a new chair, you become a member.">
+          <Section id="pass-on" title="Pass it on" description="The new chair and secretary take over at once. Whoever held those roles becomes a member.">
             <ActionForm action={runTermRollover} className="grid gap-4">
               <Field id="termLabel" label="New semester"><Input id="termLabel" name="termLabel" required minLength={3} placeholder="Spring 2027" /></Field>
               <Field id="newChairId" label="New chair">{chooser("newChairId", "chair")}</Field>

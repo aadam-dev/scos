@@ -49,6 +49,8 @@ import { registerPeople, toCsv } from "./register";
 describe("register", () => {
   const committee = [{ id: "a" }, { id: "b" }, { id: "c" }];
   it("uses the whole committee for an open meeting", () => {
+    const joined = [{ id: "a", joined_date: "2026-09-01" }, { id: "late", joined_date: "2026-12-29" }];
+    expect(registerPeople(joined, [], "committee", "2026-12-26T18:00:00+00:00").map((p) => p.id)).toEqual(["a"]);
     expect(registerPeople(committee, [{ profile_id: "a" }], "committee")).toHaveLength(3);
   });
   it("uses only invitees for a participants-only meeting", () => {

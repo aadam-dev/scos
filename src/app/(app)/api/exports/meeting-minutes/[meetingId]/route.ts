@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { dayTime, plainDate } from "@/lib/dates";
 import { fileSlug } from "@/lib/utils";
@@ -44,16 +45,18 @@ export async function GET(_req: Request, { params }: RouteParams) {
   const [{ data: committee }, { data: secretary }] = await Promise.all([
     supabase.from("committees").select("name").eq("id", meeting.committee_id).single(),
     minutes.created_by
-      ? supabase.from("profiles").select("full_name").eq("id", minutes.created_by).single()
+      ? createAdminClient().from("profiles").select("full_name").eq("id", minutes.created_by).single()
       : Promise.resolve({ data: null }),
   ]);
 
   // The register is the record; older minutes only kept the list of who was there.
   const structuredItems = ((minutes.structured_minutes as StructuredMinutes | null)?.agenda_items ?? []);
   const attendeeIds = (minutes.attendees_present ?? []) as string[];
-  const { data: register } = await supabase.from("attendance").select("member_id, status").eq("meeting_id", meetingId);
+  // Published minutes say who was there. Members can't look that up themselves, so SCOS does, now that it knows they may read these.
+  const all = createAdminClient();
+  const { data: register } = await all.from("attendance").select("member_id, status").eq("meeting_id", meetingId);
   const ids = [...new Set([...attendeeIds, ...(register ?? []).map((a) => a.member_id as string), ...structuredItems.flatMap((x) => (x.action_owner ? [x.action_owner] : []))])];
-  const { data: profiles } = ids.length ? await supabase.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
+  const { data: profiles } = ids.length ? await all.from("profiles").select("id, full_name").in("id", ids) : { data: [] };
   const names = new Map((profiles ?? []).map((p) => [p.id as string, p.full_name as string]));
   const named = (list: string[]) => list.flatMap((x) => names.get(x) ?? []).sort((a, b) => a.localeCompare(b));
   const marked = (status: string) => (register ?? []).filter((a) => a.status === status).map((a) => a.member_id as string);

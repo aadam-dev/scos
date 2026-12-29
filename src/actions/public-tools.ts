@@ -1,5 +1,6 @@
 "use server";
 
+import { localInputToUtc } from "@/lib/meetings/time";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import type { ActionResult } from "@/lib/types";
@@ -311,8 +312,19 @@ export async function upsertWebinar(formData: FormData) {
   });
 
   if (!parsed.success) {
-    return redirect("/admin/webinars?message=Check webinar fields and join link.");
+    return { ok: false, message: "Check the webinar: it needs a name, what it is about, a start and a full joining link." };
   }
+
+  let startsAt: string | null = null;
+  let endsAt: string | null = null;
+  try {
+    startsAt = localInputToUtc(parsed.data.startsAt, parsed.data.timezone);
+    endsAt = parsed.data.endsAt ? localInputToUtc(parsed.data.endsAt, parsed.data.timezone) : null;
+  } catch {
+    return { ok: false, message: "That time zone isn't recognised. Try one like Africa/Accra." };
+  }
+  if (!startsAt) return { ok: false, message: "Choose when it starts." };
+  if (endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) return { ok: false, message: "It has to end after it starts." };
 
   const supabase = await createClient();
   const id = String(formData.get("id") || "");
@@ -321,8 +333,8 @@ export async function upsertWebinar(formData: FormData) {
     title: parsed.data.title,
     summary: parsed.data.summary,
     host_label: parsed.data.hostLabel || null,
-    starts_at: new Date(parsed.data.startsAt).toISOString(),
-    ends_at: parsed.data.endsAt ? new Date(parsed.data.endsAt).toISOString() : null,
+    starts_at: startsAt,
+    ends_at: endsAt,
     timezone: parsed.data.timezone,
     format: parsed.data.format,
     join_url: parsed.data.joinUrl,

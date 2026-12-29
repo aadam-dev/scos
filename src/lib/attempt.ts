@@ -2,7 +2,7 @@ import { unstable_rethrow } from "next/navigation";
 import { compressImage } from "@/components/awareness/compress-image";
 import type { ActionResult } from "@/lib/types";
 
-export const NOT_SENT = "That didn't go through. Check your connection and try again. What you typed is still here.";
+export const NOT_SENT = "That didn't go through. Check your connection, and that you are still signed in, then try again. What you typed is still here.";
 /** A request to the server may carry 4 MB, and the words need a little room beside the files. */
 export const MOST_BYTES = 3.9 * 1024 * 1024;
 

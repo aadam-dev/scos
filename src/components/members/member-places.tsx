@@ -20,7 +20,7 @@ const ROLE: Record<CommitteeRole, string> = { member: "Member", secretary: "Secr
 const titleOf = (p: MemberPlace) => [p.suggested_role !== "member" ? ROLE[p.suggested_role] : null, p.position !== "none" ? POSITION_LABEL[p.position] : null].filter(Boolean).join(", ") || "Member";
 
 /** Someone's details before they join: used to add a person and to change them. */
-export function PlaceForm({ place }: { place?: MemberPlace }) {
+export function PlaceForm({ place, mayNameChair }: { place?: MemberPlace; mayNameChair: boolean }) {
   const id = (n: string) => `${n}-${place?.id ?? "new"}`;
   return (
     <ActionForm action={saveMemberPlace} className="grid gap-4">
@@ -29,7 +29,7 @@ export function PlaceForm({ place }: { place?: MemberPlace }) {
       <Field id={id("email")} label="Google email (optional)" hint="You can add it later. They join when they sign in with this address."><Input id={id("email")} name="email" type="email" maxLength={254} defaultValue={place?.email ?? ""} placeholder="name@gmail.com" autoComplete="off" /></Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id={id("role")} label="Role">
-          <Select id={id("role")} name="role" defaultValue={place?.suggested_role ?? "member"}>{(Object.keys(ROLE) as CommitteeRole[]).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}</Select>
+          <Select id={id("role")} name="role" defaultValue={place?.suggested_role ?? "member"}>{(Object.keys(ROLE) as CommitteeRole[]).filter((r) => r !== "chair" || mayNameChair).map((r) => <option key={r} value={r}>{ROLE[r]}</option>)}</Select>
         </Field>
         <Field id={id("position")} label="Position">
           <Select id={id("position")} name="position" defaultValue={place?.position ?? "none"}>{POSITION_KEYS.map((p) => <option key={p} value={p}>{POSITION_LABEL[p]}</option>)}</Select>
@@ -41,7 +41,7 @@ export function PlaceForm({ place }: { place?: MemberPlace }) {
 }
 
 /** People the committee expects, until they sign in for the first time. */
-export function MemberPlaces({ places }: { places: MemberPlace[] }) {
+export function MemberPlaces({ places, mayNameChair }: { places: MemberPlace[]; mayNameChair: boolean }) {
   return (
     <ul role="list" className="soft-rows grid">
       {places.map((p) => {
@@ -58,7 +58,7 @@ export function MemberPlaces({ places }: { places: MemberPlace[] }) {
                 <ChevronDown aria-hidden className="size-4 shrink-0 text-ink-3 transition-transform duration-150 group-open:rotate-180" />
               </summary>
               <div className="grid gap-4 pt-3 pb-4">
-                <PlaceForm place={p} />
+                <PlaceForm place={p} mayNameChair={mayNameChair} />
                 <ActionForm action={withdrawMemberPlace} className="border-t border-line pt-3">
                   <input type="hidden" name="placeId" value={p.id} />
                   <WButton type="submit" size="sm" variant="quiet" aria-label={`Take ${name} off the list`}>Take off the list</WButton>

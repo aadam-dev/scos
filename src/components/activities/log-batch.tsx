@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useState } from "react";
 import { askForEvidence, moveLogs, type Move, type MoveResult } from "@/actions/activities";
 import { HistoryButton } from "@/components/audit/history-button";
+import { LogDetails, type LogFile } from "@/components/activities/log-details";
 import { Input } from "@/components/ui/input";
 import { StatusChip, WButton, type StatusTone } from "@/components/workspace";
 import { attempt } from "@/lib/attempt";
@@ -17,10 +18,15 @@ export interface BatchLog {
   stage: string;
   tone: StatusTone;
   evidence: boolean;
+  about: string;
+  place: string;
+  files: LogFile[];
   /** Logged by the same person for the same day and kind as another. */
   twin: boolean;
   /** What the committee can do with it now. */
   next: "send" | "review" | null;
+  /** The step that puts back a mark made by mistake. */
+  back: Move | null;
 }
 
 const UNDO: Partial<Record<Move, Move>> = { sent: "unsent", reviewed: "unreviewed" };
@@ -120,6 +126,7 @@ export function LogBatch({ logs }: { logs: BatchLog[] }) {
                 <StatusChip label={l.stage} tone={l.tone} className="max-sm:!hidden" />
                 <span className="num w-12 shrink-0 text-right text-sm">{l.hours} h</span>
               </label>
+              <LogDetails title={l.title} meta={`${l.who}, ${l.meta}`} about={l.about} place={l.place} files={l.files} back={l.back === "unsent" ? "Not sent to IOU after all" : l.back === "unreviewed" ? "Not reviewed by IOU after all" : null} pending={pending} onBack={() => l.back && go(l.back, [l.id])} />
               <HistoryButton id={l.id} title={l.title} />
             </li>
           );

@@ -82,11 +82,17 @@ export function SectionEditor({
     },
   });
 
-  const flush = useCallback(async () => {
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const flush = useCallback(async (): Promise<boolean> => {
+    // A save still on its way may yet fail, so nothing counts as saved until it has answered.
+    if (inFlight.current) await inFlight.current;
     if (!editor || !dirty.current) return true;
     dirty.current = false;
     setSave("saving");
-    const result = await attempt(() => saveAwarenessSection(sectionId, JSON.stringify(editor.getJSON())));
+    const sending = attempt(() => saveAwarenessSection(sectionId, JSON.stringify(editor.getJSON())));
+    inFlight.current = sending.then((r) => r.ok);
+    const result = await sending;
+    inFlight.current = null;
     if (result.ok) {
       setSave("saved");
       setError(null);
@@ -109,7 +115,7 @@ export function SectionEditor({
     if (!editing) return;
     const beat = setInterval(() => {
       if (dirty.current) void flush();
-      else void claimAwarenessSection(sectionId);
+      else void claimAwarenessSection(sectionId).catch(() => undefined);
     }, HEARTBEAT);
     const leave = () => {
       if (dirty.current) void flush();
@@ -124,14 +130,14 @@ export function SectionEditor({
   // Release the lock if the component goes away mid-edit.
   useEffect(
     () => () => {
-      if (editingRef.current) void releaseAwarenessSection(sectionId);
+      if (editingRef.current) void releaseAwarenessSection(sectionId).catch(() => undefined);
     },
     [sectionId],
   );
 
   async function begin(takeOver = false) {
     setError(null);
-    const result = await claimAwarenessSection(sectionId, takeOver);
+    const result = await attempt(() => claimAwarenessSection(sectionId, takeOver));
     if (!result.ok) {
       setBlocked(result.message);
       return;
@@ -154,7 +160,7 @@ export function SectionEditor({
     onEditing?.(false);
     presence.setEditing(false);
     editor?.setEditable(false);
-    await releaseAwarenessSection(sectionId);
+    await releaseAwarenessSection(sectionId).catch(() => undefined);
   }
 
   const editorEmpty = useEditorState({ editor, selector: (s) => s.editor?.isEmpty ?? true });

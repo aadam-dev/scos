@@ -1,3 +1,4 @@
+import { STAGE } from "@/lib/log-stages";
 import { NextResponse } from "next/server";
 import { getCommitteeActivityLogs, getCommitteeSettings } from "@/lib/data";
 import { buildCommitteeLogbook } from "@/lib/export/logbook";
@@ -17,7 +18,7 @@ export async function GET() {
       category: activity?.category ?? "",
       location: activity?.location ?? "",
       claimedHours: Number(row.claimed_minutes ?? row.submitted_minutes ?? 0) / 60,
-      lifecycleStatus: activity?.lifecycle_status ?? "logged",
+      lifecycleStatus: STAGE[activity?.lifecycle_status ?? "logged"]?.label ?? "Logged",
     };
   });
 

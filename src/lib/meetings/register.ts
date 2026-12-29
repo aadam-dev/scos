@@ -1,10 +1,11 @@
-/** Who belongs on a meeting's register: everyone invited, or the whole committee for an open meeting. */
-export function registerPeople<T extends { id: string }>(
+/** Who belongs on a meeting's register: everyone invited, or for an open meeting everyone who had joined by that day. */
+export function registerPeople<T extends { id: string; joined_date?: string | null }>(
   committee: T[],
   invited: { profile_id: string | null }[],
   visibility: string | null | undefined,
+  heldAt?: string | null,
 ): T[] {
-  if (visibility !== "participants") return committee;
+  if (visibility !== "participants") return heldAt ? committee.filter((p) => !p.joined_date || p.joined_date <= heldAt.slice(0, 10)) : committee;
   const ids = new Set(invited.map((p) => p.profile_id));
   return committee.filter((p) => ids.has(p.id));
 }

@@ -1,3 +1,4 @@
+import { CancelEvent } from "@/components/events/cancel-event";
 import { CalendarRange } from "lucide-react";
 import { createEvent, markAttendance, publishEvent, suggestEventHours } from "@/actions/events";
 import { ActionForm } from "@/components/ui/action-form";
@@ -87,13 +88,7 @@ export default async function AdminEventsPage() {
                           {event.published ? "Take down" : "Publish"}
                         </FormSubmitButton>
                       </ActionForm>
-                      {cancelled || past ? null : (
-                        <ActionForm action={publishEvent}>
-                          <input type="hidden" name="id" value={event.id} />
-                          <input type="hidden" name="intent" value="cancel" />
-                          <FormSubmitButton size="sm" variant="ghost" pendingLabel="Cancelling...">Cancel event</FormSubmitButton>
-                        </ActionForm>
-                      )}
+                      {cancelled || past ? null : <CancelEvent id={event.id} title={event.title} coming={going.length} />}
                     </div>
                   </div>
                   {going.length ? (

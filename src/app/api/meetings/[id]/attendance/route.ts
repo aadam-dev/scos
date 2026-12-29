@@ -27,10 +27,11 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/meetings/[i
   ]);
   if (!meeting) return NextResponse.json({ message: "Not found" }, { status: 404 });
 
-  const people = (dir ?? []) as { id: string; full_name: string }[];
+  const people = (dir ?? []) as { id: string; full_name: string; joined_date: string | null }[];
   const rsvp = new Map((parts ?? []).map((p) => [p.profile_id, p.rsvp as Rsvp]));
   const rec = new Map((att ?? []).map((r) => [r.member_id, r]));
-  const list = [...registerPeople(people, parts ?? [], meeting.visibility), ...people.filter((p) => rec.has(p.id) && !(parts ?? []).some((x) => x.profile_id === p.id) && meeting.visibility === "participants")];
+  const expected = registerPeople(people, parts ?? [], meeting.visibility, meeting.scheduled_at);
+  const list = [...expected, ...people.filter((p) => rec.has(p.id) && !expected.some((e) => e.id === p.id))];
   const fmt = (iso: string | null | undefined) =>
     iso ? new Date(iso).toLocaleString("en-GB", { timeZone: meeting.timezone, dateStyle: "short", timeStyle: "short" }) : "";
   const csv = toCsv([

@@ -65,14 +65,14 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
           </Section>
           {places.length ? (
             <Section id="roster" title="Still to join" description={needEmail ? `${plural(places.length, "person", "people")}, ${needEmail} still without an email.` : `${plural(places.length, "person", "people")}. They join when they sign in with Google.`}>
-              <MemberPlaces places={places} />
+              <MemberPlaces places={places} mayNameChair={viewer.role === "chair" || viewer.platform_role === "officer"} />
             </Section>
           ) : null}
           </>
         }
         side={
           <Section id="invite" title="Add someone" description="A name is enough to start. They join once their email is here and they sign in with it.">
-            <PlaceForm />
+            <PlaceForm mayNameChair={viewer.role === "chair" || viewer.platform_role === "officer"} />
           </Section>
         }
       />

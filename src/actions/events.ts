@@ -3,6 +3,8 @@
 import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { localInputToUtc } from "@/lib/meetings/time";
+import { guardMessage } from "@/lib/ops";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import type { ActionResult } from "@/lib/types";
@@ -26,6 +28,9 @@ const eventSchema = z.object({
   location: z.string().max(300).optional(),
   joinUrl: z.url({ protocol: /^https?$/, error: "The joining link must start with https://" }).max(1000).optional(),
   hoursSuggest: z.coerce.number().optional(),
+  audience: z.string().trim().max(200).optional(),
+  registrationUrl: z.url({ protocol: /^https?$/, error: "The registration link must start with https://" }).max(1000).optional(),
+  contactEmail: z.email("Check the email for questions.").max(254).optional(),
   publish: z.boolean().optional(),
 });
 
@@ -33,6 +38,13 @@ function revalidateEvents() {
   revalidatePath("/events");
   revalidatePath("/my-events");
   revalidatePath("/admin/events");
+}
+
+/** An event for one committee tells that committee; one with no committee tells everyone. */
+async function tellAboutEvent(supabase: Awaited<ReturnType<typeof createClient>>, event: { id: string; title: string; starts_at: string | null; committee_id: string | null }, what: "published" | "cancelled") {
+  const about = { committeeId: event.committee_id, eventId: event.id, title: event.title };
+  const when = event.starts_at ? new Date(event.starts_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Accra" }) : "Date to be confirmed";
+  await notify(supabase, what === "cancelled" ? { kind: "event.cancelled", ...about } : { kind: "event.published", ...about, when });
 }
 
 export async function createEvent(formData: FormData): Promise<ActionResult> {
@@ -46,41 +58,57 @@ export async function createEvent(formData: FormData): Promise<ActionResult> {
     timezone: formData.get("timezone") || "Africa/Accra",
     location: formData.get("location") || undefined,
     joinUrl: formData.get("joinUrl") || undefined,
+    audience: formData.get("audience") || undefined,
+    registrationUrl: formData.get("registrationUrl") || undefined,
+    contactEmail: formData.get("contactEmail") || undefined,
     hoursSuggest: formData.get("hoursSuggest") || formData.get("hoursCreditMinutes") || undefined,
-    publish: formData.get("publish") === "on" || formData.get("publish") === "true",
+    publish: formData.get("published") === "on",
   });
-  if (!parsed.success) return { ok: false, message: parsed.error.issues.some((i) => i.path[0] === "joinUrl") ? "The joining link must be a full address starting with https://." : "Check the event form and try again." };
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    const say: Record<string, string> = { title: "Give the event a name.", summary: "Say a little more about what will happen.", joinUrl: "The joining link must be a full address starting with https://.", registrationUrl: "The registration link must be a full address starting with https://.", contactEmail: "Check the email for questions." };
+    return { ok: false, message: say[String(first?.path[0])] ?? "Check the event form and try again." };
+  }
+  const { timezone } = parsed.data;
+  let startsAt: string | null = null;
+  let endsAt: string | null = null;
+  try {
+    startsAt = localInputToUtc(parsed.data.startsAt, timezone);
+    endsAt = parsed.data.endsAt ? localInputToUtc(parsed.data.endsAt, timezone) : null;
+  } catch {
+    return { ok: false, message: "That time zone isn't recognised. Try one like Africa/Accra." };
+  }
+  if (!startsAt) return { ok: false, message: "Choose when it starts." };
+  if (endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) return { ok: false, message: "It has to end after it starts." };
 
   const supabase = await createClient();
-  const { error } = await supabase.from("events").insert({
-    committee_id: profile.committee_id,
+  const global = profile.platform_role === "officer" && formData.get("global") === "on";
+  const { data: event, error } = await supabase.from("events").insert({
+    committee_id: global ? null : profile.committee_id,
     title: parsed.data.title,
     summary: parsed.data.summary,
     event_type: parsed.data.eventType,
     status: parsed.data.publish ? "scheduled" : "draft",
     published: Boolean(parsed.data.publish),
-    starts_at: new Date(parsed.data.startsAt).toISOString(),
-    ends_at: parsed.data.endsAt ? new Date(parsed.data.endsAt).toISOString() : null,
+    starts_at: startsAt,
+    ends_at: endsAt,
     timezone: parsed.data.timezone,
     location: parsed.data.location || null,
+    audience: parsed.data.audience ?? null,
+    registration_url: parsed.data.registrationUrl ?? null,
+    contact_email: parsed.data.contactEmail ?? null,
     join_url: parsed.data.joinUrl || null,
     hours_suggest: parsed.data.hoursSuggest ?? null,
     created_by: profile.id,
-  });
-  if (error) {
-    return {
-      ok: false,
-      message: /relation|does not exist/i.test(error.message)
-        ? "Events table not applied yet. Run the global platform migration."
-        : error.message,
-    };
-  }
+  }).select("id, title, starts_at, committee_id").single();
+  if (error) return { ok: false, message: guardMessage(error, "The event couldn't be saved. Try again.") };
+  if (parsed.data.publish) await tellAboutEvent(supabase, event, "published");
   revalidateEvents();
-  return { ok: true, message: "Event saved." };
+  return { ok: true, message: parsed.data.publish ? "Event published. Members have been told." : "Event saved as a draft. Publish it when you're ready." };
 }
 
 export async function publishEvent(formData: FormData): Promise<ActionResult> {
-  const profile = await requireAdminProfile();
+  await requireAdminProfile();
   const id = String(formData.get("eventId") || formData.get("id") || "");
   const intent = String(formData.get("intent") || "publish");
   if (!id) return { ok: false, message: "Missing event." };
@@ -97,23 +125,9 @@ export async function publishEvent(formData: FormData): Promise<ActionResult> {
     .eq("id", id)
     .select("id, title, starts_at, committee_id")
     .single();
-  if (error) return { ok: false, message: error.message };
+  if (error) return { ok: false, message: guardMessage(error, "That didn't save. Try again.") };
   if (event && intent !== "unpublish") {
-    const committeeId: string | null = event.committee_id ?? (profile.platform_role === "officer" ? null : profile.committee_id);
-    await notify(
-      supabase,
-      intent === "cancel"
-        ? { kind: "event.cancelled", committeeId, eventId: event.id, title: event.title }
-        : {
-            kind: "event.published",
-            committeeId,
-            eventId: event.id,
-            title: event.title,
-            when: event.starts_at
-              ? new Date(event.starts_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Accra" })
-              : "Date to be confirmed",
-          },
-    );
+    await tellAboutEvent(supabase, event, intent === "cancel" ? "cancelled" : "published");
   }
   revalidateEvents();
   return {

@@ -159,7 +159,7 @@ export function ManageMembers({
                         ) : null}
 
                         {self ? (
-                          <p className="text-ink-3">You can&apos;t suspend or remove yourself. To step down, set your own role to Member.</p>
+                          <p className="text-ink-3">You can&apos;t suspend or remove yourself. To step down as chair, name the next one under Handover.</p>
                         ) : protectedChair ? (
                           <p className="text-ink-3">Only an IOU officer can suspend or remove the chair.</p>
                         ) : (

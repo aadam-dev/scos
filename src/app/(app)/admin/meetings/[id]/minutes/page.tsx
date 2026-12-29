@@ -25,6 +25,7 @@ export const metadata = { title: "Minutes - SCOS" };
 type MinutesRow = {
   id: string;
   status: string;
+  updated_at: string;
   structured_minutes: StructuredMinutes | null;
   summary: string | null;
   attendees_present: string[] | null;
@@ -60,7 +61,7 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
     supabase.rpc("can_review_minutes", { p_meeting: id }),
     supabase
       .from("meeting_minutes")
-      .select("id, status, structured_minutes, summary, attendees_present, prepared_by, submitted_at, approved_by, approved_at, return_note, version, actions_synced_at")
+      .select("id, status, updated_at, structured_minutes, summary, attendees_present, prepared_by, submitted_at, approved_by, approved_at, return_note, version, actions_synced_at")
       .eq("meeting_id", id)
       .maybeSingle(),
     supabase.rpc("committee_directory"),
@@ -71,7 +72,7 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
 
   const minutes = minutesRow as MinutesRow | null;
   const status = asMinutesStatus(minutes?.status);
-  const people = (dir ?? []) as { id: string; full_name: string; role: string | null; position: string | null }[];
+  const people = (dir ?? []) as { id: string; full_name: string; role: string | null; position: string | null; joined_date: string | null }[];
   const nameOf = (pid: string | null | undefined) => (pid ? (people.find((p) => p.id === pid)?.full_name ?? "A former member") : "Someone");
   const editable = Boolean(manage) && (status === "draft" || status === "returned");
 
@@ -99,7 +100,7 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
     ]);
     const recorded = new Map((att ?? []).map((a) => [a.member_id as string, a.status as Mark]));
     const apologies = new Set((parts ?? []).filter((x) => x.rsvp === "declined").map((x) => x.profile_id));
-    const expected = registerPeople(people, parts ?? [], meeting.visibility);
+    const expected = registerPeople(people, parts ?? [], meeting.visibility, meeting.scheduled_at);
     register = [...expected, ...people.filter((x) => recorded.has(x.id) && !expected.some((e) => e.id === x.id))]
       .sort((a, b) => a.full_name.localeCompare(b.full_name))
       .map((x) => ({ id: x.id, name: x.full_name, mark: recorded.get(x.id) ?? (apologies.has(x.id) ? "excused" : null), note: apologies.has(x.id) && !recorded.has(x.id) ? "Said they couldn't come" : undefined }));
@@ -138,6 +139,7 @@ export default async function MeetingMinutesPage({ params, searchParams }: PageP
         >
           <div className="rounded-card bg-surface p-4 shadow-card">
             <StructuredMinutesForm
+              seen={minutes?.updated_at ?? ""}
               meetingId={id}
               agenda={resolvedAgenda}
               existing={minutes?.structured_minutes ?? null}

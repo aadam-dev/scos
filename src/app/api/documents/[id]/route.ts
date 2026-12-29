@@ -1,3 +1,4 @@
+import { disposition } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { recordAudit } from "@/lib/audit";
 import { readDocumentBytes } from "@/lib/documents";
@@ -47,12 +48,11 @@ export async function GET(request: Request, ctx: RouteContext<"/api/documents/[i
     });
   }
 
-  const safeName = doc.name.replace(/[^\w .()-]+/g, "_");
   return new NextResponse(Buffer.from(bytes), {
     headers: {
       "Content-Type": doc.mime,
       "Content-Length": String(bytes.byteLength),
-      "Content-Disposition": `${wantsDownload ? "attachment" : "inline"}; filename="${safeName}"`,
+      "Content-Disposition": disposition(wantsDownload ? "attachment" : "inline", doc.name),
       "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
     },

@@ -43,11 +43,11 @@ export default async function AttendanceRegisterPage({ params }: PageProps<"/mee
   ]);
   if (!manage && !review) notFound();
 
-  const people = (dir ?? []) as { id: string; full_name: string }[];
+  const people = (dir ?? []) as { id: string; full_name: string; joined_date: string | null }[];
   const nameOf = (pid: string | null) => people.find((p) => p.id === pid)?.full_name ?? "An organiser";
   const rsvp = new Map((parts ?? []).map((p) => [p.profile_id, p.rsvp as Rsvp]));
   const records = new Map(((att ?? []) as Row[]).map((r) => [r.member_id, r]));
-  const expected = registerPeople(people, parts ?? [], meeting.visibility);
+  const expected = registerPeople(people, parts ?? [], meeting.visibility, meeting.scheduled_at);
   // Someone who checked in but wasn't expected (e.g. invited later) still shows.
   const extra = people.filter((p) => records.has(p.id) && !expected.some((e) => e.id === p.id));
   const list = [...expected, ...extra].sort((a, b) => a.full_name.localeCompare(b.full_name));

@@ -20,6 +20,7 @@ import { extractPlanningActionCandidates } from "@/lib/planning-sync";
 import { requireProfile } from "@/lib/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import type { ActionResult } from "@/lib/types";
 
 /**
  * Minutes move draft -> submitted -> published, or back to "returned" with a note.
@@ -31,6 +32,7 @@ import { createClient } from "@/lib/supabase/server";
 const meetingIdSchema = z.string().uuid();
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
+const CONFLICT: ActionResult = { ok: false, message: "Someone else saved these minutes while you were writing, so yours were not saved over theirs. Open this page in a new tab to see their version, then add your words there." };
 const editorPath = (id: string) => `/admin/meetings/${id}/minutes`;
 const back = (id: string, message: string) => redirect(`${editorPath(id)}?message=${encodeURIComponent(message)}`);
 
@@ -65,7 +67,8 @@ async function saveRegister(supabase: Supabase, meetingId: string, formData: For
 }
 
 async function saveContent(supabase: Supabase, meetingId: string, formData: FormData, ownAgenda: unknown, actorId: string) {
-  const { data: existing } = await supabase.from("meeting_minutes").select("id, structured_minutes").eq("meeting_id", meetingId).maybeSingle();
+  const { data: existing } = await supabase.from("meeting_minutes").select("id, structured_minutes, updated_at").eq("meeting_id", meetingId).maybeSingle();
+  if (String(formData.get("seen") ?? "") !== (existing?.updated_at ?? "")) return { conflict: true as const };
   const agenda = agendaForMinutes(ownAgenda as AgendaItem[] | null, existing?.structured_minutes as StructuredMinutes | null, STANDARD_AGENDA);
   const register = await saveRegister(supabase, meetingId, formData);
   const structured = parseStructuredMinutesFromForm(formData, agenda);
@@ -77,10 +80,12 @@ async function saveContent(supabase: Supabase, meetingId: string, formData: Form
     structured_minutes: structured,
     attendees_present: register.present,
   };
-  const { error } = existing
-    ? await supabase.from("meeting_minutes").update(row).eq("meeting_id", meetingId)
-    : await supabase.from("meeting_minutes").insert({ ...row, created_by: actorId });
-  return { structured, blank: register.blank, present: register.present.length, error: error ?? register.error };
+  const { data: written, error } = existing
+    ? await supabase.from("meeting_minutes").update(row).eq("meeting_id", meetingId).eq("updated_at", existing.updated_at).select("id")
+    : await supabase.from("meeting_minutes").insert({ ...row, created_by: actorId }).select("id");
+  // Someone saved in the moment between reading and writing.
+  if (error?.code === "23505" || (!error && !written?.length)) return { conflict: true as const };
+  return { conflict: false as const, structured, blank: register.blank, present: register.present.length, error: error ?? register.error };
 }
 
 async function guardManager(supabase: Supabase, meetingId: string) {
@@ -97,7 +102,9 @@ export async function saveMeetingMinutesDraft(formData: FormData) {
   const meeting = await loadMeeting(supabase, id);
   if (!meeting || !(await guardManager(supabase, id))) return redirect(`/meetings/${id}?message=Only the meeting's organisers can write its minutes.`);
 
-  const { error } = await saveContent(supabase, id, formData, meeting.agenda_items, profile.id);
+  const saved = await saveContent(supabase, id, formData, meeting.agenda_items, profile.id);
+  if (saved.conflict) return CONFLICT;
+  const { error } = saved;
   if (error) return back(id, friendly(error.message, "The draft didn't save. Try again."));
   revalidatePath(editorPath(id));
   return back(id, "Draft saved.");
@@ -112,7 +119,9 @@ export async function submitMinutesForSignOff(formData: FormData) {
   const meeting = await loadMeeting(supabase, id);
   if (!meeting || !(await guardManager(supabase, id))) return redirect(`/meetings/${id}?message=Only the meeting's organisers can write its minutes.`);
 
-  const { structured, blank, present, error } = await saveContent(supabase, id, formData, meeting.agenda_items, profile.id);
+  const saved = await saveContent(supabase, id, formData, meeting.agenda_items, profile.id);
+  if (saved.conflict) return CONFLICT;
+  const { structured, blank, present, error } = saved;
   if (error) return back(id, friendly(error.message, "The minutes didn't save. Try again."));
   if (blank || !present) return back(id, blank ? `Draft saved. Say who came first: ${blank} ${blank === 1 ? "person is" : "people are"} not marked yet.` : "Draft saved. Nobody is marked as present. If the meeting didn't take place, say so on its page.");
   const hasContent = structured.agenda_items.some((item) => item.discussion?.trim() || item.decisions?.trim());

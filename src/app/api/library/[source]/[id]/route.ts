@@ -1,3 +1,4 @@
+import { disposition } from "@/lib/utils";
 import { NextResponse } from "next/server";
 import { recordAudit } from "@/lib/audit";
 import { readDocumentBytes } from "@/lib/documents";
@@ -48,7 +49,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/library/[sou
     headers: {
       "Content-Type": mime,
       "Content-Length": String(bytes.byteLength),
-      "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${title.replace(/[^\w .()-]+/g, "_")}${ext}"`,
+      "Content-Disposition": disposition(download ? "attachment" : "inline", `${title.replace(/[\r\n/\\]+/g, " ")}${ext}`),
       "Cache-Control": "private, max-age=300",
       "X-Content-Type-Options": "nosniff",
     },

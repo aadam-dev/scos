@@ -1,3 +1,4 @@
+import { STAGE } from "@/lib/log-stages";
 import ExcelJS from "exceljs";
 import { text } from "@/lib/export/semester-record";
 import type { ActivitySummary, Profile } from "@/lib/types";
@@ -35,9 +36,9 @@ export async function buildIndividualLogbook({
     { header: "Location", key: "location", width: 24 },
     { header: "Participation Type", key: "participation_type", width: 20 },
     { header: "Claimed Hours", key: "claimed_hours", width: 16 },
-    { header: "Lifecycle Status", key: "lifecycle_status", width: 20 },
+    { header: "Status", key: "lifecycle_status", width: 20 },
   ];
-  log.addRows(activities.map((a) => ({ ...a, title: text(a.title), category: text(a.category), location: text(a.location) })));
+  log.addRows(activities.map((a) => ({ ...a, lifecycle_status: STAGE[a.lifecycle_status ?? "logged"]?.label ?? "Logged", title: text(a.title), category: text(a.category), location: text(a.location) })));
 
   return workbook.xlsx.writeBuffer();
 }

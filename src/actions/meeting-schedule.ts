@@ -59,9 +59,8 @@ async function directory(supabase: Awaited<ReturnType<typeof createClient>>) {
   return (data ?? []) as { id: string; full_name: string }[];
 }
 
-function back(message: string): never {
-  redirect(`/meetings/new?message=${encodeURIComponent(message)}`);
-}
+/** Refused, with the form left as it was. */
+const no = (message: string): ActionResult => ({ ok: false, message });
 
 /** Schedule a meeting (or a repeating series) and invite people. */
 export async function scheduleMeeting(formData: FormData) {
@@ -87,14 +86,14 @@ export async function scheduleMeeting(formData: FormData) {
     repeatCount: formData.get("repeatCount") || 1,
     asDraft: formData.get("intent") === "draft",
   });
-  if (!parsed.success) back(parsed.error.issues[0]?.message ?? "Check the meeting details.");
+  if (!parsed.success) return no(parsed.error.issues[0]?.message ?? "Check the meeting details.");
   const v = parsed.data;
-  if (!validZone(v.timezone)) back("That time zone isn't recognised.");
+  if (!validZone(v.timezone)) return no("That time zone isn't recognised.");
 
   const start = localInputToUtc(v.startsAt, v.timezone);
   const end = v.endsAt ? localInputToUtc(v.endsAt, v.timezone) : null;
-  if (!start) back("Choose when it starts.");
-  if (end && new Date(end) <= new Date(start)) back("It has to end after it starts.");
+  if (!start) return no("Choose when it starts.");
+  if (end && new Date(end) <= new Date(start)) return no("It has to end after it starts.");
 
   const people = await directory(supabase);
   const memberIds = new Set(people.map((p) => p.id));
@@ -102,7 +101,7 @@ export async function scheduleMeeting(formData: FormData) {
   const chairId = pick(v.chairId);
   const secretaryId = pick(v.secretaryId);
   const invited = v.audience === "committee" ? people.map((p) => p.id) : v.invitees.filter((id) => memberIds.has(id));
-  if (!invited.length) back("No one in your committee to invite yet.");
+  if (!invited.length) return no("No one in your committee to invite yet.");
 
   const occurrences = expandRepeat(start, end, v.repeat as Repeat, v.repeatCount);
   const seriesId = occurrences.length > 1 ? crypto.randomUUID() : null;
@@ -132,7 +131,7 @@ export async function scheduleMeeting(formData: FormData) {
   const { error } = await supabase.from("meetings").insert(rows);
   if (error) {
     console.error("scheduleMeeting insert failed", error.code, error.message);
-    back("The meeting couldn't be saved. Try again.");
+    return no("The meeting couldn't be saved. Try again.");
   }
 
   const roleOf = (id: string) => (id === chairId ? "chair" : id === secretaryId ? "secretary" : "member");

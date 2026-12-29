@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
+import { guardMessage } from "@/lib/ops";
 import { registerPeople } from "@/lib/meetings/register";
 import type { ActionResult } from "@/lib/types";
 
@@ -53,7 +54,7 @@ export async function recordAttendance(formData: FormData): Promise<ActionResult
         correction_reason: reason ?? null,
       });
   if (error) {
-    return { ok: false, message: /reason/i.test(error.message) ? "Give a new reason for this change." : "The register didn't update. Try again." };
+    return { ok: false, message: /reason/i.test(error.message) ? "Give a new reason for this change." : guardMessage(error, "The register didn't update. Try again.") };
   }
   revalidatePath(`/meetings/${meetingId}/attendance`);
   return { ok: true, message: existing ? "Corrected. The reason is kept with the record." : "Recorded." };
@@ -71,11 +72,11 @@ export async function markRestAbsent(formData: FormData): Promise<ActionResult> 
     supabase.rpc("committee_directory"),
     supabase.from("attendance").select("member_id").eq("meeting_id", meetingId.data),
     supabase.from("meeting_participants").select("profile_id, rsvp").eq("meeting_id", meetingId.data),
-    supabase.from("meetings").select("visibility").eq("id", meetingId.data).maybeSingle(),
+    supabase.from("meetings").select("visibility, scheduled_at").eq("id", meetingId.data).maybeSingle(),
   ]);
   const recorded = new Set((rows ?? []).map((r) => r.member_id));
   const sentApologies = new Set((invited ?? []).filter((r) => r.rsvp === "declined").map((r) => r.profile_id));
-  const expected = registerPeople((dir ?? []) as { id: string }[], invited ?? [], meeting?.visibility);
+  const expected = registerPeople((dir ?? []) as { id: string; joined_date: string | null }[], invited ?? [], meeting?.visibility, meeting?.scheduled_at);
   const missing = expected.filter((p) => !recorded.has(p.id));
   if (!missing.length) return { ok: true, message: "Everyone is already recorded." };
 
@@ -88,7 +89,7 @@ export async function markRestAbsent(formData: FormData): Promise<ActionResult> 
       marked_via: "button",
     })),
   );
-  if (error) return { ok: false, message: "The register didn't update. Try again." };
+  if (error) return { ok: false, message: guardMessage(error, "The register didn't update. Try again.") };
   revalidatePath(`/meetings/${meetingId.data}/attendance`);
   const apologies = missing.filter((p) => sentApologies.has(p.id)).length;
   return {

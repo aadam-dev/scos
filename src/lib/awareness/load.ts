@@ -292,6 +292,12 @@ export function canSignOff(viewer: { id: string; role: string; position?: string
   return chairLevel && Boolean(report) && report!.prepared_by !== viewer.id;
 }
 
+/** The person who sends a report can't sign it, so someone else has to be able to. */
+export function someoneElseSigns(sender: string, people: Map<string, { id: string; role?: string | null; position?: string | null }>): boolean {
+  return [...people.values()].some((p) => p.id !== sender && (p.role === "chair" || p.position === "vice_chair"));
+}
+export const NOBODY_TO_SIGN = "Whoever sends the report can't also sign it off. Ask your secretary to send it, then you sign.";
+
 export function isCurator(viewer: { role: string; position?: string | null }): boolean {
   return viewer.role === "chair" || viewer.role === "secretary" || viewer.position === "vice_chair";
 }

@@ -3,7 +3,7 @@ import { LogBatch, type BatchLog } from "@/components/activities/log-batch";
 import { ButtonLink, EmptyState, PageHeader, Section, Segmented } from "@/components/workspace";
 import { getCommitteeActivityLogs } from "@/lib/data";
 import { hours, plural, shortDate } from "@/lib/dates";
-import { evidencedLogs } from "@/lib/home";
+import { evidenceFiles } from "@/lib/home";
 import { STAGE } from "@/lib/log-stages";
 
 export const metadata = { title: "Review logs | SCOS" };
@@ -20,7 +20,7 @@ const SHOW = [
 export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin/activities">) {
   const [rows, params] = await Promise.all([getCommitteeActivityLogs(), searchParams]);
   const show = SHOW.find((s) => s.key === params.show)?.key ?? "send";
-  const withEvidence = await evidencedLogs(rows.flatMap((r) => one(r.activities)?.id ?? []));
+  const files = await evidenceFiles([...new Set(rows.flatMap((r) => one(r.activities)?.id ?? []))]);
 
   // One line per log: a team activity lists everyone who took part.
   const logs = new Map<string, BatchLog & { minutes: number; date: string }>();
@@ -42,7 +42,11 @@ export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin
       meta: `${shortDate(a.date)}, ${a.category}`,
       stage: STAGE[stage]?.label ?? "Logged",
       tone: STAGE[stage]?.tone ?? "neutral",
-      evidence: withEvidence.has(a.id),
+      evidence: files.has(a.id),
+      about: a.description ?? "",
+      place: a.location ?? "",
+      files: files.get(a.id) ?? [],
+      back: stage === "submitted_to_iou" ? "unsent" : stage === "iou_reviewed" ? "unreviewed" : null,
       twin: false,
       next: stage === "logged" || stage === "exported" ? "send" : stage === "submitted_to_iou" ? "review" : null,
     });

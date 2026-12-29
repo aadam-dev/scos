@@ -5,7 +5,6 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdminProfile } from "@/lib/profile";
 import { guardMessage } from "@/lib/ops";
-import { recordAudit } from "@/lib/audit";
 import type { ActionResult } from "@/lib/types";
 
 const rolloverSchema = z.object({
@@ -14,10 +13,7 @@ const rolloverSchema = z.object({
   newSecretaryId: z.string().uuid().optional().or(z.literal("")),
 });
 
-/**
- * Archives the current semester context for a committee and optionally promotes
- * the next chair/secretary. Writes an audit_log row. Does not delete history.
- */
+/** Passes the committee to its next chair and secretary. History stays as it is. */
 export async function runTermRollover(formData: FormData): Promise<ActionResult> {
   const admin = await requireAdminProfile();
   if (!admin.committee_id) {
@@ -33,51 +29,15 @@ export async function runTermRollover(formData: FormData): Promise<ActionResult>
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
   }
 
-  const supabase = await createClient();
-  const committeeId = admin.committee_id;
-  const steps: { id: string; role: "chair" | "secretary" | "member" }[] = [];
-  if (parsed.data.newChairId) steps.push({ id: parsed.data.newChairId, role: "chair" });
-  if (parsed.data.newSecretaryId) steps.push({ id: parsed.data.newSecretaryId, role: "secretary" });
-  // The outgoing officer steps down last, while they still hold the right to appoint.
-  const handingOver = Boolean(parsed.data.newChairId) && parsed.data.newChairId !== admin.id && parsed.data.newSecretaryId !== admin.id;
-  if (handingOver) steps.push({ id: admin.id, role: "member" });
-
-  for (const step of steps) {
-    const { error } = await supabase.rpc("set_member_role", {
-      p_profile: step.id,
-      p_role: step.role,
-      p_position: "none",
-      p_reason: `Term rollover: ${parsed.data.termLabel}`,
-    });
-    if (error) {
-      return {
-        ok: false,
-        message: guardMessage(error, step.role === "member" ? "The new officers are in place, but you couldn't step down. Ask an IOU officer." : `Could not appoint the new ${step.role}.`),
-      };
-    }
-  }
-
-  const audited = await recordAudit({
-    actorId: admin.id,
-    committeeId,
-    action: "term.rollover",
-    entityType: "committee",
-    entityId: committeeId,
-    meta: {
-      term_label: parsed.data.termLabel,
-      new_chair_id: parsed.data.newChairId || null,
-      new_secretary_id: parsed.data.newSecretaryId || null,
-    },
-  });
-  if (!audited) {
-    return { ok: false, message: "Roles updated but the audit log write failed. Tell the IOU SC Officer." };
-  }
+  // All of it or none of it: the database appoints, steps the others down and writes the record together.
+  const { error } = await (await createClient()).rpc("hand_over", { p_term: parsed.data.termLabel, p_chair: parsed.data.newChairId || null, p_secretary: parsed.data.newSecretaryId || null });
+  if (error) return { ok: false, message: guardMessage(error, "The handover didn't go through, so nothing has changed. Try again.") };
 
   revalidatePath("/admin/handover");
   revalidatePath("/admin/members");
   revalidatePath("/officer");
   return {
     ok: true,
-    message: `Term “${parsed.data.termLabel}” rolled. Incoming officers now hold chair/secretary where set.`,
+    message: `Handed over for ${parsed.data.termLabel}. The new team can start now.`,
   };
 }

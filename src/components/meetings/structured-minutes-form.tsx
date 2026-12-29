@@ -20,6 +20,8 @@ type MemberOption = {
 
 type StructuredMinutesFormProps = {
   meetingId: string;
+  /** When the version on screen was last saved, so nobody writes over a newer one. */
+  seen: string;
   agenda: AgendaItem[];
   existing?: StructuredMinutes | null;
   /** The register, with what is already known filled in. */
@@ -31,6 +33,7 @@ type StructuredMinutesFormProps = {
 
 export function StructuredMinutesForm({
   meetingId,
+  seen,
   agenda,
   existing,
   people,
@@ -42,6 +45,7 @@ export function StructuredMinutesForm({
   return (
     <SafeForm action={writeMinutes} className="space-y-6">
       <input type="hidden" name="meetingId" value={meetingId} />
+      <input type="hidden" name="seen" value={seen} />
 
       <AttendanceMarks people={people} />
 

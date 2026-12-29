@@ -3,7 +3,7 @@ import { MoneyFields } from "@/components/money/money-fields";
 import { committeeRates } from "@/lib/rates";
 import type { Rate } from "@/lib/money";
 import { ArrowDown, ArrowUp, CheckCircle2, CircleAlert, FileDown, HeartHandshake } from "lucide-react";
-import { chairDecision, curateAwarenessEntry, ensureAwarenessReport, requestChairReview, saveAwarenessFunds } from "@/actions/awareness-builder";
+import { chairDecision, curateAwarenessEntry, ensureAwarenessReport, requestChairReview, saveAwarenessFunds, takeBackReport } from "@/actions/awareness-builder";
 import { AwarenessLive } from "@/components/awareness/awareness-live";
 import { CommentThread, type ThreadComment } from "@/components/awareness/comment-thread";
 import { PresenceBar, PresenceProvider } from "@/components/awareness/presence";
@@ -17,7 +17,7 @@ import { ButtonLink, EmptyState, PageHeader, Section, StatusChip, WButton } from
 import { reportChecklist } from "@/lib/awareness/checklist";
 import { composeReport } from "@/lib/awareness/compose";
 import { formatDeadline, relativeDays, reportStage } from "@/lib/awareness/labels";
-import { canSignOff, currentCycle, isCurator, loadReportContext, openCommentCount, personName, toReportInput, type ReportContext } from "@/lib/awareness/load";
+import { canSignOff, currentCycle, isCurator, loadReportContext, NOBODY_TO_SIGN, someoneElseSigns, openCommentCount, personName, toReportInput, type ReportContext } from "@/lib/awareness/load";
 import { lockHolder } from "@/lib/awareness/locks";
 import { requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
@@ -314,11 +314,18 @@ function SignOffPanel({
               </div>
             </ActionForm>
           ) : (
-            <p className="text-[0.8125rem] text-ink-2">
+            <div className="text-[0.8125rem] text-ink-2">
               Waiting for the chair to sign off.
-              {report.prepared_by === meId ? " You prepared it, so the chair or vice chair approves it." : ""}
-            </p>
+              {report.prepared_by === meId ? " You sent it, so someone else at chair level approves it." : ""}
+              {curator ? (
+                <ActionForm action={takeBackReport} className="mt-2">
+                  <WButton type="submit" size="sm" variant="secondary">Take it back</WButton>
+                </ActionForm>
+              ) : null}
+            </div>
           )
+        ) : curator && !someoneElseSigns(meId, ctx.people) ? (
+          <p className="text-[0.8125rem] text-ink-2">{NOBODY_TO_SIGN}</p>
         ) : curator ? (
           <ActionForm action={requestChairReview} className="grid gap-2">
             <WButton type="submit" size="sm" className="w-fit" disabled={!check.ready}>

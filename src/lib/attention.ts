@@ -42,7 +42,7 @@ export interface AttentionFacts {
     semester?: "over" | "closed" | null;
     minutesOwed: { id: string; title: string; at: string }[];
     minutesToSign: { id: string; title: string }[];
-    report: { status: "none" | "draft" | "submitted" | "returned" | "accepted"; deadline: string | null } | null;
+    report: { status: "none" | "draft" | "submitted" | "returned" | "accepted"; deadline: string | null; toSign?: boolean } | null;
   };
   finance: null | { withoutReceipt: number };
   /** Our own funding requests that need a step from us. */
@@ -108,18 +108,18 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     if (report && report.status !== "submitted" && report.status !== "accepted") {
       const left = report.deadline ? daysTo(report.deadline, now) : null;
       const returned = report.status === "returned";
-      if (returned || (left !== null && left <= 21))
+      if (report.toSign || returned || (left !== null && left <= 21))
         out.push({
           id: "awareness-report",
           icon: "awareness",
           tone: returned || (left ?? 0) < 0 ? "neg" : (left ?? 99) <= 7 ? "warn" : "brand",
           title: "Our Awareness Month report",
-          reason: returned ? "The officer sent it back with notes. Make the changes and submit again." : report.status === "none" ? "Not started yet. Everyone's evidence feeds into it." : "Still being put together.",
-          pill: returned ? "Sent back" : (left ?? 0) < 0 ? "Overdue" : "Due soon",
+          reason: report.toSign ? "Finished and waiting for your sign-off." : returned ? "The officer sent it back with notes. Make the changes and submit again." : report.status === "none" ? "Not started yet. Everyone's evidence feeds into it." : "Still being put together.",
+          pill: report.toSign ? "To sign" : returned ? "Sent back" : (left ?? 0) < 0 ? "Overdue" : "Due soon",
           due: report.deadline ? { label: shortDate(report.deadline), overdue: (left ?? 0) < 0 } : undefined,
           href: "/awareness/report",
-          action: "Open",
-          weight: returned ? 88 : (left ?? 0) < 0 ? 86 : 70,
+          action: report.toSign ? "Read" : "Open",
+          weight: returned || report.toSign ? 88 : (left ?? 0) < 0 ? 86 : 70,
           at: report.deadline,
         });
     }

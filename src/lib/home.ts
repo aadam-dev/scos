@@ -69,6 +69,21 @@ export async function evidencedLogs(ids: string[]): Promise<Set<string>> {
   return new Set([...media.map((m) => m.activity_id), ...docs.map((d) => d.entity_id)]);
 }
 
+/** The files behind each log, ready to open. Logs with none are left out. */
+export async function evidenceFiles(ids: string[]) {
+  const found = new Map<string, { id: string; href: string; name: string; image: boolean }[]>();
+  if (!ids.length) return found;
+  const supabase = await createClient();
+  const [media, docs] = await Promise.all([
+    rows<{ id: string; activity_id: string; mime_type: string | null }>(supabase.from("activity_media").select("id, activity_id, mime_type").in("activity_id", ids)),
+    rows<{ id: string; entity_id: string; name: string; mime: string }>(supabase.from("documents").select("id, entity_id, name, mime").eq("entity_type", "activity").is("deleted_at", null).in("entity_id", ids)),
+  ]);
+  const add = (log: string, file: { id: string; href: string; name: string; image: boolean }) => found.set(log, [...(found.get(log) ?? []), file]);
+  for (const m of media) add(m.activity_id, { id: m.id, href: `/api/library/evidence/${m.id}`, name: "Evidence", image: Boolean(m.mime_type?.startsWith("image/")) });
+  for (const d of docs) add(d.entity_id, { id: d.id, href: `/api/documents/${d.id}`, name: d.name, image: d.mime.startsWith("image/") });
+  return found;
+}
+
 /** The signed-in person's own logs, newest first, with whether each has evidence. */
 export async function myLogs(profileId: string): Promise<MyLog[]> {
   const supabase = await createClient();
@@ -132,7 +147,7 @@ export async function loadHome() {
   const [receiptDocs, reports, myEntries] = await Promise.all([
     receiptIds.length ? rows<{ entity_id: string }>(supabase.from("documents").select("entity_id").eq("entity_type", "finance_entry").in("entity_id", receiptIds)) : none,
     cycle && (viewer.admin || viewer.officer)
-      ? rows<{ id: string; committee_id: string; status: string; submitted_at: string | null; deadline_override: string | null; committees: { name: string } | null }>(supabase.from("awareness_reports").select("id, committee_id, status, submitted_at, deadline_override, committees(name)").eq("cycle_id", cycle.id))
+      ? rows<{ id: string; committee_id: string; status: string; submitted_at: string | null; deadline_override: string | null; internal_status: string | null; prepared_by: string | null; committees: { name: string } | null }>(supabase.from("awareness_reports").select("id, committee_id, status, submitted_at, deadline_override, internal_status, prepared_by, committees(name)").eq("cycle_id", cycle.id))
       : none,
     cycle && viewer.active ? rows<{ id: string }>(supabase.from("awareness_entries").select("id").eq("cycle_id", cycle.id).eq("author_id", profile.id)) : none,
   ]);
@@ -190,7 +205,7 @@ export async function loadHome() {
           semester: semester === "over" || semester === "closed" ? semester : null,
           minutesOwed: held.filter((m) => !withMinutes.has(m.id) || ["draft", "returned"].includes(withMinutes.get(m.id)!)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
           minutesToSign: viewer.chair ? held.filter((m) => withMinutes.get(m.id) === "submitted").map((m) => ({ id: m.id, title: m.title })) : [],
-          report: cycle ? { status: (ourReport?.status ?? "none") as "none", deadline: ourReport?.deadline_override ?? cycle.deadline } : null,
+          report: cycle ? { status: (ourReport?.status ?? "none") as "none", deadline: ourReport?.deadline_override ?? cycle.deadline, toSign: ourReport?.internal_status === "chair_review" && ourReport.prepared_by !== profile.id && (profile.role === "chair" || profile.position === "vice_chair") } : null,
         }
       : null,
     issuesWaiting,
