@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import type { ShellApp } from "@/lib/apps";
 import { AppArt, toneOf } from "@/components/layout/app-art";
 import { cn } from "@/lib/utils";

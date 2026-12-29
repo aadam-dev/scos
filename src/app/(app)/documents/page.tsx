@@ -1,5 +1,5 @@
 import { Download, FileSpreadsheet, FileText, FolderOpen, ImageIcon, Search } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { HistoryButton } from "@/components/audit/history-button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";

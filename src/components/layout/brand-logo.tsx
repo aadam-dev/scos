@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { ScosMark } from "@/components/layout/scos-mark";
 import { iouBranding } from "@/lib/branding";
 import { cn } from "@/lib/utils";

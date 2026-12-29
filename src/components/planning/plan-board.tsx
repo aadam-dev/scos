@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { CalendarDays, FileText, MapPin } from "lucide-react";
 import type { ReactNode } from "react";
 import { daysTo, shortDate, whenText } from "@/lib/dates";

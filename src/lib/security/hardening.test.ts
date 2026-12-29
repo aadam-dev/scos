@@ -40,3 +40,11 @@ describe("minutes with a summary and no item-by-item notes", () => {
     expect(extractPlanningActionCandidates({} as never, "Monthly meeting")).toEqual([]);
   });
 });
+
+describe("links that would do work before anyone presses them", () => {
+  it("sends downloads through ButtonLink or a plain link, never Next's own", () => {
+    const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".tsx"));
+    const bad = files.filter((f) => /<Link\b[^>]*href=\{?["'`]\/api\//.test(readFileSync(`src/${f}`, "utf8")));
+    expect(bad).toEqual([]);
+  });
+});

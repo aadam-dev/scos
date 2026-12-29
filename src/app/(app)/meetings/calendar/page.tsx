@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ButtonLink, PageHeader, Section } from "@/components/workspace";
 import { type MeetingCategory } from "@/lib/meetings/categories";

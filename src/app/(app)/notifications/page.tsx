@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { Bell, CheckCheck, Settings2 } from "lucide-react";
 import { markNotificationsRead } from "@/actions/notifications";
 import { DataList, DataRow, EmptyState, PageHeader, Section, Segmented, buttonClass } from "@/components/workspace";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { EmptyState, PageHeader, Section, StatusChip, Segmented } from "@/components/workspace";
 import { MEETING_CATEGORIES } from "@/lib/meetings/categories";
 import { asMinutesStatus, MINUTES_STATUS } from "@/lib/meetings/lifecycle";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { HeartHandshake, Tag } from "lucide-react";
 import { answerAwarenessTag, deleteAwarenessEntry } from "@/actions/awareness-builder";
 import { AwarenessLive } from "@/components/awareness/awareness-live";

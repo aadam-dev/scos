@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { syncMinuteActionsToPlanning } from "@/actions/minutes";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import type { StructuredMinutes } from "@/lib/meeting-minutes";

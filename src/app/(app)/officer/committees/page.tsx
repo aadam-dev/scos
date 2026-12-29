@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { Check, X } from "lucide-react";
 import { CommitteeTable } from "@/components/officer/committee-table";
 import { SemesterPanel } from "@/components/semester/semester-panel";

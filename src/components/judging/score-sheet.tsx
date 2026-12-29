@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { useRef, useState } from "react";
 import { ArrowRight, ChevronUp } from "lucide-react";
 import { giveComment, giveScore } from "@/actions/judge";

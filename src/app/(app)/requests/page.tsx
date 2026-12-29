@@ -1,5 +1,5 @@
 import { ChevronRight, HandCoins, MessageSquareText } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { withdrawRequest } from "@/actions/requests";
 import { RequestForm } from "@/components/requests/request-form";
 import { ActionForm } from "@/components/ui/action-form";

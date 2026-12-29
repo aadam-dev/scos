@@ -1,5 +1,5 @@
 import { Inbox } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { answerRequest } from "@/actions/requests";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field } from "@/components/ui/field";

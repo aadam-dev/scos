@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { Bell, CalendarPlus, FileSpreadsheet, HeartHandshake, Scale } from "lucide-react";
 import { extendAwarenessDeadline, nudgeAwarenessCommittee, openAwarenessCycle } from "@/actions/awareness";
 import { AwarenessLive } from "@/components/awareness/awareness-live";

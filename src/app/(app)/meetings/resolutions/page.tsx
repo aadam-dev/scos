@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { EmptyState, PageHeader, Section, StatusChip } from "@/components/workspace";
 import { Input } from "@/components/ui/input";
 import { resolutionLabel } from "@/lib/meetings/resolutions";

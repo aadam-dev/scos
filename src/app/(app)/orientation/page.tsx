@@ -1,5 +1,5 @@
 import { CalendarCheck, Camera, FileText, Gauge, HeartHandshake, LifeBuoy, Megaphone, Trophy, Wallet } from "lucide-react";
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import type { ReactNode } from "react";
 import { completeOrientationChecklist } from "@/actions/auth";
 import { Alert } from "@/components/ui/alert";

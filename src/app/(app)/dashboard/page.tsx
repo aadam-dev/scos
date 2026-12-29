@@ -1,7 +1,7 @@
 import { DeviceCard } from "@/components/pwa/phone-alerts";
 import { pushKey } from "@/lib/push";
 import { SEMESTER_TARGET } from "@/content/hours-guide";
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { redirect } from "next/navigation";
 import { CalendarDays, CalendarRange, ClipboardList, Plus } from "lucide-react";
 import { Launcher } from "@/components/layout/launcher";

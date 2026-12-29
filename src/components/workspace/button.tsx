@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -33,10 +33,11 @@ export function WButton({ variant = "primary", size = "md", className, ...props 
 }
 
 export function ButtonLink({ variant = "primary", size = "md", className, children, ...props }: ComponentProps<typeof Link> & { variant?: Variant; size?: Size; children: ReactNode }) {
-  // An outside address gets a plain link: Next's own would fetch it ahead of time.
-  if (typeof props.href === "string" && /^[a-z][a-z0-9+.-]*:/i.test(props.href)) {
+  // Outside addresses and downloads get a plain link: Next's own would fetch them ahead of time,
+  // which made a PDF each time a page with a download button was opened.
+  if (typeof props.href === "string" && /^([a-z][a-z0-9+.-]*:|\/api\/)/i.test(props.href)) {
     return (
-      <a className={buttonClass(variant, size, className)} href={props.href} target={props.target} rel={props.rel ?? "noopener noreferrer"} aria-label={props["aria-label"]}>
+      <a className={buttonClass(variant, size, className)} href={props.href} target={props.target} rel={props.rel ?? (props.href.startsWith("/") ? undefined : "noopener noreferrer")} aria-label={props["aria-label"]}>
         {children}
       </a>
     );

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/workspace/link";
 import { CalendarClock, Link2, MapPin } from "lucide-react";
 import { respondToMeeting } from "@/actions/meeting-schedule";
 import { ActionForm } from "@/components/ui/action-form";
