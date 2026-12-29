@@ -138,6 +138,8 @@ test("a comment written with no connection is kept, and saved when the connectio
   await context.setOffline(false);
   await expect(judge.getByText("All saved")).toBeVisible({ timeout: 20_000 });
   expect(await kept()).toContain(words);
+  // Back to what the later tests expect.
+  await admin.from("awareness_scores").update({ comment: "Well planned evening." }).eq("report_id", accra.report);
   await context.close();
 });
 
