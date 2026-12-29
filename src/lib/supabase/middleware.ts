@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookieOptions } from "@/lib/supabase/cookie-options";
+import { nextStep } from "@/lib/next-step";
 import { NEXT_COOKIE } from "@/lib/return-to";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -103,15 +104,7 @@ export async function updateSession(request: NextRequest) {
       .single();
 
     const url = request.nextUrl.clone();
-    if (!profile || !isActiveMember(profile)) {
-      url.pathname = "/membership";
-    } else if (!profile.orientation_completed_at) {
-      url.pathname = "/orientation";
-    } else if (!profile.details_confirmed_at) {
-      url.pathname = "/onboarding";
-    } else {
-      url.pathname = "/dashboard";
-    }
+    url.pathname = nextStep(profile) ?? "/dashboard";
     return NextResponse.redirect(url);
   }
 

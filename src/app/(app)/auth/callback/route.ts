@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { nextStep } from "@/lib/next-step";
 import { takeReturnPath } from "@/lib/return-to";
 import { createClient } from "@/lib/supabase/server";
 
@@ -40,17 +41,5 @@ export async function GET(request: Request) {
     .eq("id", user.id)
     .single();
 
-  if (!profile || profile.membership_status !== "active" || !profile.committee_id) {
-    return NextResponse.redirect(new URL("/membership", request.url));
-  }
-
-  if (!profile.orientation_completed_at) {
-    return NextResponse.redirect(new URL("/orientation", request.url));
-  }
-
-  if (!profile.details_confirmed_at) {
-    return NextResponse.redirect(new URL("/onboarding", request.url));
-  }
-
-  return NextResponse.redirect(new URL((await takeReturnPath()) ?? "/", request.url));
+  return NextResponse.redirect(new URL(nextStep(profile) ?? (await takeReturnPath()) ?? "/dashboard", request.url));
 }

@@ -1,6 +1,7 @@
 "use server";
 
 import { programmeHours } from "@/content/hours-guide";
+import { nextStep } from "@/lib/next-step";
 import { takeReturnPath } from "@/lib/return-to";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -65,13 +66,19 @@ export async function signIn(formData: FormData) {
   if (!byBoth || !byIp) return redirect("/login?message=Too many tries. Wait a few minutes, then try again.");
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
 
-  if (error) {
+  if (error || !data.user) {
     return redirect("/login?message=Could not sign in. Check your credentials.");
   }
 
-  return redirect((await takeReturnPath()) ?? "/");
+  // Straight to the right page: going by way of another leaves the wrong address in the browser.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("membership_status, committee_id, orientation_completed_at, details_confirmed_at")
+    .eq("id", data.user.id)
+    .maybeSingle();
+  return redirect(nextStep(profile) ?? (await takeReturnPath()) ?? "/dashboard");
 }
 
 export async function signOut() {
