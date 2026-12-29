@@ -39,7 +39,7 @@ export function extractPlanningActionCandidates(
   structured: StructuredMinutes,
   meetingTitle: string,
 ): PlanningActionCandidate[] {
-  return structured.agenda_items
+  return (structured.agenda_items ?? [])
     .filter((item) => item.action_items?.trim())
     .map((item) => actionItemToPlanningCandidate(item, meetingTitle));
 }

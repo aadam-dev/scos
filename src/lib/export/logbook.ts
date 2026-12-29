@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { text } from "@/lib/export/semester-record";
 import type { ActivitySummary, Profile } from "@/lib/types";
 
 export async function buildIndividualLogbook({
@@ -18,7 +19,7 @@ export async function buildIndividualLogbook({
     { header: "Value", key: "value", width: 40 },
   ];
   summary.addRows([
-    { field: "Member", value: profile.full_name },
+    { field: "Member", value: text(profile.full_name) },
     { field: "Email", value: profile.email },
     { field: "Role", value: profile.role },
     { field: "Joined Date", value: profile.joined_date },
@@ -36,7 +37,7 @@ export async function buildIndividualLogbook({
     { header: "Claimed Hours", key: "claimed_hours", width: 16 },
     { header: "Lifecycle Status", key: "lifecycle_status", width: 20 },
   ];
-  log.addRows(activities);
+  log.addRows(activities.map((a) => ({ ...a, title: text(a.title), category: text(a.category), location: text(a.location) })));
 
   return workbook.xlsx.writeBuffer();
 }
@@ -66,7 +67,7 @@ export async function buildCommitteeLogbook({
     { header: "Value", key: "value", width: 40 },
   ];
   summary.addRows([
-    { field: "Committee", value: committeeName },
+    { field: "Committee", value: text(committeeName) },
     { field: "General Logs", value: rows.length },
     { field: "Total Claimed Hours", value: rows.reduce((sum, row) => sum + row.claimedHours, 0) },
     { field: "Review Note", value: "SCOS records claimed hours. Final approval is completed by IOU." },
@@ -82,7 +83,7 @@ export async function buildCommitteeLogbook({
     { header: "Claimed Hours", key: "claimedHours", width: 16 },
     { header: "Status", key: "lifecycleStatus", width: 20 },
   ];
-  log.addRows(rows);
+  log.addRows(rows.map((r) => ({ ...r, title: text(r.title), memberName: text(r.memberName), category: text(r.category), location: text(r.location) })));
 
   return workbook.xlsx.writeBuffer();
 }

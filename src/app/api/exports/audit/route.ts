@@ -1,3 +1,4 @@
+import { text } from "@/lib/export/semester-record";
 import ExcelJS from "exceljs";
 import { NextResponse } from "next/server";
 import { recordAudit } from "@/lib/audit";
@@ -41,9 +42,9 @@ export async function GET(request: Request) {
     ws.addRow({
       at: new Date(l.at),
       who: l.officer ? `${l.actor} (IOU officer)` : l.actor,
-      did: l.did.replace(/:$/, ""),
-      record: l.record ?? "",
-      details: l.details.join("\n"),
+      did: text(l.did.replace(/:$/, "")),
+      record: text(l.record ?? ""),
+      details: text(l.details.join("\n")),
       area: AREAS[l.area].label,
       committee: l.committeeId ? (nameOf.get(l.committeeId) ?? "") : "Whole programme",
     });

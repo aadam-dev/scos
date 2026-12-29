@@ -22,7 +22,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/onboa
       {typeof message === "string" ? <Alert variant="warning" className="mt-4">{message}</Alert> : null}
       <Section id="details" title="Your details">
         <form action={updateOnboardingProfile} className="grid gap-5 sm:grid-cols-2">
-          <Field id="fullName" label="Full name" className="sm:col-span-2"><Input id="fullName" name="fullName" autoComplete="name" defaultValue={profile?.full_name ?? ""} required /></Field>
+          <Field id="fullName" label="Full name" hint="As it should appear on certificates. After this, your chair or secretary corrects it." className="sm:col-span-2"><Input id="fullName" name="fullName" autoComplete="name" defaultValue={profile?.full_name ?? ""} required /></Field>
           <Field id="joinedDate" label={officer ? "When you became an officer" : "When you joined the committee"}><Input id="joinedDate" name="joinedDate" type="date" defaultValue={profile?.joined_date ?? today()} required /></Field>
           <Field id="phone" label="Phone or WhatsApp"><Input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+233" /></Field>
           <Field id="location" label="Where you live"><Input id="location" name="location" placeholder="Accra, Ghana" /></Field>

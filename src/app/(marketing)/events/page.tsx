@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { Button } from "@/components/ui/button";
+import { buttonClass } from "@/components/workspace/button";
 import { StatusChip } from "@/components/ui/status-chip";
 
 export const metadata: Metadata = {
@@ -59,9 +58,7 @@ export default async function PublicEventsPage() {
                 {e.location ? ` · ${e.location}` : ""}
               </p>
               {e.join_url ? (
-                <Link href={e.join_url} className="mt-4 inline-block">
-                  <Button size="sm">Join</Button>
-                </Link>
+                <a href={e.join_url} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "sm", "mt-4")}>Join</a>
               ) : null}
             </article>
           ))

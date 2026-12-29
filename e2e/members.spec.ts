@@ -114,3 +114,33 @@ test("chair appoints a vice chair, and the history shows it", async ({ browser }
   await expect(self.getByText("You can't suspend or remove yourself.", { exact: false })).toBeVisible();
   await chair.context().close();
 });
+
+test("someone just approved is asked for their details, and afterwards only the chair corrects the name", async ({ browser }) => {
+  expect(applicantId, "needs the join request test above").toBeTruthy();
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/login");
+  await page.getByText(/email/i).first().waitFor();
+  await page.locator("summary").first().click();
+  await page.getByLabel("Email").fill(applicantEmail);
+  await page.getByLabel("Password").fill("Test-only-1234");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL("**/orientation");
+  await page.getByRole("checkbox").last().check();
+  await page.getByRole("button", { name: "Finish orientation" }).click();
+  await page.waitForURL("**/onboarding**");
+  await page.getByLabel("Full name").fill("Test Applicant Named");
+  await page.getByLabel("What you study").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Save and continue" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/onboarding"));
+  const { data } = await admin.from("profiles").select("full_name, program_type, details_confirmed_at").eq("id", applicantId).single();
+  expect(data!.full_name).toBe("Test Applicant Named");
+  expect(data!.program_type).toBeTruthy();
+  expect(data!.details_confirmed_at).toBeTruthy();
+
+  const chair = await persona(browser, "Kwame Boateng");
+  const item = await openMember(chair, "Test Applicant Named");
+  await item.getByLabel("Name on certificates for Test Applicant Named").fill("Test Applicant Corrected");
+  await item.getByRole("button", { name: "Correct details" }).click();
+  await expect.poll(async () => (await admin.from("profiles").select("full_name").eq("id", applicantId).single()).data?.full_name).toBe("Test Applicant Corrected");
+});

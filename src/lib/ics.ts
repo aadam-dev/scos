@@ -12,7 +12,7 @@ function escapeText(value: string) {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    .replace(/\r\n|\r|\n/g, "\\n");
 }
 
 /** RFC 5545 line folding at 75 octets (approximated by characters). */
@@ -36,7 +36,7 @@ function eventLines(event: IcsEvent): string[] {
     `SUMMARY:${escapeText(event.title)}`,
     `DESCRIPTION:${escapeText(description)}`,
     ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
-    ...(event.join_url ? [`URL:${event.join_url}`] : []),
+    ...(event.join_url ? [`URL:${event.join_url.replace(/[\r\n]/g, "")}`] : []),
     `STATUS:${event.status === "cancelled" ? "CANCELLED" : "CONFIRMED"}`,
     "END:VEVENT",
   ];

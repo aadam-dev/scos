@@ -4,6 +4,7 @@
  * changes afterwards even if photos or members later change.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { composeReport } from "./compose";
 import { currentCycle, loadReportContext, personName, toReportInput, type CycleRow } from "./load";
 import { readDocumentBytes, storeGeneratedDocument } from "@/lib/documents";
@@ -56,7 +57,7 @@ export async function finaliseSubmission(
     if (!built) return { ok: false, message: "The PDF couldn't be built." };
     const version = report.version ?? 1;
 
-    await supabase.from("awareness_report_versions").insert({
+    await createAdminClient().from("awareness_report_versions").insert({
       report_id: reportId,
       version,
       status: "submitted",

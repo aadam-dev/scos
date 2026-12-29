@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseAgendaLines } from "@/lib/meeting-minutes";
 import { mergeAgendaFromPlanningAndText, parsePlanningItemIds } from "@/lib/planning-sync";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
-import { hashMeetingCode, meetingCodeMatches } from "@/lib/security/compare";
+import { hashMeetingCode } from "@/lib/security/compare";
 
 const meetingSchema = z.object({
   title: z.string().min(3),
@@ -98,53 +98,29 @@ export async function openMeetingSession(formData: FormData) {
   return redirect(`/admin/meetings/${data.id}/check-in${parsed.data.attendanceMode === "code" ? `?${new URLSearchParams({ code: code.trim() })}` : ""}`);
 }
 
+const CHECK_IN_ANSWER: Record<string, string> = {
+  ok: "Attendance marked.",
+  already: "Attendance already recorded.",
+  wrong_code: "Invalid session code.",
+  too_many: "Too many tries. Wait a few minutes and ask the chair for the code.",
+  closed: "Session is closed.",
+  not_found: "Choose an active meeting.",
+};
+
 export async function markPresent(formData: FormData) {
   const meetingId = String(formData.get("meetingId") || "");
   const sessionCode = String(formData.get("sessionCode") || "");
-  const markedVia = String(formData.get("markedVia") || "button");
 
   if (!meetingId) return redirect("/meetings/live?message=Choose an active meeting.");
 
   const supabase = await createClient();
-  const profile = await requireProfile();
+  await requireProfile();
 
-  const { data: meeting } = await supabase
-    .from("meetings")
-    .select("attendance_mode, session_code_hash, session_expires_at, closed_at")
-    .eq("id", meetingId)
-    .single();
-
-  if (!meeting || meeting.closed_at) return redirect("/meetings/live?message=Session is closed.");
-  if (meeting.session_expires_at && new Date(meeting.session_expires_at).getTime() < Date.now()) {
-    return redirect("/meetings/live?message=Session expired.");
-  }
-
-  if (meeting.attendance_mode === "code") {
-    // Five tries per member per meeting every ten minutes (gap G-03).
-    const { data: allowed } = await supabase.rpc("hit_rate_limit", {
-      bucket: `checkin:${meetingId}:${profile.id}`,
-      max_hits: 5,
-      window_seconds: 600,
-    });
-    if (allowed === false) {
-      return redirect("/meetings/live?message=Too many tries. Wait a few minutes and ask the chair for the code.");
-    }
-    if (!meetingCodeMatches(meetingId, sessionCode, meeting.session_code_hash)) {
-      return redirect("/meetings/live?message=Invalid session code.");
-    }
-  }
-
-  const { error } = await supabase.from("attendance").insert({
-      meeting_id: meetingId,
-      member_id: profile.id,
-      status: "present",
-      marked_via: markedVia === "code" ? "code" : "button",
-      marked_at: new Date().toISOString(),
-    });
-
-  if (error) return redirect("/meetings/live?message=Attendance already recorded or unavailable.");
-  revalidatePath("/");
-  return redirect("/meetings/live?message=Attendance marked.");
+  // The database checks the invitation, the open window, the code and the number of tries.
+  const { data: answer, error } = await supabase.rpc("check_in", { p_meeting: meetingId, p_code: sessionCode });
+  if (error) return redirect("/meetings/live?message=Attendance could not be marked. Try again.");
+  if (answer === "ok") revalidatePath("/");
+  return redirect(`/meetings/live?message=${CHECK_IN_ANSWER[String(answer)] ?? CHECK_IN_ANSWER.closed}`);
 }
 
 export async function closeMeetingSession(formData: FormData) {

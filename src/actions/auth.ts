@@ -105,9 +105,9 @@ export async function updateOnboardingProfile(formData: FormData) {
   const { error } = await supabase
     .from("profiles")
     .update({
-      full_name: parsed.data.fullName,
+      // Given once; after that the chair or secretary corrects them.
+      ...(profile.details_confirmed_at ? {} : { full_name: parsed.data.fullName, joined_date: parsed.data.joinedDate, details_confirmed_at: new Date().toISOString() }),
       bio: parsed.data.bio || null,
-      joined_date: parsed.data.joinedDate,
       program_type: parsed.data.programType || null,
       target_hours: programmeHours(parsed.data.programType),
       location: parsed.data.location || null,
@@ -143,6 +143,6 @@ export async function completeOrientationChecklist(formData: FormData) {
     .update({ orientation_completed_at: new Date().toISOString() })
     .eq("id", profile.id);
 
-  if (profile.full_name && profile.joined_date) return redirect("/dashboard");
+  if (profile.details_confirmed_at) return redirect("/dashboard");
   return redirect("/onboarding?message=Orientation complete. Finish your profile next.");
 }

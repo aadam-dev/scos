@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { securityHeaders } from "./src/lib/security/csp";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   // Read from disk while a PDF is made, so they travel with every route: a forgotten one would only fail once deployed.
   outputFileTracingIncludes: { "/**": ["./src/lib/pdf/fonts/*.woff"] },
   // Loaded by Node as it is: its unzip library names an optional Amazon package that SCOS neither uses nor installs.

@@ -1,7 +1,16 @@
-import type { NextRequest } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { LIMIT_WINDOW_SECONDS, limitFor } from "@/lib/security/limits";
+import { allowRequest } from "@/lib/security/rate-limit";
 import { updateSession } from "@/lib/supabase/middleware";
 
 export async function proxy(request: NextRequest) {
+  const limit = limitFor(request.nextUrl.pathname);
+  if (limit) {
+    const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!(await allowRequest(`${limit.name}:ip:${ip}`, limit.hits, LIMIT_WINDOW_SECONDS))) {
+      return new NextResponse("Too many requests. Wait a few minutes, then try again.", { status: 429, headers: { "Retry-After": "300", "Content-Type": "text/plain; charset=utf-8" } });
+    }
+  }
   return updateSession(request);
 }
 

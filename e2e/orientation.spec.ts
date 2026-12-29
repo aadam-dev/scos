@@ -164,7 +164,7 @@ test("a new officer is shown an officer's work, and a member a member's", async 
   const officer = await persona(browser, "Sister Noor");
   const { data: before } = await admin.from("profiles").select("*").eq("platform_role", "officer").like("email", "%@demo.scos.app").single();
   try {
-    await admin.from("profiles").update({ orientation_completed_at: null, joined_date: null }).eq("id", before!.id);
+    await admin.from("profiles").update({ orientation_completed_at: null, details_confirmed_at: null }).eq("id", before!.id);
     await officer.goto("/officer");
     await officer.waitForURL("**/orientation");
     await expect(officer.getByRole("heading", { level: 1, name: "How you look after the committees" })).toBeVisible();
@@ -184,6 +184,7 @@ test("a new officer is shown an officer's work, and a member a member's", async 
       .from("profiles")
       .update({
         orientation_completed_at: before!.orientation_completed_at,
+        details_confirmed_at: before!.details_confirmed_at,
         joined_date: before!.joined_date,
         full_name: before!.full_name,
         bio: before!.bio,

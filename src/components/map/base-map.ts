@@ -44,7 +44,9 @@ export function webglAvailable() {
   }
 }
 
+/** Off until the archive is uploaded and NEXT_PUBLIC_MAP_TILES=1 is set: asking for a missing file logs an error on every visit. */
 export async function tilesAvailable() {
+  if (process.env.NEXT_PUBLIC_MAP_TILES !== "1") return false;
   try {
     const r = await fetch(absolute(MAP_TILES_URL), { headers: { range: "bytes=0-6" } });
     if (!r.ok) return false;

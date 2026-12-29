@@ -205,6 +205,19 @@ const roleSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+const detailsSchema = z.object({ memberId: z.uuid(), fullName: z.string().trim().min(2, "Write their full name.").max(120), joinedDate: z.iso.date("Pick the day they joined.") });
+
+/** Members give their name and join date once. After that the chair or secretary corrects them. */
+export async function correctMember(formData: FormData): Promise<ActionResult> {
+  await requireAdminProfile();
+  const parsed = detailsSchema.safeParse({ memberId: formData.get("memberId"), fullName: formData.get("fullName"), joinedDate: formData.get("joinedDate") });
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the name and date." };
+  const { data: done, error } = await (await createClient()).rpc("correct_member", { p_profile: parsed.data.memberId, p_name: parsed.data.fullName, p_joined: parsed.data.joinedDate });
+  if (error) return { ok: false, message: guardMessage(error, "That couldn't be saved. Try again.") };
+  revalidatePath("/admin/members");
+  return { ok: true, message: done === "unchanged" ? "Nothing changed." : "Details corrected. New certificates will use them." };
+}
+
 /** Give someone a committee role or position. Rules live in `set_member_role`. */
 export async function setMemberRole(formData: FormData): Promise<ActionResult> {
   const admin = await requireAdminProfile();

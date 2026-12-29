@@ -214,13 +214,13 @@ export async function getProfileOrientationStatus() {
 
   const { data } = await supabase
     .from("profiles")
-    .select("orientation_completed_at, full_name, joined_date")
+    .select("orientation_completed_at, details_confirmed_at")
     .eq("id", user.id)
     .single();
 
   return {
     completed: Boolean(data?.orientation_completed_at),
-    needsOnboarding: !data?.full_name || !data?.joined_date,
+    needsOnboarding: !data?.details_confirmed_at,
   };
 }
 

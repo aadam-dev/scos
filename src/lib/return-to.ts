@@ -12,6 +12,8 @@ export function safePath(value: string | null | undefined): string | null {
     return null;
   }
   if (url.origin !== "http://scos.invalid" || /^\/(login|auth|api)(\/|$)/.test(url.pathname)) return null;
+  // "/.//elsewhere.com" tidies up into "//elsewhere.com", which a browser reads as another site.
+  if (url.pathname.startsWith("//")) return null;
   return `${url.pathname}${url.search}`;
 }
 

@@ -54,7 +54,7 @@ export function MinutesDocument({ input }: { input: MeetingMinutesPdfInput }) {
         <Row label="Apologies" value={input.excused?.join(", ")} />
         <Row label="Absent" value={input.absent?.join(", ")} />
         <Row label="Minutes by" value={`${input.secretaryName}, published ${input.publishedAt}`} />
-        {structured.agenda_items.map((item) => (
+        {(structured.agenda_items ?? []).map((item) => (
           <View key={item.order} style={s.item}>
             <Title>{`${item.order}. ${item.topic}`}</Title>
             <Row label="Speaker" value={item.speaker} />
@@ -72,7 +72,7 @@ export function MinutesDocument({ input }: { input: MeetingMinutesPdfInput }) {
           </View>
         ) : null}
         {/* The summary repeats the items above, so it is only needed when they say nothing. */}
-        {!structured.agenda_items.some((i) => i.discussion?.trim()) && input.summary ? (
+        {!(structured.agenda_items ?? []).some((i) => i.discussion?.trim()) && input.summary ? (
           <View style={s.item}>
             <Title>Summary</Title>
             <Passage text={input.summary} style={text} />

@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { setMemberRole, setMemberStatus } from "@/actions/membership";
+import { correctMember, setMemberRole, setMemberStatus } from "@/actions/membership";
 import { ActionForm } from "@/components/ui/action-form";
 import { StatusChip, WButton } from "@/components/workspace";
 import { POSITION_LABEL as LABELS } from "@/lib/positions";
@@ -8,6 +8,7 @@ export type ManagedMember = {
   id: string;
   full_name: string;
   email: string;
+  joined_date?: string | null;
   role: "chair" | "secretary" | "member";
   position: string | null;
   membership_status: "active" | "suspended" | "former" | "pending_review";
@@ -52,6 +53,7 @@ export function ManageMembers({
   events,
   viewerId,
   viewerIsOfficer,
+  viewerIsChair,
   nameOf,
   now,
 }: {
@@ -59,6 +61,7 @@ export function ManageMembers({
   events: MembershipEvent[];
   viewerId: string;
   viewerIsOfficer: boolean;
+  viewerIsChair: boolean;
   nameOf: (id: string | null) => string;
   /** Request time, so the most recent change can be pointed out. */
   now: number;
@@ -111,7 +114,7 @@ export function ManageMembers({
                           </p>
                         ) : null}
 
-                        {m.membership_status === "active" ? (
+                        {m.membership_status === "active" && (m.role !== "chair" || viewerIsChair || viewerIsOfficer) ? (
                           <ActionForm action={setMemberRole} className="flex flex-wrap items-end gap-2">
                             <input type="hidden" name="memberId" value={m.id} />
                             <label className="grid gap-1">
@@ -119,7 +122,7 @@ export function ManageMembers({
                               <select name="role" defaultValue={m.role} className={field} aria-label={`Role for ${m.full_name}`}>
                                 <option value="member">Member</option>
                                 <option value="secretary">Secretary</option>
-                                <option value="chair">Chair</option>
+                                {viewerIsChair || viewerIsOfficer ? <option value="chair">Chair</option> : null}
                               </select>
                             </label>
                             <label className="grid gap-1">
@@ -134,6 +137,23 @@ export function ManageMembers({
                             </label>
                             <WButton type="submit" size="sm" variant="secondary">
                               Save role
+                            </WButton>
+                          </ActionForm>
+                        ) : null}
+
+                        {m.membership_status === "active" && (!self || viewerIsOfficer) ? (
+                          <ActionForm action={correctMember} className="flex flex-wrap items-end gap-2">
+                            <input type="hidden" name="memberId" value={m.id} />
+                            <label className="grid gap-1">
+                              <span className="text-[0.75rem] text-ink-3">Name on certificates</span>
+                              <input name="fullName" required minLength={2} maxLength={120} defaultValue={m.full_name} className={field} aria-label={`Name on certificates for ${m.full_name}`} />
+                            </label>
+                            <label className="grid gap-1">
+                              <span className="text-[0.75rem] text-ink-3">Joined on</span>
+                              <input name="joinedDate" type="date" required defaultValue={m.joined_date ?? ""} className={field} aria-label={`Date ${m.full_name} joined`} />
+                            </label>
+                            <WButton type="submit" size="sm" variant="secondary">
+                              Correct details
                             </WButton>
                           </ActionForm>
                         ) : null}

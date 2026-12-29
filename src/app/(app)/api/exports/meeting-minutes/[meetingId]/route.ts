@@ -58,7 +58,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
   const named = (list: string[]) => list.flatMap((x) => names.get(x) ?? []).sort((a, b) => a.localeCompare(b));
   const marked = (status: string) => (register ?? []).filter((a) => a.status === status).map((a) => a.member_id as string);
 
-  const structured = (minutes.structured_minutes ?? { agenda_items: [] }) as StructuredMinutes;
+  const structured = { agenda_items: [], ...(minutes.structured_minutes as Partial<StructuredMinutes> | null) } as StructuredMinutes;
 
   const pdf = await buildMeetingMinutesPdf({
     committeeName: committee?.name ?? "Student Committee",
@@ -79,6 +79,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
 
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
+      "Cache-Control": "private, no-store",
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${filename}"`,
     },

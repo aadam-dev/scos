@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   const demo = isDemoPersonaEmail(profile?.email);
   const guide =
-    profile?.orientation_completed_at && profile.full_name && profile.joined_date && card
+    profile?.orientation_completed_at && profile.details_confirmed_at && card
       ? {
           userId: profile.id,
           firstName: (profile.full_name ?? "").replace(/^(Sister|Brother|Demo) /, "").split(/\s+/)[0] ?? "",

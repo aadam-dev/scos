@@ -73,6 +73,9 @@ export async function recordMeetingDocument(input: z.input<typeof recordSchema>)
   if (path !== `${ctx.meeting.committee_id}/meeting/${docId}.${checked.ext}`) return { ok: false, message: "That upload doesn't match. Try again." };
 
   const admin = createAdminClient();
+  // Already filed: a repeated save succeeds quietly, and nothing below may remove a file that is on record.
+  const { data: filed } = await admin.from("documents").select("owner_id, entity_id").eq("id", docId).maybeSingle();
+  if (filed) return filed.owner_id === profile.id && filed.entity_id === meetingId ? { ok: true, message: `${name} added.` } : { ok: false, message: "That upload doesn't match. Try again." };
   const { data: blob, error: readError } = await admin.storage.from(DOCUMENTS_BUCKET).download(path);
   if (readError || !blob) return { ok: false, message: "The file didn't arrive. Try again." };
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -104,6 +107,8 @@ export async function recordMeetingDocument(input: z.input<typeof recordSchema>)
     downloadable,
   });
   if (error) {
+    // 23505: two saves arrived together and the other one filed it.
+    if (error.code === "23505") return { ok: true, message: `${name} added.` };
     await admin.storage.from(DOCUMENTS_BUCKET).remove([path]);
     return { ok: false, message: "The file uploaded but couldn't be recorded. Try again." };
   }

@@ -44,6 +44,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
 
   return new NextResponse(new Uint8Array(pdf), {
     headers: {
+      "Cache-Control": "private, no-store",
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${fileSlug("scos-service-report", profile.full_name)}.pdf"`,
     },

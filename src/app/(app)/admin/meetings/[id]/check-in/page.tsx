@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { ButtonLink, EmptyState, PageHeader, Section, WButton } from "@/components/workspace";
 import { requireProfile } from "@/lib/profile";
 import { qrPath } from "@/lib/qr";
-import { meetingCodeMatches } from "@/lib/security/compare";
 import { siteUrl } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,14 +17,14 @@ export default async function CheckInScreenPage({ params, searchParams }: PagePr
   const supabase = await createClient();
   const [{ data: manage }, { data: meeting }] = await Promise.all([
     supabase.rpc("can_manage_meeting", { p_meeting: id }),
-    supabase.from("meetings").select("id, title, location, opened_at, closed_at, session_expires_at, attendance_mode, session_code_hash").eq("id", id).maybeSingle(),
+    supabase.from("meetings").select("id, title, location, opened_at, closed_at, session_expires_at, attendance_mode").eq("id", id).maybeSingle(),
   ]);
   if (!manage || !meeting) notFound();
 
   const back = { href: `/meetings/${id}`, label: meeting.title };
   const code = typeof query.code === "string" ? query.code.trim().toUpperCase().slice(0, 40) : "";
   const needsCode = meeting.attendance_mode === "code";
-  const known = !needsCode || (code !== "" && [code, String(query.code).trim()].some((c) => meetingCodeMatches(id, c, meeting.session_code_hash)));
+  const known = !needsCode || (code !== "" && Boolean((await supabase.rpc("organiser_code_check", { p_meeting: id, p_code: String(query.code).trim() })).data));
 
   if (!meeting.opened_at || meeting.closed_at) {
     return (

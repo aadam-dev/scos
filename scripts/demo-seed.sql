@@ -96,11 +96,11 @@ select id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticat
   '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', name), '', '', '', '' from p
 on conflict (id) do update set email = excluded.email, raw_user_meta_data = excluded.raw_user_meta_data;
 
-insert into public.profiles (id, email, full_name, committee_id, role, position, platform_role, membership_status, joined_date, program_type, target_hours, orientation_completed_at, academy_quiz_passed_at, academy_quiz_score)
+insert into public.profiles (id, email, full_name, committee_id, role, position, platform_role, membership_status, joined_date, program_type, target_hours, orientation_completed_at, details_confirmed_at, academy_quiz_passed_at, academy_quiz_score)
 select id, email, name, committee, role::public.committee_role, pos::public.committee_position, platform::public.platform_role, 'active',
-  current_date - (120 + 40 * (n % 9)), case when n % 5 = 0 then 'Masters' else 'Degree' end, case when n % 5 = 0 then 144 else 216 end, now() - interval '80 days', case when n % 3 = 0 then null else now() - interval '70 days' end, case when n % 3 = 0 then null else 80 + n % 20 end from p
+  current_date - (120 + 40 * (n % 9)), case when n % 5 = 0 then 'Masters' else 'Degree' end, case when n % 5 = 0 then 144 else 216 end, now() - interval '80 days', now() - interval '80 days', case when n % 3 = 0 then null else now() - interval '70 days' end, case when n % 3 = 0 then null else 80 + n % 20 end from p
 on conflict (id) do update set full_name = excluded.full_name, email = excluded.email, committee_id = excluded.committee_id, role = excluded.role, position = excluded.position,
-  platform_role = excluded.platform_role, program_type = excluded.program_type, target_hours = excluded.target_hours, membership_status = 'active', orientation_completed_at = excluded.orientation_completed_at,
+  platform_role = excluded.platform_role, program_type = excluded.program_type, target_hours = excluded.target_hours, membership_status = 'active', orientation_completed_at = excluded.orientation_completed_at, details_confirmed_at = excluded.details_confirmed_at,
   academy_quiz_passed_at = excluded.academy_quiz_passed_at, tour_progress = '{}'::jsonb;
 
 update public.committees k set chair_name = p.name from p where p.committee = k.id and p.role = 'chair';

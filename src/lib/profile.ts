@@ -71,13 +71,3 @@ export async function requireFinanceProfile() {
   }
   return profile;
 }
-
-export async function requireOfficerProfile() {
-  const { user, profile } = await getAuthProfileState();
-  if (!user) redirect("/login");
-  if (!profile) redirect("/login?message=Profile not ready.");
-  if (profile.platform_role !== "officer") {
-    redirect("/dashboard?message=Officer access required.");
-  }
-  return profile;
-}

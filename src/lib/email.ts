@@ -22,7 +22,8 @@ export async function queueCommitteeEmail({
   const { data: members } = await supabase
     .from("profiles")
     .select("id, email")
-    .eq("committee_id", committeeId);
+    .eq("committee_id", committeeId)
+    .eq("membership_status", "active");
 
   if (!members?.length) return;
 

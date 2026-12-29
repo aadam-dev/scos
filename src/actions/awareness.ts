@@ -1,5 +1,6 @@
 "use server";
 
+import { allowRequest } from "@/lib/security/rate-limit";
 import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -164,12 +165,8 @@ export async function nudgeAwarenessCommittee(formData: FormData): Promise<Actio
   });
   if (!parsed.success) return { ok: false, message: "Invalid reminder." };
   const supabase = await createClient();
-  const { data: allowed } = await supabase.rpc("hit_rate_limit", {
-    bucket: `awareness-nudge:${parsed.data.cycleId}:${parsed.data.reportCommitteeId}`,
-    max_hits: 1,
-    window_seconds: 20 * 60 * 60,
-  });
-  if (allowed === false) return { ok: false, message: "This committee was already reminded today." };
+  const allowed = await allowRequest(`awareness-nudge:${parsed.data.cycleId}:${parsed.data.reportCommitteeId}`, 1, 20 * 60 * 60);
+  if (!allowed) return { ok: false, message: "This committee was already reminded today." };
   const { data: cycle } = await supabase.from("awareness_cycles").select("title, deadline").eq("id", parsed.data.cycleId).maybeSingle();
   const { data: report } = await supabase
     .from("awareness_reports")

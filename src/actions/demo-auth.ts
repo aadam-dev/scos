@@ -57,6 +57,7 @@ async function ensurePersona(persona: DemoPersona) {
       membership_status: "active",
       joined_date: "2026-01-15",
       orientation_completed_at: new Date().toISOString(),
+      details_confirmed_at: new Date().toISOString(),
     },
     { onConflict: "id" },
   );

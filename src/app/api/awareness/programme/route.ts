@@ -1,3 +1,4 @@
+import { text } from "@/lib/export/semester-record";
 import ExcelJS from "exceljs";
 import { NextResponse } from "next/server";
 import { recordAudit } from "@/lib/audit";
@@ -74,11 +75,11 @@ export async function GET(request: Request) {
           activities.addRow({
             committee: r.committee_name,
             kind: ENTRY_KINDS[e.kind].label,
-            title: e.title,
+            title: text(e.title),
             date: e.happenedOn ?? "",
-            where: e.place ?? e.platform ?? "",
+            where: text(e.place ?? e.platform ?? ""),
             reach: e.reachEstimate ?? "",
-            people: e.people.map((p) => p.name).join(", "),
+            people: text(e.people.map((p) => p.name).join(", ")),
             photos: e.images.length,
           });
         }

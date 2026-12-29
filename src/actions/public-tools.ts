@@ -17,7 +17,8 @@ async function notifyCommitteeAdmins(committeeId: string, subject: string, body:
     .from("profiles")
     .select("email")
     .eq("committee_id", committeeId)
-    .in("role", ["chair", "secretary"]);
+    .in("role", ["chair", "secretary"])
+    .eq("membership_status", "active");
 
   if (!admins?.length) return;
   const resend = new Resend(process.env.RESEND_API_KEY);

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { dayTime } from "@/lib/dates";
 import { sendEmailEvent } from "@/lib/email";
 import { pushReady, sendPushes } from "@/lib/push";
+import { createAdminClient, isAdminClient } from "@/lib/supabase/admin";
 
 /**
  * The notification catalogue. Every notification SCOS sends is one of these
@@ -698,7 +699,14 @@ export type NotifyResult = { ok: true; delivered: number } | { ok: false; error:
  */
 export async function notify(supabase: SupabaseClient, event: NotifyEvent): Promise<NotifyResult> {
   const n = buildNotification(event);
-  const { data, error } = await supabase.rpc("notify_event", {
+  // Only the server may send, so nobody can write their own "official" message. It says who is acting,
+  // and the database checks that person may reach these people.
+  let actor: string | null = null;
+  if (!isAdminClient(supabase)) {
+    actor = (await supabase.auth.getUser()).data.user?.id ?? null;
+    if (!actor) return { ok: false, error: "Nobody is signed in." };
+  }
+  const { data, error } = await createAdminClient().rpc("notify_event", {
     p_audience: n.audience,
     p_category: n.category,
     p_type: n.type,
@@ -709,6 +717,7 @@ export async function notify(supabase: SupabaseClient, event: NotifyEvent): Prom
     p_member: n.memberId,
     p_priority: n.priority,
     p_email_subject: null,
+    p_actor: actor,
   });
 
   if (error) {

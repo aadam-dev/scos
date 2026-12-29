@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { cookieOptions } from "@/lib/supabase/cookie-options";
 import { NEXT_COOKIE } from "@/lib/return-to";
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -50,6 +51,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      cookieOptions,
       cookies: {
         getAll() {
           return request.cookies.getAll();
@@ -96,7 +98,7 @@ export async function updateSession(request: NextRequest) {
   if (user && pathname === "/login") {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("membership_status, committee_id, orientation_completed_at, full_name, joined_date")
+      .select("membership_status, committee_id, orientation_completed_at, details_confirmed_at")
       .eq("id", user.id)
       .single();
 
@@ -105,7 +107,7 @@ export async function updateSession(request: NextRequest) {
       url.pathname = "/membership";
     } else if (!profile.orientation_completed_at) {
       url.pathname = "/orientation";
-    } else if (!profile.full_name || !profile.joined_date) {
+    } else if (!profile.details_confirmed_at) {
       url.pathname = "/onboarding";
     } else {
       url.pathname = "/dashboard";
@@ -119,7 +121,7 @@ export async function updateSession(request: NextRequest) {
   if (user && !isAsset && !isApiRoute) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("membership_status, committee_id, orientation_completed_at, full_name, joined_date")
+      .select("membership_status, committee_id, orientation_completed_at, details_confirmed_at")
       .eq("id", user.id)
       .single();
 
@@ -140,7 +142,7 @@ export async function updateSession(request: NextRequest) {
 
     if (
       profile.orientation_completed_at &&
-      (!profile.full_name || !profile.joined_date) &&
+      !profile.details_confirmed_at &&
       !pathname.startsWith("/onboarding")
     ) {
       const url = request.nextUrl.clone();
@@ -149,7 +151,7 @@ export async function updateSession(request: NextRequest) {
     }
 
     // Orientation stays open afterwards: it is in the menu, to read again.
-    const detailsDone = Boolean(profile.full_name && profile.joined_date);
+    const detailsDone = Boolean(profile.details_confirmed_at);
     if ((pathname.startsWith("/onboarding") && detailsDone) || isMembershipPath) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";

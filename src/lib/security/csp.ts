@@ -70,6 +70,8 @@ export function securityHeaders(input: CspInput) {
     { key: "Content-Security-Policy", value: buildCsp(input) },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "DENY" },
+    { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+    { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
     // Camera, microphone and screen capture stay available to SCOS itself for meetings.
     { key: "Permissions-Policy", value: "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=()" },

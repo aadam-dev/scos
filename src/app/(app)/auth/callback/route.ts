@@ -36,7 +36,7 @@ export async function GET(request: Request) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("membership_status, committee_id, orientation_completed_at, full_name, joined_date")
+    .select("membership_status, committee_id, orientation_completed_at, details_confirmed_at")
     .eq("id", user.id)
     .single();
 
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
     return NextResponse.redirect(new URL("/orientation", request.url));
   }
 
-  if (!profile.full_name || !profile.joined_date) {
+  if (!profile.details_confirmed_at) {
     return NextResponse.redirect(new URL("/onboarding", request.url));
   }
 

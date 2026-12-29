@@ -18,7 +18,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
   const [{ data: everyone }, { data: events }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, full_name, email, role, position, platform_role, membership_status, status_reason, status_changed_at")
+      .select("id, full_name, email, role, position, platform_role, membership_status, joined_date, status_reason, status_changed_at")
       .eq("committee_id", viewer.committee_id)
       .in("membership_status", ["active", "suspended", "former"])
       .order("full_name"),
@@ -58,6 +58,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
               events={(events ?? []) as MembershipEvent[]}
               viewerId={viewer.id}
               viewerIsOfficer={viewer.platform_role === "officer"}
+              viewerIsChair={viewer.role === "chair"}
               nameOf={(id) => (id ? (names.get(id) ?? "An IOU officer") : "SCOS")}
               now={requestTime()}
             />
