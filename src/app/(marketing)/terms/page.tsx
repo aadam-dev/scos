@@ -1,3 +1,4 @@
+import { Builder } from "@/components/layout/platform-disclaimer";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -34,10 +35,9 @@ export default function TermsPage() {
               as-is and may be updated or modified at any time.
             </p>
             <p className="text-ink-600 leading-relaxed">
-              SCOS is an independent project. It is not yet an official service of International
-              Open University (IOU), which does not operate or endorse it. It was built by Aadam
-              (aadambuilds.dev) for IOU&apos;s Accra, Ghana Student Committee, and expanded for every
-              Student Committee. Use of the Platform does not imply
+              SCOS is an independent project by <Builder />. It began with IOU&apos;s Student Committee
+              in Accra, Ghana, and is built for Student Committees everywhere. International Open
+              University (IOU) does not operate or endorse it, and using the Platform does not imply
               IOU approval of committee operations or recorded service hours.
             </p>
           </section>

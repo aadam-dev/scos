@@ -42,8 +42,7 @@ export default function AboutPage() {
             <h1 className="heading-1 mb-6 text-ink-900">Software for student committees</h1>
             <p className="body-large text-ink-600">
               SCOS (Student Committee Operating System) covers meetings, activity logs, planning,
-              and PDF exports. Aadam built the first version for IOU&apos;s Accra, Ghana Student
-              Committee, and has since expanded it for every committee.
+              and PDF exports, for one committee or for all of them.
             </p>
           </div>
         </div>

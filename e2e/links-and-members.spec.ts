@@ -90,6 +90,6 @@ test("the site says who built SCOS and does not pose as IOU", async ({ page }) =
   }
   await page.goto("/");
   await expect(page.getByRole("banner")).toContainText("for IOU Student Committees");
-  await expect(page.getByRole("contentinfo")).toContainText("Not yet an official IOU service");
-  await expect(page.getByRole("contentinfo").getByRole("link", { name: "aadambuilds.dev" })).toHaveAttribute("href", "https://aadambuilds.dev");
+  await expect(page.getByRole("contentinfo")).toContainText("independent project");
+  await expect(page.getByRole("contentinfo").getByRole("link", { name: "Aadam" })).toHaveAttribute("href", "https://aadambuilds.dev");
 });

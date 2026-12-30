@@ -56,6 +56,12 @@ const QUESTIONS: [string, string][] = [
   ["Which languages?", "English for now. Other languages can follow once they are properly translated."],
 ];
 
+const START: [string, string][] = [
+  ["Try it together", "Share this page with your committee. Each person does the exercises for their own role."],
+  ["Tell us you're interested", "Write to us with your committee's name and what you would want SCOS to help with."],
+  ["Set up your committee", "Once it is agreed, the chair adds the members, names a secretary and treasurer, and sets the meeting day."],
+];
+
 export default function DemoPage() {
   const overview = filmBySlug(OVERVIEW);
   return (
@@ -65,7 +71,7 @@ export default function DemoPage() {
           <h1 className="heading-hero max-w-[14ch]">Try SCOS before you use it</h1>
           <div className="grid gap-5 lg:pb-2">
             <p className="max-w-[46ch] text-lg leading-relaxed text-ink-2">
-              SCOS keeps a Student Committee&apos;s hours, meetings, events and Awareness Month in one place. Watch how it works, then do it yourself. No account, and nothing is saved.
+              The Student Committee Operating System (SCOS) keeps a committee&apos;s meetings, service hours, events, outreach, money and Awareness Month in one place. Watch how it works, then do it yourself. No account, and nothing is saved.
             </p>
             <div className="flex flex-wrap gap-2.5">
               <a href="#try" className={buttonClass("primary", "lg", "bg-[var(--iou-deep)]! text-white!")}>Try it yourself</a>
@@ -121,6 +127,19 @@ export default function DemoPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section id="start" aria-labelledby="start-title" className="mx-auto max-w-6xl scroll-mt-16 border-t border-line px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <h2 id="start-title" className="font-display text-[clamp(1.875rem,4vw,2.75rem)] leading-tight text-balance">Bring it to your committee</h2>
+        <ol className="mt-8 grid gap-6 md:grid-cols-3 md:gap-8">
+          {START.map(([name, text], i) => (
+            <li key={name} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-3">
+              <span aria-hidden className="num grid size-8 place-items-center rounded-full bg-brand-soft text-sm font-medium text-brand-strong">{i + 1}</span>
+              <span className="grid content-start gap-1"><span className="font-medium">{name}</span><span className="text-ink-2">{text}</span></span>
+            </li>
+          ))}
+        </ol>
+        <Link href="/contact" className={buttonClass("primary", "lg", "mt-8 bg-[var(--iou-deep)]! text-white!")}>Write to us</Link>
       </section>
 
       <section aria-labelledby="questions-title" className="border-t border-line bg-surface">
