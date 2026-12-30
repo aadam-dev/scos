@@ -4,6 +4,14 @@ import { cronAuthorized, hashMeetingCode, legacyMeetingCodeHash, meetingCodeMatc
 import { checkUpload, looksLike } from "./uploads";
 import { knownMessage } from "@/lib/known-message";
 
+describe("visit counts", () => {
+  it("may be sent to the back office, and only there", () => {
+    const connect = buildCsp({ isDev: false }).split("; ").find((d) => d.startsWith("connect-src"))!;
+    expect(connect.split(" ")).toContain("https://aadambuilds.dev");
+    expect(connect).not.toContain("localhost");
+  });
+});
+
 describe("safeEqual", () => {
   it("matches equal strings and rejects others", () => {
     expect(safeEqual("abc", "abc")).toBe(true);

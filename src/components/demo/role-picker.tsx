@@ -38,6 +38,8 @@ export function RolePicker() {
             aria-selected={role === r.key}
             aria-controls={`panel-${r.key}`}
             tabIndex={role === r.key ? 0 : -1}
+            data-visit="scos.role"
+            data-visit-detail={r.label}
             onClick={() => lookAt(r.key)}
             className={cn("press h-11 shrink-0 rounded-full border px-5 text-[0.9375rem] transition-colors duration-150", role === r.key ? "border-[var(--iou-deep)] bg-[var(--iou-deep)] font-medium text-white" : "border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink")}
           >

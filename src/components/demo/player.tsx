@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowRight, Check, RotateCcw, Sparkles } from "lucide-react"
 import { ButtonLink, WButton } from "@/components/workspace/button";
 import { DEMO_ROLES, USE_CASES, type DemoRole, type UseCase } from "@/content/demo/use-cases";
 import { cn } from "@/lib/utils";
+import { track } from "@/lib/visit";
 import { currentStep, finishExercise, lookAt, readStory, showSpot, StepProvider, type AnyExercise } from "./engine";
 
 /** Each role's exercises load only when one is opened. */
@@ -65,11 +66,13 @@ function Run({ useCase, exercise }: { useCase: UseCase; exercise: AnyExercise })
   const was = useRef(at);
   useEffect(() => {
     if (was.current === at) return;
+    if (was.current === 0) track("scos.exercise.started", useCase.slug);
     was.current = at;
     if (top.current) showSpot(top.current);
-  }, [at]);
+  }, [at, useCase.slug]);
   useEffect(() => {
     if (at < total || finished) return;
+    track("scos.exercise.finished", useCase.slug);
     finishExercise(useCase.slug, exercise.remember?.(s) ?? {});
     // A moment to see the result on the screen before the summary arrives.
     const t = window.setTimeout(() => setFinished(true), 700);

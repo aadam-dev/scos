@@ -23,7 +23,7 @@ export function ChapterFilm({ film }: { film: Film }) {
   return (
     <figure id="film" className="scroll-mt-32">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:gap-6">
-        <video ref={video} className="aspect-video w-full rounded-[18px] border border-line bg-[#0d1b3d] shadow-[0_24px_60px_-36px_oklch(0.2_0.04_265)]" controls playsInline preload="none" poster={`/films/${film.slug}.jpg`} aria-label={`${film.title}, a video with the words on screen`} onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}>
+        <video ref={video} data-visit="scos.film" data-visit-detail={film.slug} className="aspect-video w-full rounded-[18px] border border-line bg-[#0d1b3d] shadow-[0_24px_60px_-36px_oklch(0.2_0.04_265)]" controls playsInline preload="none" poster={`/films/${film.slug}.jpg`} aria-label={`${film.title}, a video with the words on screen`} onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}>
           <source src={`/films/${film.slug}.mp4`} type="video/mp4" />
           <track kind="captions" src={`/films/${film.slug}.vtt`} srcLang="en" label="English" />
         </video>

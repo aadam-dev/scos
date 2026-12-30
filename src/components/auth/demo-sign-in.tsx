@@ -14,7 +14,7 @@ export function DemoSignIn() {
           <li key={persona.key}>
             <form action={signInAsPersona}>
               <input type="hidden" name="persona" value={persona.key} />
-              <button className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3 text-left transition duration-200 hover:border-brand hover:bg-brand-tint">
+              <button data-visit="scos.persona" data-visit-detail={persona.key} className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-3.5 py-3 text-left transition duration-200 hover:border-brand hover:bg-brand-tint">
                 <span>
                   <span className="block text-sm font-medium text-ink">
                     {persona.name}

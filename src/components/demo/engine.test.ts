@@ -94,8 +94,17 @@ describe("the demo is only practice", () => {
     for (const f of all) {
       expect(f).not.toMatch(/src\/actions\/|src\/lib\/supabase\/|supabase|server-only|next\/headers/);
       // The map fetches its own drawing from this site and the tile server. It sends nothing.
-      if (f.startsWith("/") && !f.endsWith("map/base-map.ts")) expect(readFileSync(f, "utf8"), f).not.toMatch(/^["']use server["']|\bfetch\(/m);
+      // The visit counter sends only to the back office of aadambuilds.dev, never to SCOS: see below.
+      if (f.startsWith("/") && !f.endsWith("map/base-map.ts") && !f.endsWith("src/lib/visit.ts")) expect(readFileSync(f, "utf8"), f).not.toMatch(/^["']use server["']|\bfetch\(/m);
     }
+  });
+
+  it("is counted as a visit without a sign-in, and only by which exercise it was", () => {
+    const visit = readFileSync(path.resolve("src/lib/visit.ts"), "utf8");
+    expect(visit.match(/\bfetch\(/g)).toHaveLength(1);
+    expect(visit).toMatch(/fetch\(url, \{[^}]*credentials: "omit"/);
+    const player = readFileSync(path.resolve(__dirname, "player.tsx"), "utf8");
+    for (const m of player.matchAll(/\btrack\(([^)]*)\)/g)) expect(m[1]).toMatch(/^"scos\.exercise\.(started|finished)", [\w.]+\.slug$/);
   });
 });
 

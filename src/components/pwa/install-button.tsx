@@ -11,7 +11,7 @@ export function InstallButton({ className, label = "Install SCOS" }: { className
   const { ready, installed } = useDevice();
   if (ready && installed) return null;
   return (
-    <button type="button" onClick={async () => { if (!(await install())) router.push("/install"); }} className={cn("press inline-flex items-center gap-2", className)}>
+    <button type="button" data-visit="scos.install" onClick={async () => { if (!(await install())) router.push("/install"); }} className={cn("press inline-flex items-center gap-2", className)}>
       <Download className="size-4" aria-hidden /> {label}
     </button>
   );
