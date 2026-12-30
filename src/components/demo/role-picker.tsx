@@ -7,6 +7,9 @@ import { DEMO_ROLES, USE_CASES, casesFor, type DemoRole } from "@/content/demo/u
 import { cn } from "@/lib/utils";
 import { forgetAll, useKept } from "./engine";
 
+/** Where each role's full list of duties is. A judge and a visitor have none. */
+const ROLE_LISTS: Partial<Record<DemoRole, string>> = { member: "/roles#member", chair: "/roles#chair", treasurer: "/roles#treasurer", officer: "/roles#officer" };
+
 /** Choose a role, see what it does, and what you have already tried. */
 export function RolePicker() {
   const [role, setRole] = useState<DemoRole>("member");
@@ -46,6 +49,11 @@ export function RolePicker() {
       {DEMO_ROLES.map((r) => (
         <div key={r.key} id={`panel-${r.key}`} role="tabpanel" aria-labelledby={`tab-${r.key}`} hidden={role !== r.key} className="mt-8">
           <p className="max-w-[60ch] text-lg text-ink-2">{r.blurb}</p>
+          {ROLE_LISTS[r.key] ? (
+            <p className="mt-2 text-[0.9375rem]">
+              <Link href={ROLE_LISTS[r.key]!} className="font-medium text-brand-strong underline underline-offset-4">Everything this role is responsible for</Link>
+            </p>
+          ) : null}
           <ul className="mt-5 border-t border-line">
             {casesFor(r.key).map((u) => {
               const tried = done.includes(u.slug);

@@ -1,5 +1,6 @@
 "use server";
 
+import { roleKey } from "@/content/duties";
 import { takeReturnPath } from "@/lib/return-to";
 import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
@@ -58,6 +59,7 @@ async function ensurePersona(persona: DemoPersona) {
       joined_date: "2026-01-15",
       orientation_completed_at: new Date().toISOString(),
       details_confirmed_at: new Date().toISOString(),
+      role_read: roleKey({ role: persona.role, position: persona.position, platform_role: persona.platformRole }),
     },
     { onConflict: "id" },
   );

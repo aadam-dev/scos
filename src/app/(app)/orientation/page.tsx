@@ -1,10 +1,12 @@
 import { SafeForm } from "@/components/ui/safe-form";
-import { CalendarCheck, Camera, FileText, Gauge, HeartHandshake, LifeBuoy, Megaphone, Trophy, Wallet } from "lucide-react";
+import { CalendarCheck, Camera, FilePenLine, FileText, Gauge, HeartHandshake, LifeBuoy, Megaphone, Trophy, Users, Wallet } from "lucide-react";
 import Link from "@/components/workspace/link";
 import type { ReactNode } from "react";
 import { completeOrientationChecklist } from "@/actions/auth";
 import { Alert } from "@/components/ui/alert";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
+import { DutyList } from "@/components/academy/duty-list";
+import { jobsFor } from "@/content/duties";
 import { ButtonLink, PageHeader, Section, TwoColumn } from "@/components/workspace";
 import { getProfileOrientationStatus } from "@/lib/data";
 import { getCurrentProfile } from "@/lib/profile";
@@ -27,31 +29,33 @@ const MEMBER: Orientation = {
   heading: "A semester in four steps",
   steps: [
     { icon: <HeartHandshake />, title: "Serve", text: "Run outreach, help students, answer questions about IOU where you live." },
-    { icon: <Camera />, title: "Log it", text: "Write down what you did and add a photo. It takes a minute." },
+    { icon: <Camera />, title: "Log it", text: "Meetings and events you attend are added for you. Log the rest, with a photo." },
     { icon: <CalendarCheck />, title: "Meet", text: "Check in at meetings. Aim for 60% attendance or more." },
-    { icon: <FileText />, title: "Send", text: "Your chair sends the logbook to IOU, and IOU gives the final word." },
+    { icon: <FileText />, title: "Send", text: "Send your hours to be signed, upload the signed form to IOU, and IOU gives the final word." },
   ],
   about:
     "A Student Committee is a group of volunteers in one country or region: IOU students, former students and friends. Together you make IOU known, support its students, and carry local questions back to the university.",
   agree: [
     "The committee supports IOU locally. IOU, not the committee, decides on service hours.",
-    "I log what I do, with proof, and send my records when asked.",
+    "I log what I do, with proof, and I send my own form to IOU.",
     "I come to meetings, check in, and read the minutes.",
     "My chair and secretary can see my logs and attendance.",
   ],
-  next: { href: "/academy", label: "Go to the role academy" },
+  next: { href: "/your-role", label: "See your role" },
 };
 
 const OFFICER: Orientation = {
   title: "How you look after the committees",
   description: "Five minutes, once. What an SC Officer does in SCOS, and where to find it.",
-  heading: "Your work in six parts",
+  heading: "Your work in eight parts",
   steps: [
     { icon: <Gauge />, title: "See how they are doing", text: "The officer desk shows every committee, which ones need you, and why.", href: "/officer" },
     { icon: <Megaphone />, title: "Write once", text: "Send one message to every committee. See who opened it and remind the rest.", href: "/officer/messages" },
+    { icon: <FilePenLine />, title: "Sign students' hours", text: "Check the work on each supervisor form, grade it and sign. Students upload it to IOU.", href: "/officer/forms" },
     { icon: <LifeBuoy />, title: "Answer them", text: "Students' issues, speakers and ideas arrive in one list, urgent ones first.", href: "/officer/requests" },
     { icon: <Wallet />, title: "Decide on budgets", text: "Approve a budget, lower a line, or decline it. The committee sees your reason.", href: "/officer/funding" },
     { icon: <Trophy />, title: "Run Awareness Month", text: "Read the reports, choose the judges, and publish the top 10.", href: "/officer/awareness" },
+    { icon: <Users />, title: "Meet the reps", text: "Plan the All Rep meetings and show the check-in code on the screen.", href: "/officer/all-rep" },
     { icon: <FileText />, title: "Report the semester", text: "Download one document covering every committee, ready to share with IOU.", href: "/officer/report" },
   ],
   about:
@@ -68,12 +72,14 @@ const OFFICER: Orientation = {
 export default async function OrientationPage({ searchParams }: PageProps<"/orientation">) {
   const [{ message }, status, profile] = await Promise.all([searchParams, getProfileOrientationStatus(), getCurrentProfile()]);
   const o = profile?.platform_role === "officer" ? OFFICER : MEMBER;
+  const jobs = jobsFor(profile ?? {});
   return (
     <>
       <PageHeader title={o.title} description={o.description} />
       {typeof message === "string" ? <Alert className="mt-4">{message}</Alert> : null}
       <TwoColumn
         main={
+          <>
           <Section id="how" title={o.heading}>
             <ol className="grid gap-6 sm:grid-cols-2">
               {o.steps.map((s) => (
@@ -93,6 +99,11 @@ export default async function OrientationPage({ searchParams }: PageProps<"/orie
               {o.about}
             </p>
           </Section>
+          {/* Links wait until orientation is done: the other pages open only then. */}
+          {jobs.map((job) => (
+            <DutyList key={job.key} job={job} links={status.completed} />
+          ))}
+          </>
         }
         side={
           <Section id="agree" title={status.completed ? "You've done this" : "Before you start"}>
@@ -106,7 +117,7 @@ export default async function OrientationPage({ searchParams }: PageProps<"/orie
             ) : (
               <SafeForm action={completeOrientationChecklist} className="grid gap-4 border-t border-line pt-4">
                 <label className="flex items-start gap-2.5 text-sm">
-                  <input type="checkbox" name="acknowledged" required className="mt-0.5 size-4 accent-[var(--brand)]" /> I have read this and I agree.
+                  <input type="checkbox" name="acknowledged" required className="mt-0.5 size-4 accent-[var(--brand)]" /> I have read what is mine to do, and I agree.
                 </label>
                 <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Finish orientation</FormSubmitButton>
               </SafeForm>

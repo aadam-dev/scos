@@ -108,6 +108,11 @@ on conflict (id) do update set full_name = excluded.full_name, email = excluded.
   platform_role = excluded.platform_role, program_type = excluded.program_type, target_hours = excluded.target_hours, membership_status = 'active', orientation_completed_at = excluded.orientation_completed_at, details_confirmed_at = excluded.details_confirmed_at,
   academy_quiz_passed_at = excluded.academy_quiz_passed_at, tour_progress = '{}'::jsonb;
 
+-- They have all read what their job asks of them: roleKey() in src/content/duties.ts.
+update public.profiles set role_read = case when platform_role = 'officer' then 'officer' else
+  concat_ws('+', case when role in ('chair', 'secretary') then role::text end, case when position <> 'none' then position::text end, 'member') end
+where id in (select id from p);
+
 update public.committees k set chair_name = p.name from p where p.committee = k.id and p.role = 'chair';
 update public.committees k set secretary_name = p.name from p where p.committee = k.id and p.role = 'secretary';
 

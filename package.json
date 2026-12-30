@@ -14,7 +14,8 @@
     "test:rls": "vitest run src/lib/rls",
     "test:palestine": "vitest run src/lib/geo",
     "test:awareness": "vitest run src/lib/awareness-state.test.ts",
-    "test:load": "node scripts/stress.mjs"
+    "test:load": "node scripts/stress.mjs",
+    "docs:roles": "node --experimental-strip-types --no-warnings scripts/roles-doc.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

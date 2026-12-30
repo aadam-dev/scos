@@ -32,8 +32,14 @@ export interface AttentionFacts {
   followUps?: { due: number; overdue: number };
   orientationPending: boolean;
   quizPending: boolean;
+  /** Their job, when they haven't read what it asks of them since it changed. */
+  roleUnread?: string | null;
+  /** Minutes and a report the chair wrote, which the vice chair signs off. */
+  vice?: { minutes: { id: string; title: string }[]; report: { deadline: string | null } | null };
   awareness: { title: string; deadline: string | null; myEntries: number } | null;
   admin: null | {
+    /** Jobs nobody on the committee holds. */
+    missing?: { key: string; why: string }[];
     /** The committee hasn't set its regular meeting day. */
     noMeetingDay?: boolean;
     requests: number;
@@ -143,6 +149,13 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
       out.push({ id: "logs", icon: "log", tone: "neutral", title: `${plural(f.admin.logsToSend, "log")} not yet sent to IOU`, reason: "Check the evidence, then export and mark them as sent.", pill: "To send", href: "/admin/activities", action: "Check", weight: 50 });
   }
 
+  for (const j of f.admin?.missing ?? [])
+    out.push({ id: `job:${j.key}`, icon: "people", tone: "warn", title: `Your committee has no ${j.key}`, reason: j.why, pill: "Nobody yet", href: "/admin/members", action: "Name one", weight: 89 });
+  for (const m of f.vice?.minutes ?? [])
+    out.push({ id: `sign:${m.id}`, icon: "minutes", tone: "brand", title: `Minutes: ${m.title}`, reason: "The chair wrote these, so you sign them off.", pill: "To sign", href: `/admin/meetings/${m.id}/minutes`, action: "Read", weight: 78 });
+  if (f.vice?.report)
+    out.push({ id: "awareness-report", icon: "awareness", tone: "brand", title: "Our Awareness Month report", reason: "Finished and waiting for your sign-off.", pill: "To sign", due: f.vice.report.deadline ? { label: shortDate(f.vice.report.deadline) } : undefined, href: "/awareness/report", action: "Read", weight: 88, at: f.vice.report.deadline });
+
   for (const form of f.forms?.mine ?? [])
     out.push(form.status === "signed"
       ? { id: `form:${form.id}`, icon: "log", tone: "pos", title: "Your supervisor form is signed", reason: "Download it and upload it to IOU's community service portal.", pill: "To upload", href: `/service-forms/${form.id}`, action: "Open", weight: 79 }
@@ -210,6 +223,8 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     out.push({ id: "evidence", icon: "evidence", tone: "warn", title: `${plural(f.myLogsWithoutEvidence, "log")} without evidence`, reason: "IOU asks for a photo or file with every activity.", pill: "Evidence missing", href: "/activities?show=missing", action: "See", weight: 54 });
   if (f.orientationPending)
     out.push({ id: "orientation", icon: "learn", tone: "brand", title: "Do your orientation", reason: "Ten minutes on what the committee does and what is expected of you.", pill: "Start here", href: "/orientation", action: "Start", weight: 62 });
+  else if (f.roleUnread)
+    out.push({ id: "your-role", icon: "learn", tone: "brand", title: `Your role: ${f.roleUnread}`, reason: "See what is yours to do, and what SCOS reminds you about.", pill: "Please read", href: "/your-role", action: "Read", weight: 91 });
   else if (f.quizPending)
     out.push({ id: "quiz", icon: "learn", tone: "neutral", title: "Take the role quiz", reason: "A few questions on who does what in a committee.", href: "/academy", action: "Start", weight: 20 });
 

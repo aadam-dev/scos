@@ -715,8 +715,8 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         category: "account",
         type: event.kind,
         title: "Your SCOS role changed",
-        body: `You are now ${event.role}.`,
-        href: "/profile",
+        body: `You are now ${event.role}. See what is yours to do.`,
+        href: "/your-role",
         committeeId: event.committeeId,
         memberId: event.memberId,
       };

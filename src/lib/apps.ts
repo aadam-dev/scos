@@ -279,11 +279,12 @@ export const APPS: AppDef[] = [
   {
     key: "academy",
     label: "Academy",
-    description: "Orientation and role training for new and current members.",
+    description: "What is yours to do, how a committee works, and a short quiz.",
     icon: BookOpenCheck,
     hue: 276,
     visible: (v) => v.active,
     destinations: [
+      { href: "/your-role", label: "Your role", keywords: ["duties", "responsibilities", "what do i do", "who does what", "job"] },
       { href: "/orientation", label: "Orientation", keywords: ["start"] },
       { href: "/academy", label: "Role academy", keywords: ["quiz", "training"] },
     ],

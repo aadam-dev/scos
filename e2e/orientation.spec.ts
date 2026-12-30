@@ -164,12 +164,12 @@ test("a new officer is shown an officer's work, and a member a member's", async 
   const officer = await persona(browser, "Sister Noor");
   const { data: before } = await admin.from("profiles").select("*").eq("platform_role", "officer").like("email", "%@demo.scos.app").single();
   try {
-    await admin.from("profiles").update({ orientation_completed_at: null, details_confirmed_at: null }).eq("id", before!.id);
+    await admin.from("profiles").update({ orientation_completed_at: null, details_confirmed_at: null, role_read: null }).eq("id", before!.id);
     await officer.goto("/officer");
     await officer.waitForURL("**/orientation");
     await expect(officer.getByRole("heading", { level: 1, name: "How you look after the committees" })).toBeVisible();
     await expect(officer.getByText("Aim for 60% attendance")).toHaveCount(0);
-    await officer.getByLabel("I have read this and I agree.").check();
+    await officer.getByLabel("I have read what is mine to do, and I agree.").check();
     await officer.getByRole("button", { name: "Finish orientation" }).click();
     await officer.waitForURL("**/onboarding**");
     await expect(officer.getByLabel("When you became an officer")).toBeVisible();
@@ -184,6 +184,7 @@ test("a new officer is shown an officer's work, and a member a member's", async 
       .from("profiles")
       .update({
         orientation_completed_at: before!.orientation_completed_at,
+        role_read: before!.role_read,
         details_confirmed_at: before!.details_confirmed_at,
         joined_date: before!.joined_date,
         full_name: before!.full_name,
@@ -201,4 +202,70 @@ test("a new officer is shown an officer's work, and a member a member's", async 
   const member = await persona(browser, "Amina");
   await member.goto("/orientation");
   await expect(member.getByRole("heading", { level: 1, name: "How the committee works" })).toBeVisible();
+});
+
+test("a new treasurer is shown the job, and stops being asked once they have read it", async ({ browser }) => {
+  const { data: before } = await admin.from("profiles").select("id, position, role_read").eq("email", "amina.mensah@demo.scos.app").single();
+  const member = await persona(browser, "Amina");
+  try {
+    await expect(member.getByRole("link", { name: /Your role: / })).toHaveCount(0);
+    await admin.from("profiles").update({ position: "treasurer" }).eq("id", before!.id);
+    await member.goto("/dashboard");
+    await member.getByRole("link", { name: /Your role: Treasurer/ }).first().click();
+    await member.waitForURL("**/your-role");
+    await expect(member.getByRole("heading", { name: "Yours as Treasurer" })).toBeVisible();
+    await expect(member.getByRole("heading", { name: "Yours as a member" })).toBeVisible();
+    // A member sees their own duties, not who holds which job.
+    await expect(member.getByRole("heading", { name: "Who does what" })).toHaveCount(0);
+    await member.getByRole("button", { name: "I know what's mine" }).click();
+    await member.waitForURL("**/dashboard");
+    await expect(member.getByRole("link", { name: /Your role: / })).toHaveCount(0);
+  } finally {
+    await admin.from("profiles").update({ position: before!.position, role_read: before!.role_read }).eq("id", before!.id);
+  }
+});
+
+test("a chair sees who does what, and is told when a job has nobody", async ({ browser }) => {
+  const { data: accra } = await admin.from("committees").select("id").eq("slug", "accra-sc").single();
+  const { data: secretaries } = await admin.from("profiles").select("id").eq("committee_id", accra!.id).eq("role", "secretary");
+  const chair = await persona(browser, "Kwame");
+  await chair.goto("/your-role");
+  await expect(chair.getByRole("heading", { name: "Yours as Chair" })).toBeVisible();
+  await expect(chair.getByRole("heading", { name: "Who does what" })).toBeVisible();
+  const ids = secretaries!.map((s) => s.id);
+  try {
+    await admin.from("profiles").update({ role: "member" }).in("id", ids);
+    await chair.goto("/dashboard");
+    await expect(chair.getByText("Your committee has no secretary").first()).toBeVisible();
+  } finally {
+    await admin.from("profiles").update({ role: "secretary" }).in("id", ids);
+  }
+});
+
+test("minutes the chair wrote wait on the vice chair's Home, not the chair's", async ({ browser }) => {
+  const title = `E2E minutes ${stamp}`;
+  const { data: amina } = await admin.from("profiles").select("id, position, committee_id").eq("email", "amina.mensah@demo.scos.app").single();
+  const { data: kwame } = await admin.from("profiles").select("id").eq("email", "kwame.boateng@demo.scos.app").single();
+  const held = new Date(Date.now() - 3 * 86_400_000).toISOString();
+  const made = await admin.from("meetings").insert({ committee_id: amina!.committee_id, title, scheduled_at: held, status: "completed", chair_id: kwame!.id, created_by: kwame!.id }).select("id").single();
+  expect(made.error).toBeNull();
+  try {
+    // Signing in as a made-up person resets their position, so it comes first.
+    const vice = await persona(browser, "Amina");
+    await admin.from("profiles").update({ position: "vice_chair" }).eq("id", amina!.id);
+    const minutes = await admin.from("meeting_minutes").insert({ meeting_id: made.data!.id, summary: "Made up for a test.", status: "submitted", prepared_by: kwame!.id, created_by: kwame!.id, submitted_at: held });
+    expect(minutes.error).toBeNull();
+    await vice.goto("/dashboard");
+    // It may be further down a long list, so it only has to be there.
+    await expect(vice.getByText(`Minutes: ${title}`).first()).toBeAttached();
+    await vice.goto(`/admin/meetings/${made.data!.id}/minutes`);
+    await expect(vice.getByRole("button", { name: /Sign off/ }).first()).toBeVisible();
+    const chair = await persona(browser, "Kwame");
+    await chair.goto("/dashboard");
+    await expect(chair.locator("#main h1")).toBeAttached(); // the welcome box may cover it
+    await expect(chair.getByText(`Minutes: ${title}`)).toHaveCount(0);
+  } finally {
+    await admin.from("meetings").delete().eq("id", made.data!.id);
+    await admin.from("profiles").update({ position: amina!.position }).eq("id", amina!.id);
+  }
 });

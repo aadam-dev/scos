@@ -1,5 +1,6 @@
 "use server";
 
+import { roleKey } from "@/content/duties";
 import { programmeHours } from "@/content/hours-guide";
 import { nextStep } from "@/lib/next-step";
 import { takeReturnPath } from "@/lib/return-to";
@@ -132,6 +133,15 @@ export async function updateOnboardingProfile(formData: FormData) {
   return redirect("/");
 }
 
+/** They have read what their job asks of them. Home asks again when the job changes. */
+export async function markRoleRead() {
+  const { profile } = await getAuthProfileState();
+  if (!profile || !isActiveMember(profile)) return redirect("/membership");
+  const { error } = await (await createClient()).from("profiles").update({ role_read: roleKey(profile) }).eq("id", profile.id);
+  if (error) return redirect("/your-role?message=That couldn't be saved. Try again.");
+  return redirect("/dashboard");
+}
+
 export async function completeOrientationChecklist(formData: FormData) {
   const acknowledged = formData.get("acknowledged") === "on";
   if (!acknowledged) {
@@ -147,7 +157,7 @@ export async function completeOrientationChecklist(formData: FormData) {
 
   await supabase
     .from("profiles")
-    .update({ orientation_completed_at: new Date().toISOString() })
+    .update({ orientation_completed_at: new Date().toISOString(), role_read: roleKey(profile) })
     .eq("id", profile.id);
 
   if (profile.details_confirmed_at) return redirect("/dashboard");

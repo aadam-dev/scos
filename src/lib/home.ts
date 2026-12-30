@@ -3,6 +3,7 @@ import { reportDue, reportIsLate } from "@/lib/funding";
 import { isOverdue } from "@/lib/requests";
 import { OPEN_STATUSES } from "@/lib/outreach";
 import "server-only";
+import { jobTitle, missingJobs, roleKey, type Holder } from "@/content/duties";
 import { attentionFrom, type AttentionFacts, type Need } from "@/lib/attention";
 import type { AppSignal } from "@/components/layout/launcher";
 import { asStatus, needsAnswer } from "@/lib/meetings/lifecycle";
@@ -148,7 +149,7 @@ export async function loadHome() {
     currentCycle(supabase).catch(() => null),
     rows<{ events: { id: string; title: string; starts_at: string; status: string } | null }>(supabase.from("event_rsvps").select("events!inner(id, title, starts_at, status)").eq("profile_id", profile.id).eq("status", "going").gte("events.starts_at", now)),
     viewer.admin ? rows<Meeting>(supabase.from("meetings").select("id, title, scheduled_at, status").eq("committee_id", committeeId).eq("status", "completed").order("scheduled_at", { ascending: false }).limit(12)) : none,
-    viewer.admin ? rows<{ meeting_id: string; status: string }>(supabase.from("meeting_minutes").select("meeting_id, status, meetings!inner(committee_id)").eq("meetings.committee_id", committeeId)) : none,
+    viewer.admin ? rows<{ meeting_id: string; status: string; prepared_by: string | null }>(supabase.from("meeting_minutes").select("meeting_id, status, prepared_by, meetings!inner(committee_id)").eq("meetings.committee_id", committeeId)) : none,
     viewer.admin ? rows<{ id: string }>(supabase.from("membership_requests").select("id").eq("committee_id", committeeId).eq("status", "pending")) : none,
     viewer.admin ? rows<{ id: string }>(supabase.from("activities").select("id").eq("committee_id", committeeId).in("lifecycle_status", ["logged", "exported"])) : none,
     viewer.admin || viewer.treasurer ? rows<{ id: string; entry_type: string; amount: number; currency: string; receipt_path: string | null; funding_id: string | null; funding_line_id: string | null }>(supabase.from("finance_entries").select("id, funding_id, funding_line_id, entry_type, amount, currency, receipt_path").eq("committee_id", committeeId)) : none,
@@ -171,6 +172,7 @@ export async function loadHome() {
   const mine = stats.find((s) => s.member_id === profile.id) ?? null;
   const attended = new Set(came.map((c) => c.meeting_id));
   const withMinutes = new Map(minutes.map((m) => [m.meeting_id, m.status]));
+  const iWrote = new Set(minutes.filter((m) => m.prepared_by === profile.id).map((m) => m.meeting_id));
   const ourReport = reports.find((r) => r.committee_id === committeeId);
   const shortName = (n: string) => n.replace(/ Student Committee$/, "");
   const withoutReceipt = receiptIds.filter((id) => !receiptDocs.some((d) => d.entity_id === id)).length;
@@ -197,7 +199,20 @@ export async function loadHome() {
     viewer.active ? rows<{ announcements: { id: string; title: string; ask: "coming" | "confirm" | "answer"; urgent: boolean; happens_at: string | null; reply_by: string | null } }>(waitingMessages(supabase, profile.id)) : none,
   ]);
 
+  // A vice chair without admin rights still signs off what the chair wrote. The database only shows them what they may read.
+  const isVice = viewer.active && !viewer.admin && profile.position === "vice_chair";
+  type ToSign = { prepared_by: string | null; meetings: { id: string; title: string; chair_id: string | null } };
+  const [people, chairWrote, viceReport] = await Promise.all([
+    viewer.admin && committeeId ? rows<Holder & { id: string }>(supabase.from("profiles").select("id, role, position, platform_role").eq("committee_id", committeeId).eq("membership_status", "active").neq("platform_role", "officer")) : none,
+    isVice && committeeId ? rows<ToSign>(supabase.from("meeting_minutes").select("prepared_by, meetings!inner(id, title, chair_id, committee_id)").eq("status", "submitted").eq("meetings.committee_id", committeeId).limit(10)) : none,
+    isVice && cycle ? rows<{ prepared_by: string | null; deadline_override: string | null; status: string }>(supabase.from("awareness_reports").select("prepared_by, deadline_override, status").eq("cycle_id", cycle.id).eq("committee_id", committeeId).eq("internal_status", "chair_review").in("status", ["draft", "returned"])) : none,
+  ]);
+  const mayISign = await Promise.all(chairWrote.map(async (m) => Boolean((await supabase.rpc("can_sign_off_minutes", { p_meeting: m.meetings.id, p_preparer: m.prepared_by })).data)));
+  const reportForVice = viceReport.find((r) => r.prepared_by !== profile.id);
+
   const facts: AttentionFacts = {
+    roleUnread: profile.orientation_completed_at && profile.role_read !== roleKey(profile) ? jobTitle(profile) : null,
+    vice: isVice ? { minutes: chairWrote.filter((_, i) => mayISign[i]).map((m) => ({ id: m.meetings.id, title: m.meetings.title })), report: reportForVice ? { deadline: reportForVice.deadline_override ?? cycle?.deadline ?? null } : null } : undefined,
     myMeetings: {
       starting: runs.filter((m) => m.status === "scheduled" && !needsAnswer({ ...m, status: "scheduled" })),
       toConfirm: runs.filter((m) => needsAnswer({ ...m, status: asStatus(m.status) })).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
@@ -218,13 +233,15 @@ export async function loadHome() {
     awareness: cycle && !viewer.officer ? { title: cycle.title, deadline: cycle.deadline, myEntries: myEntries.length } : null,
     admin: viewer.admin
       ? {
+          // An empty list is a failed read: the reader is on it themselves.
+          missing: people.length ? missingJobs(people) : [],
           noMeetingDay: Boolean(committeeId) && !meetingDay.length,
           requests: requests.length,
           eventsToMark: unmarked.map((e) => ({ id: e.id, title: e.title, at: e.starts_at })),
           logsToSend: toSend.length,
           semester: semester === "over" || semester === "closed" ? semester : null,
           minutesOwed: held.filter((m) => !withMinutes.has(m.id) || ["draft", "returned"].includes(withMinutes.get(m.id)!)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
-          minutesToSign: viewer.chair ? held.filter((m) => withMinutes.get(m.id) === "submitted").map((m) => ({ id: m.id, title: m.title })) : [],
+          minutesToSign: viewer.chair ? held.filter((m) => withMinutes.get(m.id) === "submitted" && !iWrote.has(m.id)).map((m) => ({ id: m.id, title: m.title })) : [],
           report: cycle ? { status: (ourReport?.status ?? "none") as "none", deadline: ourReport?.deadline_override ?? cycle.deadline, toSign: ourReport?.internal_status === "chair_review" && ourReport.prepared_by !== profile.id && (profile.role === "chair" || profile.position === "vice_chair") } : null,
         }
       : null,

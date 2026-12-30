@@ -46,6 +46,7 @@ export type Profile = {
   bio: string | null;
   orientation_completed_at?: string | null;
   details_confirmed_at?: string | null;
+  role_read?: string | null;
   membership_status?: "pending_review" | "active" | "suspended" | "former";
   status_reason?: string | null;
   academy_quiz_passed_at?: string | null;

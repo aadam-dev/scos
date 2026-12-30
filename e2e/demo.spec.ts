@@ -16,7 +16,7 @@ test("each role shows its own exercises", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("SCOS");
   for (const role of DEMO_ROLES) {
     await page.getByRole("tab", { name: role.label }).click();
-    await expect(page.getByRole("tabpanel").getByRole("link")).toHaveCount(casesFor(role.key).length);
+    await expect(page.getByRole("tabpanel").locator('a[href^="/demo/"]')).toHaveCount(casesFor(role.key).length);
   }
 });
 
