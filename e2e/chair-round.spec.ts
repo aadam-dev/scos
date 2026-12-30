@@ -119,3 +119,29 @@ test("a log marked as sent by mistake is put back days later, from its details",
   await details.getByRole("button", { name: "Not sent to IOU after all" }).click();
   await expect.poll(async () => (await admin.from("activities").select("lifecycle_status").eq("id", id).single()).data?.lifecycle_status, { timeout: 20_000 }).toBe("logged");
 });
+
+test("nobody marks their own hours as reviewed by IOU", async ({ browser }) => {
+  const logs = [{ id: crypto.randomUUID(), title: `${mark} own`, who: kwame }, { id: crypto.randomUUID(), title: `${mark} theirs`, who: (await admin.from("profiles").select("id").eq("email", "amina.mensah@demo.scos.app").single()).data!.id as string }];
+  const { data: me } = await admin.from("profiles").select("committee_id").eq("id", kwame).single();
+  try {
+    for (const l of logs) {
+      expect((await admin.from("activities").insert({ id: l.id, title: l.title, date: new Date().toISOString().slice(0, 10), category: "Office work", description: "A made-up log.", duration_minutes: 60, location: "Hall", participation_type: "on_ground", committee_id: me!.committee_id, created_by: l.who })).error).toBeNull();
+      await admin.from("activity_participants").insert({ activity_id: l.id, member_id: l.who, submitted_minutes: 60, claimed_minutes: 60, approved_minutes: 0 });
+      expect((await admin.from("activities").update({ lifecycle_status: "submitted_to_iou", sent_without_evidence_reason: "No photos allowed" }).eq("id", l.id)).error).toBeNull();
+    }
+    const page = await persona(browser);
+    await page.goto("/admin/activities?show=sent");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("Your secretary marks your own logs as reviewed.")).toBeVisible();
+    const row = (title: string) => page.getByRole("listitem").filter({ hasText: title });
+    await expect(row(logs[0].title).getByText("Yours").first()).toBeAttached();
+    await expect(row(logs[0].title).getByRole("checkbox")).toHaveCount(0); // hidden and switched off
+    await row(logs[1].title).getByRole("checkbox").check();
+    await page.getByRole("button", { name: "Mark 1 as reviewed by IOU" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "1 log marked as reviewed by IOU" })).toBeVisible({ timeout: 20_000 });
+    const { data: after } = await admin.from("activities").select("id, lifecycle_status").in("id", logs.map((l) => l.id));
+    expect(Object.fromEntries(after!.map((a) => [a.id, a.lifecycle_status]))).toEqual({ [logs[0].id]: "submitted_to_iou", [logs[1].id]: "iou_reviewed" });
+  } finally {
+    await admin.from("activities").delete().in("id", logs.map((l) => l.id));
+  }
+});

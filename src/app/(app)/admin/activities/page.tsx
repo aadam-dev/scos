@@ -1,10 +1,11 @@
 import { ClipboardList, Download } from "lucide-react";
 import { LogBatch, type BatchLog } from "@/components/activities/log-batch";
 import { ButtonLink, EmptyState, PageHeader, Section, Segmented } from "@/components/workspace";
-import { getCommitteeActivityLogs } from "@/lib/data";
+import { getCommitteeActivityLogs, getCommitteeMembers } from "@/lib/data";
 import { hours, plural, shortDate } from "@/lib/dates";
 import { evidenceFiles } from "@/lib/home";
 import { STAGE } from "@/lib/log-stages";
+import { requireAdminProfile } from "@/lib/profile";
 
 export const metadata = { title: "Review logs | SCOS" };
 
@@ -18,7 +19,7 @@ const SHOW = [
 ];
 
 export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin/activities">) {
-  const [rows, params] = await Promise.all([getCommitteeActivityLogs(), searchParams]);
+  const [rows, params, me, members] = await Promise.all([getCommitteeActivityLogs(), searchParams, requireAdminProfile(), getCommitteeMembers()]);
   const show = SHOW.find((s) => s.key === params.show)?.key ?? "send";
   const files = await evidenceFiles([...new Set(rows.flatMap((r) => one(r.activities)?.id ?? []))]);
 
@@ -48,6 +49,8 @@ export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin
       files: files.get(a.id) ?? [],
       back: stage === "submitted_to_iou" ? "unsent" : stage === "iou_reviewed" ? "unreviewed" : null,
       twin: false,
+      // Nobody confirms their own hours. The database refuses it too.
+      own: stage === "submitted_to_iou" && (Boolean(seen?.own) || r.member_id === me.id || a.created_by === me.id),
       next: stage === "logged" || stage === "exported" ? "send" : stage === "submitted_to_iou" ? "review" : null,
     });
     const day = `${who}|${a.date}|${a.category}`;
@@ -58,6 +61,9 @@ export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin
   const inView = (l: BatchLog, key: string) =>
     key === "send" ? l.next === "send" : key === "missing" ? l.next === "send" && !l.evidence : key === "sent" ? l.next === "review" : key === "reviewed" ? l.next === null : true;
   const list = all.filter((l) => inView(l, show));
+  const other = me.role === "chair" ? "secretary" : "chair";
+  const hasOther = members.some((m) => m.role === other && m.id !== me.id);
+  const ownNote = hasOther ? `Your ${other} marks your own logs as reviewed.` : `Someone else has to mark your own logs as reviewed. Your committee has no ${other} yet, so name one first.`;
 
   return (
     <>
@@ -77,7 +83,7 @@ export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin
         actions={<Segmented label="Show" items={SHOW.map((s) => ({ href: s.key === "send" ? "/admin/activities" : `/admin/activities?show=${s.key}`, label: s.label, current: s.key === show }))} />}
       >
         {list.length ? (
-          <LogBatch key={show} logs={list} />
+          <LogBatch key={show} logs={list} ownNote={ownNote} />
         ) : (
           <EmptyState icon={<ClipboardList />} title={show === "missing" ? "Every log has its evidence" : show === "sent" ? "Nothing is waiting for IOU" : show === "reviewed" ? "Nothing reviewed yet" : "Nothing waiting to be sent"}>
             {show === "reviewed" ? "When IOU answers, mark those logs under With IOU. Certificates count only these hours." : "New logs from members appear here as they write them."}

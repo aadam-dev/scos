@@ -448,7 +448,7 @@ do $$ begin
   perform pg_temp.audit('sent:' || a.id, a.submitted_to_iou_at + interval '10 hours', ch.id, a.committee_id, 'update', 'activities', a.id, a.created_by, jsonb_build_object('title', a.title, 'changes', pg_temp.ch('lifecycle_status', '"logged"', '"submitted_to_iou"')))
     from public.activities a join p ch on ch.committee = a.committee_id and ch.role = 'chair' where a.id::text like 'd3e0%' and a.submitted_to_iou_at is not null;
   perform pg_temp.audit('reviewed:' || a.id, a.submitted_to_iou_at + interval '12 days 11 hours', ch.id, a.committee_id, 'update', 'activities', a.id, a.created_by, jsonb_build_object('title', a.title, 'changes', pg_temp.ch('lifecycle_status', '"submitted_to_iou"', '"iou_reviewed"')))
-    from public.activities a join p ch on ch.committee = a.committee_id and ch.role = 'chair' where a.id::text like 'd3e0%' and a.lifecycle_status = 'iou_reviewed';
+    from public.activities a join p ch on ch.committee = a.committee_id and ch.role = (case when exists (select 1 from p mine where mine.id = a.created_by and mine.role = 'chair') then 'secretary' else 'chair' end) where a.id::text like 'd3e0%' and a.lifecycle_status = 'iou_reviewed'; -- nobody reviews their own
   -- A few people corrected their hours the day after.
   perform pg_temp.audit('hours:' || a.id, a.created_at + interval '20 hours', a.created_by, a.committee_id, 'update', 'activities', a.id, a.created_by, jsonb_build_object('title', a.title, 'changes', pg_temp.ch('duration_minutes', to_jsonb(a.duration_minutes + 30), to_jsonb(a.duration_minutes))))
     from public.activities a where a.id::text like 'd3e0%' and pg_temp.r('fix' || a.id) < 0.12;

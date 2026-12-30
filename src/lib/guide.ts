@@ -38,7 +38,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   "/activities/new": "Log an activity while it is fresh: what you did, where, how long, and a photo or file as evidence. With no signal, it waits on your phone and is sent later.",
   "/reports": "Turn your logbook into a report for IOU. Check the total, and download it.",
   "/rewards": "What IOU offers active committee members. See what you have done, what is left, and ask for a reward once the list is complete.",
-  "/admin/activities": "Your committee's logs, ready to check before they go to IOU. Ask for missing evidence, mark what you have sent, then mark what IOU has reviewed.",
+  "/admin/activities": "Your committee's logs, ready to check before they go to IOU. Ask for missing evidence, mark what you have sent, then mark what IOU has reviewed. Someone else marks your own.",
   "/admin/reports": "Export the whole committee's logbook for a period, ready to send to IOU.",
   "/admin/certificates": "Certificates your members have been issued, each with a code anyone can check. Withdraw one here if it should no longer be relied on.",
   "/admin/rewards": "Confirm the three things SCOS can't count for each member: Awareness Month, their role, and being active. They need these before they can ask for a reward.",

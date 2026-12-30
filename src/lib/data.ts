@@ -87,7 +87,7 @@ export async function getCommitteeActivityLogs() {
   const { data } = await supabase
     .from("activity_participants")
     .select(
-      "member_id, submitted_minutes, claimed_minutes, approved_minutes, activities!inner(id, title, date, category, location, description, status, lifecycle_status, committee_id, profiles:created_by(full_name)), profiles:member_id(full_name)",
+      "member_id, submitted_minutes, claimed_minutes, approved_minutes, activities!inner(id, title, date, category, location, description, status, lifecycle_status, committee_id, created_by, profiles:created_by(full_name)), profiles:member_id(full_name)",
     )
     .eq("activities.committee_id", admin.committee_id)
     .order("created_at", { ascending: false })
