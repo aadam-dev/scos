@@ -1,12 +1,24 @@
 /**
  * First-party visit counting for my back office (aadambuilds.dev/office): pages, what people tried and
  * time on the page. Nothing is sent for visitors with Do Not Track or Global Privacy Control, for my own
- * devices (open /?scout-ignore=1 once), or from anywhere but the live address.
+ * devices (see mine below), or from anywhere but the live address.
  * The portfolio's src/lib/office/sites.ts checks everything again on arrival.
  */
 const HOST = "scos.aadambuilds.dev";
 const OFFICE = "https://aadambuilds.dev/api/track";
 const IGNORE = "scout-ignore";
+
+/**
+ * My own browser. aadambuilds.dev sets a cookie for every subdomain when I open the Office or
+ * /?scout-ignore=1 there; the same address here marks only this site.
+ */
+function mine() {
+  try {
+    return document.cookie.split("; ").includes(`${IGNORE}=1`) || localStorage.getItem(IGNORE) === "1";
+  } catch {
+    return false;
+  }
+}
 
 type Item = { type: "view" | "kit"; path: string; name?: string; detail?: string };
 
@@ -105,9 +117,7 @@ const onLeave = () => {
 export function startVisit() {
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
   if (nav.doNotTrack === "1" || nav.globalPrivacyControl) return () => {};
-  try {
-    if (localStorage.getItem(IGNORE) === "1") return () => {};
-  } catch {}
+  if (mine()) return () => {};
   url = target();
   if (!url) return () => {};
   sid ||= keep(() => sessionStorage, "visit-sid") ?? crypto.randomUUID();
@@ -137,7 +147,10 @@ export function ignoreSwitch() {
   if (v !== "1" && v !== "0") return null;
   try {
     if (v === "1") localStorage.setItem(IGNORE, "1");
-    else localStorage.removeItem(IGNORE);
+    else {
+      localStorage.removeItem(IGNORE);
+      document.cookie = `${IGNORE}=; path=/; max-age=0; domain=aadambuilds.dev`; // the shared one too
+    }
   } catch {
     return "This browser blocks storage, so the choice can't be kept";
   }
