@@ -53,10 +53,9 @@ test.beforeAll(async () => {
   admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
   const { data: accra } = await admin.from("committees").select("id, slug").eq("slug", "accra-sc").single();
   const own = async (table: string) => (await admin.from(table).select("id").eq("committee_id", accra!.id).limit(1).maybeSingle()).data?.id as string | undefined;
-  const any = async (table: string) => (await admin.from(table).select("id").limit(1).maybeSingle()).data?.id as string | undefined;
   const issue = async () => (await admin.from("officer_requests").select("id").eq("committee_id", accra!.id).eq("kind", "issue").limit(1).maybeSingle()).data?.id as string | undefined;
   const [meeting, announcement, funding, request, visit, person, report] = await Promise.all([
-    own("meetings"), own("announcements"), own("funding_requests"), issue(), own("outreach_visits"), own("outreach_contacts"), any("awareness_reports"),
+    own("meetings"), own("announcements"), own("funding_requests"), issue(), own("outreach_visits"), own("outreach_contacts"), own("awareness_reports"),
   ]);
   ids = {
     "/meetings/[id]": meeting, "/admin/meetings/[id]": meeting, "/announcements/[id]": announcement, "/funding/[id]": funding, "/officer/funding/[id]": funding,

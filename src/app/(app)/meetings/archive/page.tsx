@@ -22,16 +22,16 @@ export default async function MeetingsArchivePage({ searchParams }: PageProps<"/
     .limit(1000);
   const all = (rows ?? []).map((r) => toMeeting(r as Record<string, unknown>));
   const years = [...new Set(all.map((m) => m.scheduled_at.slice(0, 4)))];
-  const chosen = year && years.includes(year) ? year : (years[0] ?? null);
+  const chosen = year && years.includes(year) ? year : (years.find((y) => y <= String(new Date().getUTCFullYear())) ?? years[0] ?? null); // a cancelled meeting can be dated next year
   const meetings = chosen ? all.filter((m) => m.scheduled_at.startsWith(chosen)) : [];
   const ids = meetings.map((m) => m.id);
 
-  const [{ data: minutes }, { data: resolutions }, { data: docs }, { data: attendance }] = ids.length
+  const [{ data: minutes }, { data: resolutions }, { data: docs }, { data: turnout }] = ids.length
     ? await Promise.all([
         supabase.from("meeting_minutes").select("meeting_id, status").in("meeting_id", ids),
         supabase.from("meeting_resolutions").select("meeting_id").in("meeting_id", ids),
         supabase.from("documents").select("entity_id").eq("entity_type", "meeting").in("entity_id", ids).is("deleted_at", null),
-        supabase.from("attendance").select("meeting_id, status").in("meeting_id", ids),
+        supabase.rpc("meeting_turnout", { p_meetings: ids }),
       ])
     : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
   const minutesOf = new Map((minutes ?? []).map((r) => [r.meeting_id, asMinutesStatus(r.status)]));
@@ -42,7 +42,7 @@ export default async function MeetingsArchivePage({ searchParams }: PageProps<"/
   };
   const decisions = tally((resolutions ?? []).map((r: { meeting_id: string }) => r.meeting_id));
   const files = tally((docs ?? []).map((d: { entity_id: string | null }) => d.entity_id));
-  const present = tally((attendance ?? []).filter((a: { status: string }) => a.status === "present").map((a: { meeting_id: string }) => a.meeting_id));
+  const present = new Map(((turnout ?? []) as { meeting_id: string; present: number }[]).map((t) => [t.meeting_id, Number(t.present)]));
 
   return (
     <>

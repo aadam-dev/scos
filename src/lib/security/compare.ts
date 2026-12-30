@@ -8,9 +8,9 @@ export function safeEqual(a: string | null | undefined, b: string | null | undef
   return timingSafeEqual(ha, hb) && a.length === b.length;
 }
 
-/** Check-in codes are salted with the meeting id so a hash can't be reused across meetings. */
+/** Capitals don't matter: phones add them by themselves. Codes are salted with the meeting id so a hash can't be reused across meetings. */
 export function hashMeetingCode(meetingId: string, code: string): string {
-  return createHash("sha256").update(`${meetingId}:${code.trim()}`).digest("hex");
+  return createHash("sha256").update(`${meetingId}:${code.trim().toLowerCase()}`).digest("hex");
 }
 
 /** Hashes written before salting (unsalted sha256 of the code). Read-only compatibility. */

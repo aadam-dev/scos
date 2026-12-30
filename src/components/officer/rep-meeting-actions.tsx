@@ -16,7 +16,7 @@ export function RepMeetingForm({ meeting, today }: { meeting?: RepMeeting; today
   const at = meeting ? new Date(meeting.starts_at).toISOString() : null;
   return (
     <ActionForm action={meeting ? changeRepMeeting : planRepMeeting} className="grid gap-4">
-      {meeting ? <input type="hidden" name="meetingId" value={meeting.id} /> : null}
+      {meeting ? <><input type="hidden" name="meetingId" value={meeting.id} /><input type="hidden" name="was" value={meeting.starts_at} /></> : null}
       <Field id={id("title")} label="Name"><Input id={id("title")} name="title" required minLength={3} maxLength={160} defaultValue={meeting?.title ?? "All Rep meeting"} /></Field>
       <div className="grid gap-4 sm:max-lg:grid-cols-2">
         <Field id={id("date")} label="Day"><Input id={id("date")} name="date" type="date" required min={today} defaultValue={at?.slice(0, 10)} /></Field>

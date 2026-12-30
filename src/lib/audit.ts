@@ -1,9 +1,12 @@
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Events the database cannot see for itself: a document downloaded, an export
  * generated, a certificate issued, a sign-in. Row changes (approvals, edits,
  * deletions) are recorded by the `audit_row_change` trigger and need no call.
+ *
+ * Written with the full-access key, because nobody may add a line to the trail themselves. `actorId` must come from
+ * the signed-in account, never from the request.
  *
  * Never throws: an audit write failing must not fail the action it describes.
  * It returns false so a caller that must refuse without a record (a download
@@ -49,8 +52,7 @@ export async function recordAudit(entry: {
   meta?: Record<string, unknown>;
 }): Promise<boolean> {
   try {
-    const supabase = await createClient();
-    const { error } = await supabase.from("audit_log").insert({
+    const { error } = await createAdminClient().from("audit_log").insert({
       actor_id: entry.actorId,
       action: entry.action,
       entity_type: entry.entityType,

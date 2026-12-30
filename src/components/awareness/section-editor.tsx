@@ -8,6 +8,7 @@ import { Bold, Heading2, Heading3, Italic, Link2, List, ListOrdered, Loader2, Lo
 import { claimAwarenessSection, releaseAwarenessSection, saveAwarenessSection } from "@/actions/awareness-builder";
 import { WButton } from "@/components/workspace";
 import { wordCount } from "@/lib/awareness/richtext";
+import { useUnsaved } from "@/lib/use-unsaved";
 import { cn } from "@/lib/utils";
 import { useSectionPresence } from "./presence";
 import { RichText } from "./rich-text";
@@ -52,6 +53,8 @@ export function SectionEditor({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dirty = useRef(false);
   const editingRef = useRef(false);
+  const latest = useRef<string | null>(null);
+  const unsavedRef = useUnsaved();
   const presence = useSectionPresence(sectionKey);
   const liveHolder = presence.liveEditor ?? holderName;
 
@@ -73,9 +76,11 @@ export function SectionEditor({
         "aria-label": "Section text",
       },
     },
-    onUpdate: () => {
+    onUpdate: ({ editor: e }) => {
       if (!editingRef.current) return;
       dirty.current = true;
+      latest.current = JSON.stringify(e.getJSON());
+      unsavedRef.current = navigator.onLine ? "saving" : true;
       setSave("idle");
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), SAVE_DELAY);
@@ -94,15 +99,17 @@ export function SectionEditor({
     const result = await sending;
     inFlight.current = null;
     if (result.ok) {
+      if (!dirty.current) unsavedRef.current = false;
       setSave("saved");
       setError(null);
       return true;
     }
     dirty.current = true;
+    unsavedRef.current = true;
     setSave("error");
     setError(result.message);
     return false;
-  }, [editor, sectionId]);
+  }, [editor, sectionId, unsavedRef]);
 
   // Keep showing the latest saved text when not editing (someone else saved).
   useEffect(() => {
@@ -121,16 +128,27 @@ export function SectionEditor({
       if (dirty.current) void flush();
     };
     window.addEventListener("pagehide", leave);
+    // Back on a connection: send what was typed without one.
+    window.addEventListener("online", leave);
     return () => {
       clearInterval(beat);
       window.removeEventListener("pagehide", leave);
+      window.removeEventListener("online", leave);
     };
   }, [editing, flush, sectionId]);
 
-  // Release the lock if the component goes away mid-edit.
+  // Following a link mid-edit saves the last words, then frees the section.
   useEffect(
     () => () => {
-      if (editingRef.current) void releaseAwarenessSection(sectionId).catch(() => undefined);
+      if (!editingRef.current) return;
+      if (timer.current) clearTimeout(timer.current);
+      const words = dirty.current ? latest.current : null;
+      const before = inFlight.current;
+      void (async () => {
+        await before;
+        if (words) await attempt(() => saveAwarenessSection(sectionId, words));
+        await releaseAwarenessSection(sectionId);
+      })().catch(() => undefined);
     },
     [sectionId],
   );

@@ -64,7 +64,7 @@ select t.* from who, lateral (values
   ('chair files a forged report version', c, format('insert into awareness_report_versions (report_id, version, status, created_by, snapshot) select id, 99, ''submitted'', %L, ''{}'' from awareness_reports where committee_id = %L limit 1', c, k), 'refused'),
   ('chair files another committee''s asset', c, format('insert into committee_assets (committee_id, title, category, storage_path, uploaded_by) values (%L,''x'',''other'',%L,%L)', k, x || '/secret.pdf', c), 'refused'),
   ('member forges an audit entry', m, format('insert into audit_log (actor_id, action, entity_type, source, committee_id) values (%L,''member.approved'',''profile'',''app'',%L)', m, k), 'refused'),
-  ('member records an own download', m, format('insert into audit_log (actor_id, action, entity_type, source, committee_id) values (%L,''document.download'',''document'',''app'',%L)', m, k), 'allowed'),
+  ('member writes a download into the trail', m, format('insert into audit_log (actor_id, action, entity_type, source, committee_id) values (%L,''document.download'',''document'',''app'',%L)', m, k), 'refused'),
   ('member announces without saying who for', m, 'select send_announcement(''{"title":"Official notice","body":"A message of enough letters.","ask":"none"}'')', 'refused'),
   ('member announces to the committee', m, 'select send_announcement(''{"scope":"committee","title":"Official notice","body":"A message of enough letters.","ask":"none"}'')', 'refused'),
   ('chair announces to every committee', c, 'select send_announcement(''{"scope":"global","title":"Official notice","body":"A message of enough letters.","ask":"none"}'')', 'refused'),

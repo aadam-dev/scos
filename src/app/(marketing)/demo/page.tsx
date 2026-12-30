@@ -53,7 +53,7 @@ const QUESTIONS: [string, string][] = [
   ["Does SCOS replace our WhatsApp groups?", "Not for chatting. It takes over the messages that must not be missed: news, invitations, and questions that need an answer. You can still share a link to any message on WhatsApp."],
   ["Will people notice a message?", "It appears on their Home and in their notifications. If they install SCOS and switch alerts on, their phone tells them too, and the SCOS icon can show how many are waiting."],
   ["Does it work on a phone?", "Yes, everything does. If you lose your connection while writing a log, it is kept on the phone and sent later."],
-  ["Which languages?", "The menus have English, French and Arabic. The rest is in English for now."],
+  ["Which languages?", "English for now. Other languages can follow once they are properly translated."],
 ];
 
 export default function DemoPage() {

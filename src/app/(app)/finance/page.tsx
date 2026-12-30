@@ -13,6 +13,7 @@ import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { buttonClass } from "@/components/workspace/button";
 import { ColumnChart, DataList, DataRow, EmptyState, Metric, MetricGroup, PageHeader, Section, Segmented, TwoColumn } from "@/components/workspace";
 import { monthName, plural, shortDate } from "@/lib/dates";
 import { safeRows } from "@/lib/ops";
@@ -54,7 +55,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/finance"
 
   return (
     <>
-      <PageHeader title="Ledger" description="Money in and out of the committee, with a receipt for every expense. The treasurer, chair and secretary add to it; officers can read it." />
+      <PageHeader title="Ledger" description="Money in and out of the committee, with a receipt for every expense. The treasurer, chair and secretary add to it; officers can read it." actions={<a href="#add-entry" className={buttonClass("secondary", "sm", "lg:hidden")}>Add an entry</a>} />
 
       <TwoColumn
         main={

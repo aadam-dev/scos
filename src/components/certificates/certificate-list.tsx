@@ -32,8 +32,8 @@ export async function CertificateList({ path, q, withCommittee = false }: { path
       title="Issued"
       description={error ? undefined : (count ?? 0) > MOST ? `The latest ${MOST} of ${count}` : plural(count ?? 0, "certificate")}
       actions={
-        <form action={path} role="search" className="flex items-center gap-2">
-          <input name="q" defaultValue={find} placeholder="Name or code" aria-label="Find a certificate by name or code" className={`${field} w-44`} />
+        <form action={path} role="search" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+          <input name="q" defaultValue={find} placeholder="Name or code" aria-label="Find a certificate by name or code" className={`${field} w-44 max-w-full`} />
           <WButton type="submit" size="sm" variant="secondary" aria-label="Search">
             <Search aria-hidden />
           </WButton>
@@ -62,7 +62,7 @@ export async function CertificateList({ path, q, withCommittee = false }: { path
                   {hours(c.minutes)} h<span className="text-ink-3"> · {plural(c.logs, "log")}</span>
                 </p>
                 <StatusChip label={c.withdrawn_at ? "Withdrawn" : "Issued"} tone={c.withdrawn_at ? "neg" : "pos"} />
-                <div className="flex items-center gap-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
                   <ButtonLink href={`/verify/${showCode(c.code)}`} size="sm" variant="quiet" aria-label={`Check page for ${c.member_name}'s certificate`}>
                     Check page
                   </ButtonLink>

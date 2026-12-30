@@ -98,6 +98,10 @@ test.beforeAll(async () => {
   cycleId = data.id;
 });
 
+test.afterAll(async () => {
+  if (cycleId) await admin.from("awareness_cycles").delete().eq("id", cycleId);
+});
+
 test("member adds photo evidence and tags the chair", async ({ browser }) => {
   const page = await signIn(browser, "member");
   await page.goto("/awareness");

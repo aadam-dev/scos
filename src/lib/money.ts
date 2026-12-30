@@ -16,7 +16,7 @@ export interface Rate {
  * Text that could mean two things is refused, never guessed at.
  */
 export function typedNumber(value: unknown): number {
-  const s = String(value ?? "").trim().replace(/(\d)[\s\u00a0\u202f'](?=\d{3})/g, "$1");
+  const s = String(value ?? "").trim().replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 15)).replaceAll("\u066b", ".").replaceAll("\u066c", ",").replace(/(\d)[\s\u00a0\u202f'](?=\d{3})/g, "$1");
   if (/^\d*\.?\d+$|^\d+\.$/.test(s)) return Number(s);
   if (/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s)) return Number(s.replaceAll(",", ""));
   if (/^\d+,\d{1,2}$|^0,\d+$/.test(s)) return Number(s.replace(",", "."));

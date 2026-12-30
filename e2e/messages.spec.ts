@@ -84,6 +84,7 @@ test("a chair writes to the committee, and a member can't", async ({ browser }) 
   const address = new URL(kwame.url()).pathname;
 
   const amina = await persona(browser, "Amina");
+  await amina.goto("/notifications"); // Home may be under the welcome box
   await expect(amina.getByRole("link", { name: new RegExp(`Hall key ${stamp}`) }).first()).toBeVisible();
   await amina.goto(address);
   await amina.getByRole("button", { name: "I've read this" }).click();

@@ -1,5 +1,6 @@
 "use client";
 
+import { typedWords, useUnsaved } from "@/lib/use-unsaved";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, RotateCw, Search, Trash2, X } from "lucide-react";
@@ -97,6 +98,7 @@ export function EvidenceForm({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
+  const unsavedRef = useUnsaved();
 
   // Release object URLs when previews go away.
   useEffect(() => () => pending.forEach((p) => URL.revokeObjectURL(p.preview)), [pending]);
@@ -170,6 +172,7 @@ export function EvidenceForm({
         setMessage({ ok: false, text: saved.message });
         return;
       }
+      unsavedRef.current = false;
       setEntryId(saved.id);
       const queue = pending.filter((p) => p.state !== "done");
       let failed = 0;
@@ -211,6 +214,9 @@ export function EvidenceForm({
   return (
     <form
       className="grid gap-4"
+      onInput={(e) => {
+        if (typedWords(e)) unsavedRef.current = true;
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         submit(e.currentTarget, true);

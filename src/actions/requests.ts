@@ -146,7 +146,7 @@ export async function changeRepMeeting(f: FormData): Promise<ActionResult> {
   if (!(await isOfficer())) return NOT_OFFICER;
   const db = await createClient();
   const starts = `${input.data.date}T${input.data.time}:00Z`;
-  const { data: moved, error } = await db.rpc("change_rep_meeting", { p_meeting: meeting.data, p_title: input.data.title, p_starts: starts, p_link: input.data.link, p_agenda: input.data.agenda });
+  const { data: moved, error } = await db.rpc("change_rep_meeting", { p_meeting: meeting.data, p_title: input.data.title, p_starts: starts, p_link: input.data.link, p_agenda: input.data.agenda, p_was: f.get("was") });
   const result = answer(error, REP, moved ? "Saved. Every member has been told the new time." : "Saved.", "The meeting couldn't be saved. Try again.");
   if (result.ok && moved) await notify(db, { kind: "rep_meeting.moved", title: input.data.title, startsAt: starts });
   return result;

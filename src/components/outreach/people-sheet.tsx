@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { WButton } from "@/components/workspace/button";
 import { EMPTY_ROW, isBlank, pasteInto, PERSON_KINDS, SHEET_COLUMNS, type SheetRow } from "@/lib/outreach";
 import type { ActionResult } from "@/lib/types";
+import { useUnsaved } from "@/lib/use-unsaved";
 import { cn } from "@/lib/utils";
 
 const COLUMN: Record<keyof SheetRow, { label: string; type: string; inputMode?: "tel" | "email"; max: number }> = {
@@ -41,12 +42,10 @@ export function PeopleSheet({ visitId, followUpBy }: { visitId: string; followUp
   }, null);
 
   const filled = rows.filter((r) => !isBlank(r)).length;
+  const unsavedRef = useUnsaved();
   useEffect(() => {
-    if (!filled) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [filled]);
+    unsavedRef.current = filled > 0;
+  }, [filled, unsavedRef]);
 
   const withSpare = (list: SheetRow[]) => (list.length < MAX && !isBlank(list.at(-1)!) ? [...list, { ...EMPTY_ROW }] : list);
   const set = (at: number, key: keyof SheetRow, value: string) => setRows((list) => withSpare(list.map((r, i) => (i === at ? { ...r, [key]: value } : r))));

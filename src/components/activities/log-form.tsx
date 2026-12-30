@@ -1,5 +1,6 @@
 "use client";
 
+import { typedWords, useUnsaved } from "@/lib/use-unsaved";
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { createActivity, type LogResult } from "@/actions/activities";
@@ -27,6 +28,7 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
   const [saved, setSaved] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const busy = useRef(false);
+  const unsavedRef = useUnsaved();
   const [state, submit, pending] = useActionState<LogResult | null, FormData>(async (_, form) => {
     if (!navigator.onLine) {
       try {
@@ -44,6 +46,7 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
           awareness: form.get("countForAwareness") === "on" ? (form.get("awarenessKind") === "individual_outreach" ? "individual_outreach" : "team_activity") : undefined,
         });
         formRef.current?.reset();
+        unsavedRef.current = false;
         setSpent("1");
         setImage(false);
         setSaved(await countQueuedActivities());
@@ -54,6 +57,7 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
     }
     try {
       const result: LogResult = await send(createActivity, form);
+      if (result.ok) unsavedRef.current = false;
       if (result.ok && result.where) router.push(result.where);
       return result;
     } catch {
@@ -75,6 +79,9 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
     <form
       ref={formRef}
       className="grid gap-5 sm:grid-cols-2"
+      onInput={(e) => {
+        if (typedWords(e)) unsavedRef.current = true;
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         if (busy.current) return;

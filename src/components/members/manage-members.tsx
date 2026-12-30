@@ -122,7 +122,7 @@ export function ManageMembers({
                               <select name="role" defaultValue={m.role} className={field} aria-label={`Role for ${m.full_name}`}>
                                 <option value="member">Member</option>
                                 <option value="secretary">Secretary</option>
-                                {viewerIsChair || viewerIsOfficer ? <option value="chair">Chair</option> : null}
+                                {viewerIsChair || viewerIsOfficer ? <option value="chair">{m.role !== "chair" && members.some((x) => x.role === "chair" && x.membership_status === "active") ? "Chair, beside the current one" : "Chair"}</option> : null}
                               </select>
                             </label>
                             <label className="grid gap-1">
