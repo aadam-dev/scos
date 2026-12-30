@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function FilmPlayer({ film, className, transcript = true }: { film: Film; className?: string; transcript?: boolean }) {
   return (
     <figure className={cn("grid min-w-0 gap-3", className)}>
-      <video className="aspect-[1600/1050] w-full rounded-[18px] border border-line bg-surface shadow-[0_24px_60px_-36px_oklch(0.2_0.04_265)]" controls playsInline muted preload="none" poster={`/films/${film.slug}.jpg`} aria-label={`${film.title}, a video with captions and no sound`}>
+      <video data-visit="scos.film" data-visit-detail={film.slug} className="aspect-[1600/1050] w-full rounded-[18px] border border-line bg-surface shadow-[0_24px_60px_-36px_oklch(0.2_0.04_265)]" controls playsInline muted preload="none" poster={`/films/${film.slug}.jpg`} aria-label={`${film.title}, a video with captions and no sound`}>
         <source src={`/films/${film.slug}.mp4`} type="video/mp4" />
         <track kind="captions" src={`/films/${film.slug}.vtt`} srcLang="en" label="English" />
       </video>

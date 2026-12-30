@@ -39,6 +39,8 @@ export function buildCsp({ isDev, supabaseUrl, livekitUrl }: CspInput): string {
     livekit ? "https://*.livekit.cloud" : null,
     livekit ? "wss://*.livekit.cloud" : null,
     "https://tiles.openfreemap.org",
+    // Visit counts go to the owner's back office (src/lib/visit.ts).
+    "https://aadambuilds.dev",
     isDev ? "ws://localhost:*" : null,
     isDev ? "http://localhost:*" : null,
   ].filter(Boolean);

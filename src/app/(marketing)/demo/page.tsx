@@ -124,7 +124,7 @@ export default function DemoPage() {
           <div className="border-t border-line">
             {QUESTIONS.map(([q, a]) => (
               <details key={q} className="group border-b border-line">
-                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3.5 font-medium outline-offset-4 [&::-webkit-details-marker]:hidden">
+                <summary data-visit="scos.question" data-visit-detail={q} className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3.5 font-medium outline-offset-4 [&::-webkit-details-marker]:hidden">
                   {q}
                   <span aria-hidden className="text-xl font-light text-ink-3 transition-transform duration-150 group-open:rotate-45">+</span>
                 </summary>
@@ -147,7 +147,7 @@ export default function DemoPage() {
             ))}
           </ol>
           <div className="mt-9 flex flex-wrap gap-2.5">
-            <Link href="/contact" className={buttonClass("secondary", "lg", "border-transparent! bg-white! text-[#0d1b3d]!")}>Tell us what you think</Link>
+            <Link href="/contact" data-visit="scos.contact" data-visit-detail="from the demo page" className={buttonClass("secondary", "lg", "border-transparent! bg-white! text-[#0d1b3d]!")}>Tell us what you think</Link>
             <a href="#try" className={buttonClass("quiet", "lg", "border border-white/40! text-white! hover:bg-white/10!")}>Try it first</a>
           </div>
         </div>

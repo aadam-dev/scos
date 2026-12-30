@@ -49,7 +49,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           ) : null}
 
           <form action={signInWithGoogle} className="mt-8">
-            <Button type="submit" size="lg" className="h-12 w-full rounded-full bg-ink text-white hover:bg-brand">
+            <Button type="submit" size="lg" data-visit="scos.signin" data-visit-detail="Google" className="h-12 w-full rounded-full bg-ink text-white hover:bg-brand">
               Continue with Google
             </Button>
           </form>
@@ -65,7 +65,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                 <Label htmlFor="signin-password">Password</Label>
                 <Input id="signin-password" name="password" type="password" required className="mt-1" />
               </div>
-              <Button type="submit" variant="outline" className="w-full rounded-full">
+              <Button type="submit" variant="outline" data-visit="scos.signin" data-visit-detail="email" className="w-full rounded-full">
                 Sign in
               </Button>
             </form>

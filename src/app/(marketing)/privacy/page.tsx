@@ -49,6 +49,15 @@ export default function PrivacyPage() {
                 <strong>Usage Data:</strong> How you interact with the platform, including
                 access logs and feature usage.
               </li>
+              <li>
+                <strong>Visits:</strong> The pages you open, buttons you press in the demo and
+                sign-in pages, how long you stay, the site that sent you, your IP address,
+                approximate city and country, and your browser and device type. A random id in
+                your browser lets a second visit count as a return. Private links, certificate
+                codes, record numbers and what you type are left out. These are kept apart
+                from your account, in the private records of Aadam, who runs SCOS. If your
+                browser sends Do Not Track or Global Privacy Control, nothing is counted.
+              </li>
             </ul>
           </section>
 

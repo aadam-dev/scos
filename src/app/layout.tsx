@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo, Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { CountVisit } from "@/components/layout/count-visit";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { getHtmlDir, getRequestLocale } from "@/lib/i18n/locale";
 import { siteUrl } from "@/lib/site-url";
@@ -58,6 +59,7 @@ export default async function RootLayout({
       <body className="min-h-full bg-background text-foreground">
         <TooltipProvider>{children}</TooltipProvider>
         <RegisterServiceWorker />
+        <CountVisit />
       </body>
     </html>
   );
