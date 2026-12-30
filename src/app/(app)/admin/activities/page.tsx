@@ -3,7 +3,7 @@ import { LogBatch, type BatchLog } from "@/components/activities/log-batch";
 import { ButtonLink, EmptyState, PageHeader, Section, Segmented } from "@/components/workspace";
 import { getCommitteeActivityLogs, getCommitteeMembers } from "@/lib/data";
 import { hours, plural, shortDate } from "@/lib/dates";
-import { evidenceFiles } from "@/lib/home";
+import { evidencedLogs, evidenceFiles } from "@/lib/home";
 import { STAGE } from "@/lib/log-stages";
 import { requireAdminProfile } from "@/lib/profile";
 
@@ -21,7 +21,8 @@ const SHOW = [
 export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin/activities">) {
   const [rows, params, me, members] = await Promise.all([getCommitteeActivityLogs(), searchParams, requireAdminProfile(), getCommitteeMembers()]);
   const show = SHOW.find((s) => s.key === params.show)?.key ?? "send";
-  const files = await evidenceFiles([...new Set(rows.flatMap((r) => one(r.activities)?.id ?? []))]);
+  const ids = [...new Set(rows.flatMap((r) => one(r.activities)?.id ?? []))];
+  const [files, evidenced] = await Promise.all([evidenceFiles(ids), evidencedLogs(ids)]);
 
   // One line per log: a team activity lists everyone who took part.
   const logs = new Map<string, BatchLog & { minutes: number; date: string }>();
@@ -43,7 +44,7 @@ export default async function ReviewLogsPage({ searchParams }: PageProps<"/admin
       meta: `${shortDate(a.date)}, ${a.category}`,
       stage: STAGE[stage]?.label ?? "Logged",
       tone: STAGE[stage]?.tone ?? "neutral",
-      evidence: files.has(a.id),
+      evidence: evidenced.has(a.id),
       about: a.description ?? "",
       place: a.location ?? "",
       files: files.get(a.id) ?? [],

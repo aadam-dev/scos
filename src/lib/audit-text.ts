@@ -52,7 +52,7 @@ export interface AuditLine {
 /* ── Areas ─────────────────────────────────────────────────────────────── */
 
 export const AREAS = {
-  logbook: { label: "Logbook", types: ["activities", "activity_participants", "activity_media", "certificates"] },
+  logbook: { label: "Logbook", types: ["activities", "activity_participants", "activity_media", "certificates", "service_form", "service_people"] },
   meetings: { label: "Meetings", types: ["meetings", "meeting", "meeting_minutes", "meeting_participants", "meeting_resolutions", "attendance", "rep_meeting", "meeting_plan"] },
   members: { label: "Members", types: ["profiles", "profile", "membership_requests", "committee_roster", "committee_invites", "officer_invites", "reward"] },
   awareness: { label: "Awareness Month", types: ["awareness_reports", "awareness_report", "awareness_report_versions", "awareness_cycles", "awareness_programme", "awareness_entries", "awareness_entry", "awareness_entry_members", "awareness_judging", "prize_award"] },
@@ -134,10 +134,10 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
 const QUIET = new Set([
   "status", "membership_status", "internal_status", "approved_at", "approved_by", "submitted_at", "published_at", "prepared_by", "version", "reviewed_at", "reviewed_by", "submitted_to_iou_at", "exported_at", "opened_at",
   "closed_at", "session_expires_at", "cancelled_at", "chair_approved_by", "chair_approved_at", "pdf_document_id", "accepted_at", "claimed_at", "claimed_by", "marked_at", "marked_via", "source", "recorded_by", "corrected_at",
-  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "plan_date", "did_not_happen", "funding_id", "funding_line_id", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by", "details",
+  "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "source_type", "source_id", "register_done_at", "register_done_by", "register_asked", "plan_date", "did_not_happen", "funding_id", "funding_line_id", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by", "details",
 ]);
 
-const REMINDERS = new Set(["reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on"]);
+const REMINDERS = new Set(["register_asked", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on"]);
 
 const ROLE: Record<string, string> = { chair: "Chair", secretary: "Secretary", member: "Member", officer: "IOU officer" };
 const POSITION: Record<string, string> = { none: "None", vice_chair: "Vice chair", assistant_secretary: "Assistant secretary", treasurer: "Treasurer", assistant_treasurer: "Assistant treasurer", outreach: "Outreach", events: "Events", it: "IT" };
@@ -339,6 +339,17 @@ const APP: Record<string, (c: Ctx) => Said> = {
   "funding.report_returned": ({ row }) => ({ did: "sent back the funding report for", record: text(row.meta?.title), tone: "warn" }),
   "funding.closed": ({ row }) => ({ did: "accepted the funding report for", record: text(row.meta?.title), tone: "pos" }),
   "funding.pot": ({ row }) => ({ did: "set the funds available for", record: text(row.meta?.title), details: dollars(row, "amount", "Available") }),
+  "service_form.send": ({ row }) => ({ did: "sent a supervisor form for signing", record: text(row.meta?.title), details: [`Hours: ${hours(Number(row.meta?.minutes ?? 0))}`] }),
+  "service_form.sign": ({ row }) => ({ did: "signed the supervisor form of", record: text(row.meta?.title), details: [`Hours: ${hours(Number(row.meta?.minutes ?? 0))}`], tone: "pos" }),
+  "service_form.sign_outside": ({ row }) => ({ did: "recorded an outside supervisor's signature for", record: text(row.meta?.title), details: [`Hours: ${hours(Number(row.meta?.minutes ?? 0))}`], tone: "pos" }),
+  "service_form.return": ({ row }) => ({ did: "sent back the supervisor form of", record: text(row.meta?.title), details: [`Reason: ${text(row.meta?.reason)}`], tone: "warn" }),
+  "service_form.unsign": ({ row }) => ({ did: "took back their signature on the form of", record: text(row.meta?.title), details: [`Reason: ${text(row.meta?.reason)}`], tone: "warn" }),
+  "service_form.withdrawn": ({ row }) => ({ did: "took back a supervisor form", record: text(row.meta?.title) }),
+  "service_form.uploaded": ({ row }) => ({ did: "said they uploaded their form to IOU", record: text(row.meta?.title) }),
+  "service_form.not_uploaded": ({ row }) => ({ did: "said their form isn't uploaded after all", record: text(row.meta?.title) }),
+  "service_form.accepted": ({ row }) => ({ did: "said IOU approved their form", record: text(row.meta?.title), tone: "pos" }),
+  "service_form.declined": ({ row }) => ({ did: "said IOU didn't approve their form", record: text(row.meta?.title), details: [`Reason: ${text(row.meta?.reason)}`], tone: "warn" }),
+  "service_form.confirm": ({ row }) => ({ did: "confirmed IOU's approval for", record: text(row.meta?.title), details: [`Hours: ${hours(Number(row.meta?.minutes ?? 0))}`], tone: "pos" }),
   "rep_meeting.planned": ({ row }) => ({ did: "planned", record: text(row.meta?.title) }),
   "rep_meeting.changed": ({ row }) => ({ did: "changed the meeting", record: text(row.meta?.title), details: [`Starts: ${show("time", row.meta?.starts_at, new Map())}`] }),
   "rep_meeting.open": ({ row }) => ({ did: "opened check-in for", record: text(row.meta?.title) }),

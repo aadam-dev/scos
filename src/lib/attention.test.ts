@@ -13,6 +13,12 @@ describe("needs you", () => {
   });
   it("is empty when nothing is waiting", () => expect(attentionFrom(none, now)).toEqual([]));
 
+  it("walks a supervisor form to whoever has the next step", () => {
+    const list = attentionFrom({ ...none, forms: { mine: [{ id: "a", status: "signed" }, { id: "b", status: "returned" }], toSign: 0, toConfirm: 2 } }, now);
+    expect(list.map((n) => n.href)).toEqual(["/service-forms/a", "/service-forms/b", "/admin/service-forms"]);
+    expect(attentionFrom({ ...none, forms: { mine: [], toSign: 1, toConfirm: 0 } }, now)[0]!.title).toBe("1 supervisor form to sign");
+  });
+
   it("puts an open meeting before everything else", () => {
     const list = attentionFrom({ ...none, orientationPending: true, myLogsWithoutEvidence: 2, openMeetings: [{ id: "m", title: "Executive" }], officer: { waiting: [{ id: "r", committee: "Accra", at: "2026-12-20" }], late: ["Lagos"], quiet: [] } }, now);
     expect(list[0]!.id).toBe("checkin:m");

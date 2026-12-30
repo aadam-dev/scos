@@ -80,6 +80,7 @@ test("a camera photo over 4 MB goes in with the log", async ({ browser }) => {
   await page.getByLabel("Date").fill("2026-11-03");
   await page.getByLabel("Where").fill("Accra");
   await page.getByLabel("What happened").fill("We set up the stall and spoke to students.");
+  await page.getByLabel("Just me").check();
   await page.locator("#file").setInputFiles({ name: "IMG_1.jpg", mimeType: "image/jpeg", buffer: photo });
   await page.getByRole("button", { name: "Save to my logbook" }).click();
   await page.waitForURL(/\/activities\?message=/, { timeout: 30_000 });
@@ -96,6 +97,7 @@ test("a log kept offline clears the form and is sent once", async ({ browser }) 
   await page.getByLabel("Date").fill("2026-11-04");
   await page.getByLabel("Where").fill("Accra");
   await page.getByLabel("What happened").fill("We cleaned the hall after the lecture.");
+  await page.getByLabel("Just me").check();
   await page.context().setOffline(true);
   await page.getByRole("button", { name: "Save to my logbook" }).evaluate((b: HTMLButtonElement) => {
     b.click();

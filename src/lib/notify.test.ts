@@ -21,6 +21,12 @@ describe("notification catalogue", () => {
     expect(n.audience).toBe("admins");
   });
 
+  it("sends a form to the officers, and the answer to the student alone", () => {
+    expect(buildNotification({ kind: "form.sent", formId: "f", name: "Ama", hours: "12.5" })).toMatchObject({ audience: "officers", href: "/officer/forms/f" });
+    expect(buildNotification({ kind: "form.returned", committeeId: "c", memberId: "m", formId: "f", note: "Add the city" })).toMatchObject({ audience: "member", memberId: "m", body: "Add the city" });
+    expect(buildNotification({ kind: "form.to_confirm", committeeId: "c", name: "Ama" }).audience).toBe("admins");
+  });
+
   it("routes global events to everyone, committee ones to the committee", () => {
     expect(buildNotification({ kind: "event.cancelled", committeeId: null, eventId: "e", title: "Fair" }).audience).toBe("everyone");
   });

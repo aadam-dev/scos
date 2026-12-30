@@ -359,5 +359,5 @@ export async function endMeeting(formData: FormData): Promise<ActionResult> {
   if (error) return { ok: false, message: "The meeting couldn't be ended. Try again." };
   revalidatePath(`/meetings/${meeting.id}`);
   revalidatePath("/meetings");
-  return { ok: true, message: "Meeting ended. Next: check the register and write the minutes." };
+  return { ok: true, message: "Meeting ended. Everyone marked present has the hours in their logbook. Next: check the register and write the minutes." };
 }

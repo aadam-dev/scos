@@ -56,17 +56,19 @@ export interface MyLog {
   hasEvidence: boolean;
   /** They wrote it, rather than being added to a team log. */
   mine: boolean;
+  /** The register it came from. Null when they wrote it themselves. */
+  source: "meeting" | "rep_meeting" | "event" | "visit" | "activity" | null;
 }
 
 /** Which of these logs have a photo or file, wherever it was stored. */
 export async function evidencedLogs(ids: string[]): Promise<Set<string>> {
   if (!ids.length) return new Set();
   const supabase = await createClient();
-  const [media, docs] = await Promise.all([
-    rows<{ activity_id: string }>(supabase.from("activity_media").select("activity_id").in("activity_id", ids)),
-    rows<{ entity_id: string }>(supabase.from("documents").select("entity_id").eq("entity_type", "activity").is("deleted_at", null).in("entity_id", ids)),
-  ]);
-  return new Set([...media.map((m) => m.activity_id), ...docs.map((d) => d.entity_id)]);
+  // The register is the evidence for a meeting, and one photo covers everyone on a team activity.
+  const parts: string[][] = [];
+  for (let i = 0; i < ids.length; i += 1000) parts.push(ids.slice(i, i + 1000));
+  const found = await Promise.all(parts.map((p) => rows<string>(supabase.rpc("evidenced_logs", { p_logs: p }))));
+  return new Set(found.flat());
 }
 
 /** The files behind each log, ready to open. Logs with none are left out. */
@@ -74,11 +76,20 @@ export async function evidenceFiles(ids: string[]) {
   const found = new Map<string, { id: string; href: string; name: string; image: boolean }[]>();
   if (!ids.length) return found;
   const supabase = await createClient();
+  // Logs from the same register share their photos, whoever added them.
+  type Sourced = { id: string; source_type: string | null; source_id: string | null };
+  const asked = (await rows<Sourced>(supabase.from("activities").select("id, source_type, source_id").in("id", ids))).filter((l) => l.source_id && !["meeting", "rep_meeting"].includes(l.source_type!));
+  const kin = asked.length ? await rows<Sourced>(supabase.from("activities").select("id, source_type, source_id").in("source_id", [...new Set(asked.map((l) => l.source_id!))])) : [];
+  const logsFor = new Map<string, string[]>(ids.map((id) => [id, [id]]));
+  for (const l of asked) logsFor.set(l.id, [...new Set([l.id, ...(l.source_type === "activity" ? [l.source_id!] : []), ...kin.filter((k) => k.source_id === l.source_id).map((k) => k.id)])]);
+  const all = [...new Set([...logsFor.values()].flat())];
   const [media, docs] = await Promise.all([
-    rows<{ id: string; activity_id: string; mime_type: string | null }>(supabase.from("activity_media").select("id, activity_id, mime_type").in("activity_id", ids)),
-    rows<{ id: string; entity_id: string; name: string; mime: string }>(supabase.from("documents").select("id, entity_id, name, mime").eq("entity_type", "activity").is("deleted_at", null).in("entity_id", ids)),
+    rows<{ id: string; activity_id: string; mime_type: string | null }>(supabase.from("activity_media").select("id, activity_id, mime_type").in("activity_id", all)),
+    rows<{ id: string; entity_id: string; name: string; mime: string }>(supabase.from("documents").select("id, entity_id, name, mime").eq("entity_type", "activity").is("deleted_at", null).in("entity_id", all)),
   ]);
-  const add = (log: string, file: { id: string; href: string; name: string; image: boolean }) => found.set(log, [...(found.get(log) ?? []), file]);
+  const add = (log: string, file: { id: string; href: string; name: string; image: boolean }) => {
+    for (const [id, from] of logsFor) if (from.includes(log)) found.set(id, [...(found.get(id) ?? []), file]);
+  };
   for (const m of media) add(m.activity_id, { id: m.id, href: `/api/library/evidence/${m.id}`, name: "Evidence", image: Boolean(m.mime_type?.startsWith("image/")) });
   for (const d of docs) add(d.entity_id, { id: d.id, href: `/api/documents/${d.id}`, name: d.name, image: d.mime.startsWith("image/") });
   return found;
@@ -87,13 +98,18 @@ export async function evidenceFiles(ids: string[]) {
 /** The signed-in person's own logs, newest first, with whether each has evidence. */
 export async function myLogs(profileId: string): Promise<MyLog[]> {
   const supabase = await createClient();
-  type Row = { claimed_minutes: number | null; submitted_minutes: number | null; activities: { id: string; title: string; date: string; category: string; lifecycle_status: string | null; created_by: string } | null };
-  const list = await rows<Row>(supabase.from("activity_participants").select("claimed_minutes, submitted_minutes, activities(id, title, date, category, lifecycle_status, created_by)").eq("member_id", profileId));
+  type Row = { claimed_minutes: number | null; submitted_minutes: number | null; activities: { id: string; title: string; date: string; category: string; lifecycle_status: string | null; created_by: string; source_type: MyLog["source"] } | null };
+  const list = await rows<Row>(supabase.from("activity_participants").select("claimed_minutes, submitted_minutes, activities(id, title, date, category, lifecycle_status, created_by, source_type)").eq("member_id", profileId));
   const evidenced = await evidencedLogs(list.flatMap((r) => (r.activities ? [r.activities.id] : [])));
   return list
-    .flatMap((r) => (r.activities ? [{ id: r.activities.id, title: r.activities.title, date: r.activities.date, category: r.activities.category, minutes: Number(r.claimed_minutes ?? r.submitted_minutes ?? 0), stage: r.activities.lifecycle_status ?? "logged", hasEvidence: evidenced.has(r.activities.id), mine: r.activities.created_by === profileId }] : []))
+    .flatMap((r) => (r.activities ? [{ id: r.activities.id, title: r.activities.title, date: r.activities.date, category: r.activities.category, minutes: Number(r.claimed_minutes ?? r.submitted_minutes ?? 0), stage: r.activities.lifecycle_status ?? "logged", hasEvidence: evidenced.has(r.activities.id), mine: r.activities.created_by === profileId, source: r.activities.source_type }] : []))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
+
+/** Events that are over with nobody marked yet, from the last 30 days. */
+const eventsToMark = (supabase: Awaited<ReturnType<typeof createClient>>, committeeId: string) =>
+  supabase.from("events").select("id, title, starts_at").eq("committee_id", committeeId).eq("published", true).neq("status", "cancelled").is("register_done_at", null)
+    .lt("starts_at", new Date(Date.now() - 2 * 3_600_000).toISOString()).gt("starts_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("starts_at").limit(3);
 
 export interface UpNext {
   id: string;
@@ -105,7 +121,7 @@ export interface UpNext {
 }
 
 export async function loadHome() {
-  const { profile, viewer, apps } = await getShellData();
+  const { profile, viewer, apps, badges } = await getShellData();
   if (!profile) return null;
   const supabase = await createClient();
   const committeeId = profile.committee_id;
@@ -162,6 +178,8 @@ export async function loadHome() {
   const active = standing.filter((s) => s.standing.key !== "not_started");
 
   const term = committee[0];
+  const unmarked = viewer.admin && committeeId ? await rows<{ id: string; title: string; starts_at: string }>(eventsToMark(supabase, committeeId)) : [];
+  const myForms = viewer.officer ? [] : await rows<{ id: string; status: "returned" | "signed" }>(supabase.from("service_forms").select("id, status").eq("member_id", profile.id).in("status", ["returned", "signed"]).order("sent_at").limit(3));
   const { data: closed } = viewer.admin && committeeId ? await supabase.from("committee_semesters").select("starts_on, ends_on, reopened_at").eq("committee_id", committeeId) : { data: [] };
   const semester = viewer.admin && term?.semester_start && term.semester_end ? semesterStage(term, closed ?? [], now.slice(0, 10)) : null;
 
@@ -185,6 +203,7 @@ export async function loadHome() {
       toConfirm: runs.filter((m) => needsAnswer({ ...m, status: asStatus(m.status) })).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
       minutes: unwritten.filter((m) => !written(m)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),
     },
+    forms: { mine: myForms, toSign: badges.formsToSign ?? 0, toConfirm: badges.formsToConfirm ?? 0 },
     prizes: {
       choose: awards.filter((a) => a.profile_id === profile.id && !a.choice).length,
       name: profile.role === "chair" ? awards.filter((a) => a.committee_id === committeeId && a.part === "member" && !a.profile_id).length : 0,
@@ -201,6 +220,7 @@ export async function loadHome() {
       ? {
           noMeetingDay: Boolean(committeeId) && !meetingDay.length,
           requests: requests.length,
+          eventsToMark: unmarked.map((e) => ({ id: e.id, title: e.title, at: e.starts_at })),
           logsToSend: toSend.length,
           semester: semester === "over" || semester === "closed" ? semester : null,
           minutesOwed: held.filter((m) => !withMinutes.has(m.id) || ["draft", "returned"].includes(withMinutes.get(m.id)!)).slice(0, 3).map((m) => ({ id: m.id, title: m.title, at: m.scheduled_at })),

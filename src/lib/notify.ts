@@ -87,6 +87,13 @@ export type NotifyEvent =
   | { kind: "rep_meeting.planned" | "rep_meeting.moved" | "rep_meeting.removed"; title: string; startsAt: string }
   | { kind: "reward.claimed"; memberName: string; reward: string }
   | { kind: "reward.moved"; committeeId: string; memberId: string; reward: string; to: "confirmed" | "declined" | "sent" | "given"; note: string | null }
+  | { kind: "hours.added"; committeeId: string; memberId: string; logs: { title: string; minutes: number }[]; photos: number }
+  | { kind: "form.sent"; formId: string; name: string; hours: string }
+  | { kind: "form.signed" | "form.returned"; committeeId: string; memberId: string; formId: string; note: string | null }
+  | { kind: "form.remind"; committeeId: string; memberId: string; formId: string; step: "signed" | "uploaded" }
+  | { kind: "form.to_confirm"; committeeId: string; name: string }
+  | { kind: "form.confirmed"; committeeId: string; memberId: string; formId: string; hours: string }
+  | { kind: "event.unmarked"; committeeId: string; eventId: string; title: string }
   | { kind: "log.send_point"; committeeId: string; memberId: string; hours: number }
   | { kind: "prize.moved"; committeeId: string; memberId: string; cycleId: string; prize: string; to: "confirmed" | "sent" | "given" }
   | {
@@ -497,6 +504,27 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
         committeeId: event.committeeId,
         memberId: event.memberId,
       };
+    case "hours.added": {
+      const h = (n: number) => (n / 60).toLocaleString("en-GB", { maximumFractionDigits: 2 });
+      const total = event.logs.reduce((n, l) => n + l.minutes, 0);
+      const list = event.logs.slice(0, 3).map((l) => `${l.title} (${h(l.minutes)} h)`).join(", ");
+      const more = event.logs.length > 3 ? ` and ${event.logs.length - 3} more` : "";
+      return { ...base, audience: "member", category: "logbook", type: event.kind, title: `${h(total)} hours added to your logbook`, body: `${list}${more}. If you weren't there, remove it.${event.photos ? " IOU asks for a photo of outreach, so add one if you have it." : ""}`, href: "/activities", committeeId: event.committeeId, memberId: event.memberId };
+    }
+    case "form.sent":
+      return { ...base, audience: "officers", category: "record", type: event.kind, title: `${event.name} sent a supervisor form`, body: `${event.hours} hours to check, grade and sign.`, href: `/officer/forms/${event.formId}` };
+    case "form.signed":
+      return { ...base, audience: "member", category: "record", type: event.kind, title: "Your supervisor form is signed", body: "Download it, then upload it on IOU's community service portal.", href: `/service-forms/${event.formId}`, committeeId: event.committeeId, memberId: event.memberId };
+    case "form.returned":
+      return { ...base, audience: "member", category: "record", type: event.kind, title: "Your supervisor form needs a change", body: event.note ?? "Open it to see what to change.", href: `/service-forms/${event.formId}`, committeeId: event.committeeId, memberId: event.memberId };
+    case "form.remind":
+      return { ...base, audience: "member", category: "record", type: event.kind, title: event.step === "signed" ? "Upload your signed form to IOU" : "Has IOU answered?", body: event.step === "signed" ? "It's signed and ready. IOU can't approve your hours until it's on their portal. If you've done it, say so in SCOS." : "If IOU has approved your form or turned it down, say so in SCOS, so your record is right.", href: `/service-forms/${event.formId}`, committeeId: event.committeeId, memberId: event.memberId };
+    case "form.to_confirm":
+      return { ...base, audience: "admins", category: "record", type: event.kind, title: `${event.name} says IOU approved their form`, body: "Ask to see it, then confirm. Their hours count after that.", href: "/admin/service-forms", committeeId: event.committeeId };
+    case "form.confirmed":
+      return { ...base, audience: "member", category: "record", type: event.kind, title: `${event.hours} hours approved by IOU`, body: "They now count as reviewed on your record, and you can use them for your certificate.", href: `/service-forms/${event.formId}`, committeeId: event.committeeId, memberId: event.memberId };
+    case "event.unmarked":
+      return { ...base, audience: "admins", category: "events", type: event.kind, title: `Who came to “${event.title}”?`, body: "Tick the names, and their hours go in their logbooks.", href: `/admin/events#event-${event.eventId}`, committeeId: event.committeeId };
     case "log.send_point":
       return { ...base, audience: "member", category: "record", type: event.kind, title: `You have logged ${event.hours} hours`, body: "IOU asks for your record at this point. Check your evidence, and your chair can send it.", href: "/activities", committeeId: event.committeeId, memberId: event.memberId };
     case "prize.named":

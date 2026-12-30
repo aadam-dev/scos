@@ -43,9 +43,9 @@ test("wrong and made-up codes are told apart", async ({ page }) => {
   await page.goto("/verify?code=123");
   await expect(page.getByText("That isn't a full code")).toBeVisible();
   await page.goto("/verify/0000-0000-0000");
-  await expect(page.getByRole("heading", { name: "No certificate has this code" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing has this code" })).toBeVisible();
   await page.goto("/verify/%3Cscript%3E");
-  await expect(page.getByRole("heading", { name: "No certificate has this code" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nothing has this code" })).toBeVisible();
 });
 
 test("a chair withdraws it, the public page says so without the reason, and an officer restores it", async ({ browser, page }) => {

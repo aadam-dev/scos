@@ -37,6 +37,8 @@ export interface AttentionFacts {
     /** The committee hasn't set its regular meeting day. */
     noMeetingDay?: boolean;
     requests: number;
+    /** Events that are over, with nobody marked as having come. */
+    eventsToMark?: { id: string; title: string; at: string }[];
     logsToSend: number;
     /** Set once the last day has passed, or the semester is closed with no next one. */
     semester?: "over" | "closed" | null;
@@ -52,6 +54,8 @@ export interface AttentionFacts {
   officer: null | { prizesIn?: string; behind?: string[]; issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
   /** Messages from the officers or our chair that ask for something back. */
   messages?: { id: string; title: string; ask: "coming" | "confirm" | "answer"; urgent: boolean; happens_at: string | null; reply_by: string | null }[];
+  /** My supervisor forms that wait on me, and how many wait on me as chair or officer. */
+  forms?: { mine: { id: string; status: "returned" | "signed" }[]; toConfirm: number; toSign: number };
   /** An Awareness Month prize to choose, and prizes the chair still has to name someone for. */
   prizes?: { choose: number; name: number };
 }
@@ -129,6 +133,8 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
       const age = -daysTo(m.at, now);
       out.push({ id: `minutes:${m.id}`, icon: "minutes", tone: age > 7 ? "neg" : "warn", title: `Minutes: ${m.title}`, reason: `Held ${whenText(m.at, now)}. Members can't see decisions until the minutes are out.`, pill: age > 7 ? "Overdue" : "To write", href: `/admin/meetings/${m.id}/minutes`, action: "Write", weight: age > 7 ? 76 : 55, at: m.at });
     }
+    for (const e of f.admin.eventsToMark ?? [])
+      out.push({ id: `register:${e.id}`, icon: "people", tone: "warn", title: `Who came? ${e.title}`, reason: "Tick the names and their hours go in their logbooks.", pill: "To mark", href: `/admin/events#event-${e.id}`, action: "Mark", weight: 77, at: e.at });
     if (f.admin.requests)
       out.push({ id: "requests", icon: "people", tone: "brand", title: `${plural(f.admin.requests, "person wants", "people want")} to join`, reason: "Read their note and give them an answer.", pill: "To answer", href: "/admin/intake", action: "Answer", weight: 74 });
     if (f.admin.semester)
@@ -136,6 +142,15 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     if (f.admin.logsToSend)
       out.push({ id: "logs", icon: "log", tone: "neutral", title: `${plural(f.admin.logsToSend, "log")} not yet sent to IOU`, reason: "Check the evidence, then export and mark them as sent.", pill: "To send", href: "/admin/activities", action: "Check", weight: 50 });
   }
+
+  for (const form of f.forms?.mine ?? [])
+    out.push(form.status === "signed"
+      ? { id: `form:${form.id}`, icon: "log", tone: "pos", title: "Your supervisor form is signed", reason: "Download it and upload it to IOU's community service portal.", pill: "To upload", href: `/service-forms/${form.id}`, action: "Open", weight: 79 }
+      : { id: `form:${form.id}`, icon: "log", tone: "warn", title: "Your supervisor form needs a change", reason: "It was sent back with a note.", pill: "Sent back", href: `/service-forms/${form.id}`, action: "Fix", weight: 79 });
+  if (f.forms?.toSign)
+    out.push({ id: "forms-sign", icon: "log", tone: "brand", title: `${plural(f.forms.toSign, "supervisor form")} to sign`, reason: "Students can't send their hours to IOU until you have.", pill: "To sign", href: "/officer/forms", action: "Open", weight: 86 });
+  if (f.forms?.toConfirm)
+    out.push({ id: "forms-confirm", icon: "log", tone: "brand", title: `Confirm IOU's approval for ${plural(f.forms.toConfirm, "form")}`, reason: "The hours count once you have checked.", pill: "To confirm", href: "/admin/service-forms", action: "Open", weight: 66 });
 
   for (const r of f.funding ?? []) {
     const say = {

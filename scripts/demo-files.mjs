@@ -70,3 +70,10 @@ for (const [title, description, category, lines] of papers) {
   must(await db.from("committee_assets").upsert({ id, committee_id: committee.id, title, description, category, storage_path: path, mime_type: "application/pdf", file_size: body.length, uploaded_by: chair.id, created_at: daysAgo(100 - papers.findIndex(([t]) => t === title) * 21) }));
 }
 console.log(`Files ready: ${Object.keys(kinds).length} pictures, ${spending.length - 1} receipts, ${papers.length} papers.`);
+
+// The demo officer's saved signature, and Amina's form signed with it, ready to upload to IOU.
+const signature = (await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300"><path d="M130 205 C150 90 190 70 200 120 S180 230 215 200 S290 90 300 150 S270 225 320 200 S380 130 395 165 S390 220 430 195 S500 120 520 160 S560 215 640 170 S740 150 780 135 M180 240 Q450 200 760 225" fill="none" stroke="#10254a" stroke-width="7" stroke-linecap="round"/></svg>`)).png().toBuffer()).toString("base64");
+const [officer] = must(await db.from("profiles").select("id, email").eq("email", "sister.noor@demo.scos.app"));
+must(await db.from("form_details").upsert({ profile_id: officer.id, sign_name: "Sister Noor", sign_email: officer.email, signature }));
+const [amina] = must(await db.from("profiles").select("id").eq("email", "amina.mensah@demo.scos.app"));
+must(await db.from("service_forms").update({ status: "signed", supervisor_name: "Sister Noor", supervisor_email: officer.email, grade_relation: "excellent", grade_learning: "very_good", grade_quality: "excellent", remarks: "Reliable, and kind to new members.", signature, signed_at: daysAgo(1), signed_by: officer.id, code: "DEM0F0RM7K2P" }).eq("member_id", amina.id));

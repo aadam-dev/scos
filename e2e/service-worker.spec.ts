@@ -67,6 +67,7 @@ test("a log written offline is sent once, by the person who wrote it, without ba
     await page.goto("/activities/new");
     await page.getByLabel("In a few words").fill(title);
     await page.getByLabel("Where").fill("Accra");
+    await page.getByLabel("Just me").check();
     await page.getByLabel("What happened").fill("Written with no connection.");
     // Leaves the sending to a later visit, so the wrong person gets a chance first.
     await context.route("**/api/offline/activities", (r) => r.abort());

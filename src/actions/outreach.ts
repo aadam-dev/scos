@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { kindOf } from "@/content/hours-guide";
 import { notify } from "@/lib/notify";
 import { dbFailure, guardMessage } from "@/lib/ops";
 import { OPEN_STATUSES, PERSON_KINDS, PERSON_STATUS, VISIT_KINDS, type PersonKind, type PersonStatus, type VisitKind } from "@/lib/outreach";
@@ -23,15 +24,45 @@ const visitSchema = z.object({
   notes: optional(2000),
 });
 
+/** What it counts as, how long, and who was there. No kind means no service hours. */
+const servedSchema = z.object({ kind: z.string().trim().max(80), hours: z.coerce.number().min(0).max(24, "One visit gives up to 24 hours."), people: z.array(z.uuid()).max(200) })
+  .refine((v) => !v.kind || kindOf(v.kind), "Choose what it counts as from the list.")
+  .refine((v) => !v.kind || v.hours > 0, "Say how many hours each person gets.")
+  .refine((v) => v.people.length > 0, "Tick who from the committee was there. Include yourself if you went.");
+const readServed = (f: FormData) => servedSchema.safeParse({ kind: field(f, "serviceKind"), hours: f.get("serviceHours") || 0, people: [...new Set(f.getAll("people").map(String))] });
+const servedColumns = (v: z.infer<typeof servedSchema>) => ({ service_kind: v.kind || null, minutes: v.kind ? Math.round(v.hours * 60) : null });
+
+/** Correct who was there, or the hours. Each person's logbook follows. */
+export async function changeWhoWasThere(formData: FormData): Promise<ActionResult> {
+  await requireProfile();
+  const id = z.uuid().safeParse(formData.get("visitId"));
+  const served = readServed(formData);
+  if (!id.success) return { ok: false, message: "That visit wasn't found." };
+  if (!served.success) return { ok: false, message: served.error.issues[0]?.message ?? "Check the form." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("outreach_visits").update(servedColumns(served.data)).eq("id", id.data).select("id");
+  if (error || !data?.length) return { ok: false, message: guardMessage(error, "Only whoever recorded this visit, or an outreach lead, can change it.") };
+  const { error: people } = await supabase.rpc("set_who_was_there", { p_type: "visit", p_source: id.data, p_people: served.data.people });
+  if (people) return { ok: false, message: guardMessage(people, "The names didn't save. Try again.") };
+  revalidatePath("/visits", "layout");
+  revalidatePath("/activities");
+  redirect(`/visits/${id.data}?saved=1`);
+}
+
 export async function recordVisit(formData: FormData): Promise<ActionResult> {
   const profile = await requireProfile();
   const parsed = visitSchema.safeParse({ title: field(formData, "title"), kind: field(formData, "kind"), place: field(formData, "place"), visited_on: field(formData, "visitedOn"), notes: field(formData, "notes") });
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
+  const served = readServed(formData);
+  if (!served.success) return { ok: false, message: served.error.issues[0]?.message ?? "Check the form." };
   const supabase = await createClient();
-  const { data, error } = await supabase.from("outreach_visits").insert({ ...parsed.data, committee_id: profile.committee_id, created_by: profile.id }).select("id").single();
+  const { data, error } = await supabase.from("outreach_visits").insert({ ...parsed.data, ...servedColumns(served.data), committee_id: profile.committee_id, created_by: profile.id }).select("id").single();
   if (error || !data) return error?.code === "P0001" ? { ok: false, message: guardMessage(error, "") } : dbFailure(error, "The visit couldn't be saved. Try again.");
+  const { error: people } = await supabase.rpc("set_who_was_there", { p_type: "visit", p_source: data.id, p_people: served.data.people });
+  if (people) console.error("[visits] who was there:", people.message);
   revalidatePath("/visits");
-  redirect(`/visits/${data.id}`);
+  revalidatePath("/activities");
+  redirect(`/visits/${data.id}${people ? "?names=missing" : ""}`);
 }
 
 export async function removeVisit(formData: FormData): Promise<ActionResult> {

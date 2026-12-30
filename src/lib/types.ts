@@ -88,6 +88,8 @@ export type PlatformEvent = {
   audience?: string | null;
   contact_email?: string | null;
   hours_suggest: number | null;
+  service_kind: string | null;
+  register_done_at: string | null;
   published: boolean;
   created_by?: string | null;
   created_at?: string;

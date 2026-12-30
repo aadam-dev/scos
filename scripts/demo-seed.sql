@@ -39,6 +39,11 @@ begin
   end loop;
   delete from public.awareness_report_sections where report_id::text like 'd3e0%';
   delete from public.announcement_recipients where announcement_id::text like 'd3e0%';
+  delete from public.service_form_logs; delete from public.service_forms; delete from public.form_details;
+  delete from public.service_people; delete from public.hours_left_out; delete from public.hours_told;
+  delete from public.activity_participants where activity_id in (select id from public.activities where source_type is not null);
+  delete from public.hours_log where source_id in (select id from public.activities where source_type is not null);
+  delete from public.activities where source_type is not null;
   delete from public.audit_log where id::text like 'd3e0%';
   delete from public.rep_attendance where meeting_id::text like 'd3e0%';
   delete from public.rep_meeting_codes where meeting_id::text like 'd3e0%';
@@ -433,6 +438,28 @@ from (values
   (6, 'sister.noor@demo.scos.app', 'awareness.submitted', 'Dakar submitted its Awareness report', 'Ready for your decision.', '/officer/awareness', 'awareness', 22),
   (7, 'sister.noor@demo.scos.app', 'awareness.submitted', 'Lagos submitted its Awareness report', 'Ready for your decision.', '/officer/awareness', 'awareness', 47),
   (8, 'fatima.diallo@demo.scos.app', 'finance.posted', 'Hall deposit posted', 'Open day, USD 60.00', '/finance', 'finance', 30)) v(k, who, t, title, body, href, cat, ago);
+
+-- ── Hours added from the register ────────────────────────────────────────────
+-- The latest Accra meeting only, so the logbook shows both kinds of entry.
+select public.fill_hours('meeting', m.id, t.member_id) from m join public.attendance t on t.meeting_id = m.id where m.city = 'Accra' and m.i = 1 and t.status = 'present';
+insert into public.hours_told (activity_id) select id from public.activities where source_type is not null on conflict do nothing;
+
+-- ── Supervisor forms ─────────────────────────────────────────────────────────
+-- Logs already sent to IOU, grouped per person. Signatures come from scripts/demo-files.mjs.
+create temp table f on commit drop as
+select pg_temp.did('form:' || x.pid) id, x.*, row_number() over (partition by x.committee order by x.email <> 'amina.mensah@demo.scos.app', x.name) n
+from (select w.pid, w.committee, p.email, p.name, w.city, array_agg(w.id order by w.d) logs, sum(w.mins) mins, min(w.d) a, max(w.d) b
+  from w join p on p.id = w.pid where w.city in ('Accra', 'Lagos') and p.role = 'member' and w.d < current_date - 21 and w.d >= current_date - 45
+    and exists (select 1 from public.activity_media e where e.activity_id = w.id) group by 1, 2, 3, 4, 5) x;
+delete from f where n > case when city = 'Accra' then 3 else 2 end or email like 'fatima.%';
+insert into public.service_forms (id, kind, status, member_id, committee_id, student_name, student_number, work_type, organisation, country, city, starts_on, ends_on, minutes, job_description, activities, sent_at, created_at)
+select f.id, 'committee', 'sent', f.pid, f.committee, f.name, 'DEMO' || lpad((abs(hashtext(f.name)) % 100000)::text, 5, '0'), 'both', 'IOU Student Committee: ' || regexp_replace(k.name, ' Student Committee$', ''), coalesce(k.country, 'Ghana'), f.city, f.a, f.b, f.mins,
+  'Volunteer with ' || k.name || '. Helped at community service, teaching and outreach activities.',
+  (select jsonb_agg(jsonb_build_object('id', a.id, 'title', a.title, 'date', a.date, 'minutes', a.duration_minutes, 'kind', a.category, 'register', false) order by a.date) from public.activities a where a.id = any (f.logs)),
+  now() - make_interval(hours => 20 * f.n::int), now() - make_interval(hours => 20 * f.n::int)
+from f join public.committees k on k.id = f.committee;
+insert into public.service_form_logs (form_id, activity_id) select f.id, l from f, unnest(f.logs) l;
+insert into public.form_details (profile_id, student_number, country, city) select member_id, student_number, country, city from public.service_forms;
 
 -- ── The audit trail these records would have left ────────────────────────────
 -- The seed writes with triggers off, so it says here what people did and when.

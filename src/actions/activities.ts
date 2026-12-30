@@ -50,6 +50,12 @@ export async function createActivity(formData: FormData): Promise<LogResult> {
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the details and try again." };
   const log = parsed.data;
 
+  // Everyone who came is on the log, so nobody has to write it again from memory.
+  const who = formData.get("who");
+  const people = who === "others" ? z.array(z.uuid()).max(200).safeParse([...new Set(formData.getAll("people").map(String))]) : null;
+  if (who !== "me" && who !== "others") return { ok: false, message: "Say who was there: just you, or other members too." };
+  if (people && (!people.success || !people.data.length)) return { ok: false, message: "Tick the members who took part, or choose “Just me”." };
+
   const file = formData.get("file");
   const hasFile = file instanceof File && file.size > 0;
   if (hasFile) {
@@ -102,6 +108,12 @@ export async function createActivity(formData: FormData): Promise<LogResult> {
 
   const evidenceProblem = hasFile ? await storeEvidence(activity.id, formData) : null;
 
+  let teamNote: string | null = null;
+  if (people?.data) {
+    const { error: peopleError } = await supabase.rpc("set_who_was_there", { p_type: "activity", p_source: activity.id, p_people: people.data });
+    teamNote = peopleError ? `Your hours are saved, but the others weren't added: ${guardMessage(peopleError, "try again from your logbook.")}` : `It's in ${people.data.length === 1 ? "1 other logbook" : `${people.data.length} other logbooks`} too.`;
+  }
+
   // "Use this for Awareness Month too": the same record becomes a draft piece of evidence.
   let awarenessNote: string | null = null;
   if (formData.get("countForAwareness") === "on") {
@@ -120,7 +132,7 @@ export async function createActivity(formData: FormData): Promise<LogResult> {
   }
   if (log.category === COMMITTEE_WORK && totals.committeeWork > COMMITTEE_WORK_LIMIT * 60) awarenessNote = [awarenessNote, `That is more than ${COMMITTEE_WORK_LIMIT} hours of committee work this semester, and IOU gives up to ${COMMITTEE_WORK_LIMIT}.`].filter(Boolean).join(" ");
   refreshLogs();
-  const message = [evidenceProblem ? `Saved, but the evidence wasn't attached: ${evidenceProblem}` : hasFile ? "Saved to your logbook." : "Saved to your logbook. Add a photo or file when you have one: IOU asks for it.", awarenessNote].filter(Boolean).join(" ");
+  const message = [evidenceProblem ? `Saved, but the evidence wasn't attached: ${evidenceProblem}` : hasFile ? "Saved to your logbook." : "Saved to your logbook. Add a photo or file when you have one: IOU asks for it.", teamNote, awarenessNote].filter(Boolean).join(" ");
   return { ok: true, message, where: `/activities?message=${encodeURIComponent(message)}` };
 }
 

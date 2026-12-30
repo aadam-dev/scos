@@ -26,6 +26,8 @@ export interface Visit {
   visited_on: string;
   notes: string | null;
   created_by: string | null;
+  service_kind: string | null;
+  minutes: number | null;
 }
 export interface PersonMet {
   id: string;

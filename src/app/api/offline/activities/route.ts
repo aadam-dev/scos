@@ -15,6 +15,7 @@ const schema = z.object({
   participationType: z.enum(["on_ground", "virtual"]),
   owner: z.uuid().optional(),
   key: z.uuid().optional(),
+  people: z.array(z.uuid()).max(200).optional(),
   awareness: z.enum(["team_activity", "individual_outreach"]).optional(),
 });
 
@@ -76,6 +77,12 @@ export async function POST(request: Request) {
   if (participantError) {
     await supabase.from("activities").delete().eq("id", activity.id);
     return NextResponse.json({ error: "Could not record hours" }, { status: 500 });
+  }
+
+  // Their own log is safe. Someone who left the committee since must not lose it.
+  if (parsed.data.people?.length) {
+    const { error: peopleError } = await supabase.rpc("set_who_was_there", { p_type: "activity", p_source: activity.id, p_people: parsed.data.people });
+    if (peopleError) console.error("[offline] who was there:", peopleError.message);
   }
 
   if (parsed.data.awareness) {

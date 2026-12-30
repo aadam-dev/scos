@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deliverAfter, notify } from "@/lib/notify";
+import { deliverAfter, notify, notifyAll } from "@/lib/notify";
 import { OPEN_STATUSES } from "@/lib/outreach";
 import { dueLabel, dueReminder, localDate } from "@/lib/planning/due";
 import { cronAuthorized } from "@/lib/security/compare";
@@ -119,5 +119,27 @@ export async function GET(request: Request) {
   const messages = (chased ?? { people: 0, emails: [] }) as { people: number; emails: string[] };
   deliverAfter(messages.emails);
 
-  return NextResponse.json({ ok: true, today, messages: messages.people, tasks: tasks.length, claimed, sent, followUps, digests });
+  // Hours SCOS wrote from registers since yesterday: one note each.
+  const { data: added, error: addedError } = await supabase.rpc("claim_added_hours");
+  if (addedError) console.error("[tasks] added hours failed:", addedError.message);
+  const byMember = new Map<string, { committeeId: string; logs: { title: string; minutes: number }[]; photos: number }>();
+  for (const l of (added ?? []) as { member_id: string; committee_id: string; title: string; minutes: number; needs_photo: boolean }[]) {
+    const m = byMember.get(l.member_id) ?? { committeeId: l.committee_id, logs: [], photos: 0 };
+    m.logs.push({ title: l.title, minutes: l.minutes });
+    m.photos += Number(l.needs_photo);
+    byMember.set(l.member_id, m);
+  }
+  await notifyAll(supabase, [...byMember].map(([memberId, m]) => ({ kind: "hours.added" as const, memberId, ...m })));
+
+  const { data: unmarked, error: unmarkedError } = await supabase.rpc("claim_unmarked_events");
+  if (unmarkedError) console.error("[tasks] unmarked events failed:", unmarkedError.message);
+  const events = (unmarked ?? []) as { event_id: string; committee_id: string; title: string }[];
+  await notifyAll(supabase, events.map((e) => ({ kind: "event.unmarked" as const, committeeId: e.committee_id, eventId: e.event_id, title: e.title })));
+
+  const { data: chasing, error: chasingError } = await supabase.rpc("claim_form_reminders");
+  if (chasingError) console.error("[tasks] form reminders failed:", chasingError.message);
+  const forms = ((chasing ?? []) as { form_id: string; member_id: string; committee_id: string | null; step: "signed" | "uploaded" }[]).filter((f) => f.committee_id);
+  await notifyAll(supabase, forms.map((f) => ({ kind: "form.remind" as const, committeeId: f.committee_id!, memberId: f.member_id, formId: f.form_id, step: f.step })));
+
+  return NextResponse.json({ ok: true, today, forms: forms.length, hoursAdded: byMember.size, unmarkedEvents: events.length, messages: messages.people, tasks: tasks.length, claimed, sent, followUps, digests });
 }

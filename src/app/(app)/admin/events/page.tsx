@@ -1,6 +1,9 @@
+import { ServiceKindFields } from "@/components/activities/service-kind-fields";
+import { Alert } from "@/components/ui/alert";
+import { EventRegister } from "@/components/events/event-register";
 import { CancelEvent } from "@/components/events/cancel-event";
 import { CalendarRange } from "lucide-react";
-import { createEvent, markAttendance, publishEvent, suggestEventHours } from "@/actions/events";
+import { createEvent, publishEvent } from "@/actions/events";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
@@ -13,6 +16,7 @@ import { shareText } from "@/lib/share-text";
 import { siteUrl } from "@/lib/site-url";
 import { dayTime, plural } from "@/lib/dates";
 import { safeRows } from "@/lib/ops";
+import { committeeMates } from "@/lib/outreach-data";
 import { requireAdminProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 import type { EventRsvp, ScEvent } from "@/lib/types";
@@ -23,10 +27,9 @@ const box = "size-4 accent-[var(--brand)]";
 export const metadata = { title: "Manage events | SCOS" };
 
 type Attendance = { event_id: string; profile_id: string; attended: boolean };
-type NamedProfile = { id: string; full_name: string };
 
-export default async function AdminEventsPage() {
-  const profile = await requireAdminProfile();
+export default async function AdminEventsPage({ searchParams }: PageProps<"/admin/events">) {
+  const [profile, { message }] = await Promise.all([requireAdminProfile(), searchParams]);
   const supabase = await createClient();
 
   const events = await safeRows<ScEvent>(() =>
@@ -37,18 +40,15 @@ export default async function AdminEventsPage() {
       .order("starts_at", { ascending: false }),
   );
   const ids = events.map((e) => e.id);
-  const [rsvps, attendance, people] = ids.length
+  const [rsvps, attendance, mates] = ids.length
     ? await Promise.all([
         safeRows<EventRsvp>(() => supabase.from("event_rsvps").select("*").in("event_id", ids)),
         safeRows<Attendance>(() =>
           supabase.from("event_attendance").select("event_id, profile_id, attended").in("event_id", ids),
         ),
-        safeRows<NamedProfile>(() =>
-          supabase.from("profiles").select("id, full_name").eq("committee_id", profile.committee_id),
-        ),
+        committeeMates(supabase),
       ])
-    : [[] as EventRsvp[], [] as Attendance[], [] as NamedProfile[]];
-  const nameById = new Map(people.map((p) => [p.id, p.full_name]));
+    : [[] as EventRsvp[], [] as Attendance[], []];
   const today = new Date().toISOString();
   const isOfficer = profile.platform_role === "officer";
 
@@ -56,9 +56,10 @@ export default async function AdminEventsPage() {
     <>
       <PageHeader
         title="Manage events"
-        description="Publish an event, see who is coming, mark who came, and offer them the hours to log."
+        description="Publish an event, see who is coming, then tick who came. Their hours go in their logbooks by themselves."
         actions={<ButtonLink href="/admin/webinars" variant="secondary">Webinars</ButtonLink>}
       />
+      {typeof message === "string" ? <Alert variant="success" className="mt-4">{message}</Alert> : null}
       <Section id="events" title="Events">
         {events.length ? (
           <ul role="list" className="grid divide-y divide-line">
@@ -68,7 +69,7 @@ export default async function AdminEventsPage() {
               const cancelled = event.status === "cancelled";
               const past = (event.ends_at ?? event.starts_at) < today;
               return (
-                <li key={event.id} className="grid gap-3 py-5 first:pt-0 last:pb-0">
+                <li key={event.id} id={`event-${event.id}`} className="scroll-mt-24 grid gap-3 py-5 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="grid gap-1">
                       <h3 className="flex flex-wrap items-center gap-2 font-medium">
@@ -91,32 +92,17 @@ export default async function AdminEventsPage() {
                       {cancelled || past ? null : <CancelEvent id={event.id} title={event.title} coming={going.length} />}
                     </div>
                   </div>
-                  {going.length ? (
-                    <details className="group rounded-[14px] bg-surface-2">
-                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-4 text-[0.8125rem] font-medium">
-                        Who came: {present.size} of {plural(going.length, "person", "people")}
+                  {event.published && !cancelled && event.starts_at < today ? (
+                    <details className="group rounded-[14px] bg-surface-2" open={!event.register_done_at}>
+                      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-[0.8125rem] font-medium">
+                        <span className="flex flex-wrap items-center gap-2">
+                          {event.register_done_at ? `Who came: ${present.size ? plural(present.size, "person", "people") : "nobody from the committee"}` : "Who came?"}
+                          {event.register_done_at ? null : <StatusChip label="To mark" tone="warn" />}
+                        </span>
                         <span className="text-lg leading-none font-light text-ink-3 transition-transform duration-200 group-open:rotate-45" aria-hidden>+</span>
                       </summary>
-                      <div className="grid gap-1 px-4 pb-4">
-                        {going.map((r) => {
-                          const here = present.has(r.profile_id);
-                          const name = nameById.get(r.profile_id) ?? "Member";
-                          return (
-                            <ActionForm key={r.id} action={markAttendance} className="flex flex-wrap items-center justify-between gap-2 py-1">
-                              <input type="hidden" name="eventId" value={event.id} />
-                              <input type="hidden" name="profileId" value={r.profile_id} />
-                              <input type="hidden" name="attended" value={here ? "false" : "true"} />
-                              <span className="text-sm">{name}</span>
-                              <FormSubmitButton size="sm" variant={here ? "secondary" : "outline"} pendingLabel="..." aria-label={here ? `${name} came. Undo` : `Mark ${name} as here`}>
-                                {here ? "Came" : "Mark as here"}
-                              </FormSubmitButton>
-                            </ActionForm>
-                          );
-                        })}
-                        <ActionForm action={suggestEventHours} className="mt-2 border-t border-line pt-3">
-                          <input type="hidden" name="eventId" value={event.id} />
-                          <FormSubmitButton size="sm" pendingLabel="Offering...">Offer hours to those who came</FormSubmitButton>
-                        </ActionForm>
+                      <div className="px-4 pb-4">
+                        <EventRegister key={event.register_done_at ?? "new"} event={event} people={mates} came={event.register_done_at ? [...present] : going.map((r) => r.profile_id).filter((id) => mates.some((m) => m.id === id))} done={Boolean(event.register_done_at)} />
                       </div>
                     </details>
                   ) : null}
@@ -147,7 +133,7 @@ export default async function AdminEventsPage() {
           <Field id="joinUrl" label="Link to join online"><Input id="joinUrl" name="joinUrl" type="url" placeholder="https://" /></Field>
           <Field id="registrationUrl" label="Link to register"><Input id="registrationUrl" name="registrationUrl" type="url" placeholder="https://" /></Field>
           <Field id="contactEmail" label="Email for questions"><Input id="contactEmail" name="contactEmail" type="email" /></Field>
-          <Field id="hoursSuggest" label="Hours to offer those who come"><Input id="hoursSuggest" name="hoursSuggest" type="number" min={0} max={48} step="0.25" placeholder="1" /></Field>
+          <ServiceKindFields id="new-event" />
           <label className="flex items-center gap-2.5 text-sm md:col-span-2"><input type="checkbox" name="published" defaultChecked className={box} /> Publish it now</label>
           {isOfficer ? <label className="flex items-center gap-2.5 text-sm md:col-span-2"><input type="checkbox" name="global" className={box} /> Show it to every committee</label> : null}
           <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Save event</FormSubmitButton>

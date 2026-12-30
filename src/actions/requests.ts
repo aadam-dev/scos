@@ -159,7 +159,7 @@ export async function moveRepMeeting(f: FormData): Promise<ActionResult> {
   const db = await createClient();
   const { data: m } = await db.from("rep_meetings").select("title, starts_at").eq("id", input.data.meeting).maybeSingle();
   const { error } = await db.rpc("move_rep_meeting", { p_meeting: input.data.meeting, p_to: input.data.to });
-  const result = answer(error, REP, { open: "Check-in is open. Show the code on the screen.", close: "Check-in is closed.", cancel: "Meeting removed. Every member has been told." }[input.data.to], "That didn't go through. Try again.");
+  const result = answer(error, REP, { open: "Check-in is open. Show the code on the screen.", close: "Check-in is closed. Everyone who checked in has the hours in their logbook.", cancel: "Meeting removed. Every member has been told." }[input.data.to], "That didn't go through. Try again.");
   if (result.ok && input.data.to === "cancel" && m) await notify(db, { kind: "rep_meeting.removed", title: m.title, startsAt: m.starts_at });
   return result;
 }

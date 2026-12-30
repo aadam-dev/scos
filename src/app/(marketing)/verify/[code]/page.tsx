@@ -3,6 +3,9 @@ import { BadgeCheck, CircleAlert, CircleX, SearchX, WifiOff } from "lucide-react
 import { CheckForm, CheckShell } from "@/components/certificates/check";
 import { readCode, showCode, type CheckedCertificate, type Standing } from "@/lib/certificate";
 import { hours, plainDate } from "@/lib/dates";
+import { allowRequest, clientIp } from "@/lib/security/rate-limit";
+import { exactHours } from "@/lib/service-form";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 // A certificate names a person, so none of these pages belong in a search engine.
@@ -34,6 +37,11 @@ export default async function CertificatePage({ params }: PageProps<"/verify/[co
       );
     }
     found = data as CheckedCertificate | null;
+    if (!found) {
+      const { data: signed } = (await allowRequest(`verify:${await clientIp()}`, 60, 3600)) ? await createAdminClient().rpc("check_service_form", { p_code: code }) : { data: null };
+      const form = (signed as CheckedForm[] | null)?.[0];
+      if (form) return <SignedForm form={form} code={code} />;
+    }
   }
 
   if (!found) {
@@ -41,8 +49,8 @@ export default async function CertificatePage({ params }: PageProps<"/verify/[co
       <CheckShell>
         <Heading
           icon={<SearchX />}
-          title="No certificate has this code"
-          text="Compare it with the code printed under the QR code. If they match, SCOS did not issue the certificate."
+          title="Nothing has this code"
+          text="Compare it with the code on the paper. If they match, it did not come from SCOS, or it no longer stands."
         />
         <CheckForm given={code ? showCode(code) : typed.slice(0, 40)} className="mt-10" />
       </CheckShell>
@@ -93,6 +101,28 @@ export default async function CertificatePage({ params }: PageProps<"/verify/[co
         Check that the name and hours here match the certificate in front of you. This is the committee&apos;s own record, kept in SCOS. Decisions on community service credit are made by the university.
       </p>
       <CheckForm className="mt-12 border-t border-line pt-8" label="Check another certificate" />
+    </CheckShell>
+  );
+}
+
+interface CheckedForm { student_name: string; organisation: string; starts_on: string; ends_on: string; minutes: number; supervisor_name: string; signed_at: string }
+
+/** A supervisor form, for whoever at IOU holds the paper. */
+function SignedForm({ form, code }: { form: CheckedForm; code: string }) {
+  const facts = [["Organisation", form.organisation], ["Dates", `${plainDate(form.starts_on)} to ${plainDate(form.ends_on)}`], ["Signed by", form.supervisor_name], ["Signed on", plainDate(form.signed_at)], ["Code", showCode(code)]];
+  return (
+    <CheckShell>
+      <Heading icon={<BadgeCheck />} tone="brass" title="This form was signed in SCOS" text="Check that the details here match the supervisor form in front of you." />
+      <section aria-label="What the form says" className="mt-10 overflow-hidden rounded-[20px] bg-surface shadow-[var(--shadow-window)]">
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6 p-6 sm:p-9">
+          <div className="min-w-0"><p className="text-sm text-ink-3">Supervisor evaluation form for</p><p dir="auto" className="mt-1.5 font-display text-[clamp(1.75rem,5vw,2.5rem)] leading-tight break-words text-ink">{form.student_name}</p></div>
+          <p className="text-ink"><span className="num text-[3.25rem] leading-none font-light">{exactHours(form.minutes)}</span><span className="ml-2 text-sm">hours worked</span></p>
+        </div>
+        <dl className="grid gap-px border-t border-line bg-line sm:grid-cols-2">
+          {facts.map(([label, value]) => <div key={label} className="bg-surface px-6 py-4 last:odd:sm:col-span-2 sm:px-9"><dt className="text-[0.8125rem] text-ink-3">{label}</dt><dd dir="auto" className={label === "Code" ? "mt-0.5 font-mono text-[0.9375rem] text-ink" : "mt-0.5 text-[0.9375rem] break-words text-ink"}>{value}</dd></div>)}
+        </dl>
+      </section>
+      <CheckForm className="mt-12 border-t border-line pt-8" label="Check another code" />
     </CheckShell>
   );
 }

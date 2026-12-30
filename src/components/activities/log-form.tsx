@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { createActivity, type LogResult } from "@/actions/activities";
 import { PhotoConsent } from "@/components/activities/photo-consent";
+import { WhoWasThere } from "@/components/activities/who-was-there";
 import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { WButton } from "@/components/workspace/button";
 import { kindOf, longestLog, SERVICE_KINDS } from "@/content/hours-guide";
+import type { Mate } from "@/lib/outreach-data";
 import { NOT_SENT, send } from "@/lib/attempt";
 import { countQueuedActivities, FLUSHED, queueOfflineActivity } from "@/lib/offline-queue";
 
@@ -19,13 +21,16 @@ import { countQueuedActivities, FLUSHED, queueOfflineActivity } from "@/lib/offl
  * Writing a log. What was typed stays put when something is wrong, and with no
  * connection it is kept on the phone and sent when the connection returns.
  */
-export function LogForm({ userId, today, cycle }: { userId: string; today: string; cycle: { title: string; allow_individual: boolean } | null }) {
+export function LogForm({ userId, today, mates, cycle }: { userId: string; today: string; mates: Mate[]; cycle: { title: string; allow_individual: boolean } | null }) {
   const router = useRouter();
   const [image, setImage] = useState(false);
   const [kind, setKind] = useState(SERVICE_KINDS[0]!.name);
   const [spent, setSpent] = useState("1");
   const guide = kindOf(kind);
   const [saved, setSaved] = useState(0);
+  const [round, setRound] = useState(0);
+  // Writing for IOU is one person's work, and a committee of one has nobody to add.
+  const alone = longestLog(kind) > 24 || !mates.length;
   const formRef = useRef<HTMLFormElement>(null);
   const busy = useRef(false);
   const unsavedRef = useUnsaved();
@@ -43,9 +48,11 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
           queuedAt: new Date().toISOString(),
           owner: userId,
           key: crypto.randomUUID(),
+          people: form.get("who") === "others" ? form.getAll("people").map(String) : undefined,
           awareness: form.get("countForAwareness") === "on" ? (form.get("awarenessKind") === "individual_outreach" ? "individual_outreach" : "team_activity") : undefined,
         });
         formRef.current?.reset();
+        setRound((n) => n + 1);
         unsavedRef.current = false;
         setSpent("1");
         setImage(false);
@@ -138,6 +145,7 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
           ))}
         </div>
       </fieldset>
+      {alone ? <input type="hidden" name="who" value="me" /> : <WhoWasThere key={round} mates={mates} />}
       <Field id="description" label="What happened" className="sm:col-span-2">
         <Textarea id="description" name="description" required minLength={10} rows={4} />
       </Field>

@@ -68,7 +68,7 @@ export const getShellData = cache(async function getShellData(): Promise<{
 
   const supabase = await createClient();
   const committeeId = profile.committee_id;
-  const [committee, unread, toReview, requests, returned, followUps, officerRequests, rewards, funding, officerFunding, messages] = await Promise.all([
+  const [committee, unread, toReview, requests, returned, followUps, officerRequests, rewards, funding, officerFunding, messages, formsToSign, formsToConfirm] = await Promise.all([
     committeeId
       ? supabase.from("committees").select("name").eq("id", committeeId).maybeSingle().then((r) => (r.data?.name as string | undefined) ?? null)
       : Promise.resolve(null),
@@ -92,9 +92,11 @@ export const getShellData = cache(async function getShellData(): Promise<{
       : Promise.resolve(0),
     viewer.officer ? count(supabase.from("funding_requests").select("id", { count: "exact", head: true }).in("status", ["sent", "reported"])) : Promise.resolve(0),
     active ? count(waitingMessages(supabase, profile.id, true)) : Promise.resolve(0),
+    viewer.officer ? count(supabase.from("service_forms").select("id", { count: "exact", head: true }).eq("status", "sent").eq("kind", "committee")) : Promise.resolve(0),
+    viewer.admin && committeeId ? count(supabase.from("service_forms").select("id", { count: "exact", head: true }).eq("committee_id", committeeId).eq("status", "accepted").is("confirmed_at", null).neq("member_id", profile.id)) : Promise.resolve(0),
   ]);
 
-  const badges = { messages, unread, toReview, requests, awareness: returned, followUps, officerRequests, rewards, funding, officerFunding };
+  const badges = { messages, unread, toReview, requests, awareness: returned, followUps, officerRequests, rewards, funding, officerFunding, formsToSign, formsToConfirm };
   return {
     profile,
     viewer,

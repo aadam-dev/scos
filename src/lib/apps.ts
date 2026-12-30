@@ -50,7 +50,7 @@ export type AppKey =
   | "officer";
 
 /** Counts the shell shows as badges. Filled by the layout. */
-export type BadgeKey = "messages" | "toReview" | "unread" | "awareness" | "requests" | "followUps" | "funding" | "officerRequests" | "officerFunding" | "rewards";
+export type BadgeKey = "messages" | "toReview" | "unread" | "awareness" | "requests" | "followUps" | "funding" | "officerRequests" | "officerFunding" | "rewards" | "formsToSign" | "formsToConfirm";
 
 /** What the registry needs to know about the person, derived once from the profile. */
 export interface Viewer {
@@ -140,9 +140,11 @@ export const APPS: AppDef[] = [
     destinations: [
       { href: "/activities", label: "My logs", exact: true, keywords: ["hours", "activities"] },
       { href: "/activities/new", label: "Log an activity", keywords: ["add hours", "new log"] },
+      { href: "/service-forms", label: "Supervisor forms", keywords: ["sign", "signature", "canva", "cs form", "evaluation", "iou portal", "submit hours"] },
       { href: "/reports", label: "My reports", keywords: ["certificate", "export", "pdf"] },
       { href: "/rewards", label: "My rewards", keywords: ["incentive", "discount", "office 365", "id card", "darussalam", "claim"] },
       { href: "/admin/activities", label: "Review logs", group: "manage", badge: "toReview", visible: admin, keywords: ["approve", "approvals"] },
+      { href: "/admin/service-forms", label: "Committee forms", group: "manage", badge: "formsToConfirm", visible: admin, keywords: ["supervisor form", "uploaded", "confirm", "iou approved"] },
       { href: "/admin/reports", label: "Committee reports", group: "manage", visible: admin, keywords: ["logbook export", "excel"] },
       { href: "/admin/certificates", label: "Certificates", group: "manage", visible: admin, keywords: ["withdraw", "verify", "check code"] },
       { href: "/admin/rewards", label: "Member rewards", group: "manage", visible: admin, keywords: ["incentive", "confirm", "claim"] },
@@ -298,6 +300,7 @@ export const APPS: AppDef[] = [
       { href: "/officer/committees", label: "Committees", keywords: ["compare", "contacts", "chair email"] },
       { href: "/officer/meetings", label: "Meetings", keywords: ["monthly", "minutes", "behind", "didn't happen", "held"] },
       { href: "/officer/messages", label: "Messages", keywords: ["announce", "send", "webinar", "reach", "seen", "remind", "whatsapp", "everyone"] },
+      { href: "/officer/forms", label: "Supervisor forms", badge: "formsToSign", keywords: ["sign", "signature", "canva", "hours", "evaluation", "cs form"] },
       { href: "/officer/requests", label: "Requests", badge: "officerRequests", keywords: ["speaker", "issue", "idea", "approve", "student"] },
       { href: "/officer/funding", label: "Funding", badge: "officerFunding", keywords: ["budget", "money", "approve", "funds", "reports"] },
       { href: "/officer/all-rep", label: "All Rep meetings", keywords: ["plan", "code", "attendance"] },

@@ -9,7 +9,7 @@ import { attempt } from "@/lib/attempt";
 import type { ActionResult } from "@/lib/types";
 
 /** Takes back a log that has not gone to IOU. It can't be undone, so it asks once. */
-export function RemoveLog({ id, title }: { id: string; title: string }) {
+export function RemoveLog({ id, title, added = false }: { id: string; title: string; added?: boolean }) {
   const [state, submit, pending] = useActionState<ActionResult | null, FormData>(async (_, form) => attempt(() => removeLog(form)), null);
   return (
     <Dialog>
@@ -18,7 +18,7 @@ export function RemoveLog({ id, title }: { id: string; title: string }) {
       </DialogTrigger>
       <DialogContent className="gap-4 rounded-[20px] bg-surface p-5 text-ink sm:max-w-sm" showCloseButton={false}>
         <DialogTitle className="text-[1.0625rem] leading-snug font-medium">Remove this log?</DialogTitle>
-        <DialogDescription className="text-sm text-ink-2">“{title}” and its hours leave your logbook. You would have to write it again.</DialogDescription>
+        <DialogDescription className="text-sm text-ink-2">“{title}” and its hours leave your logbook. {added ? "Do this if you weren't there. It won't be added again." : "You would have to write it again, and it leaves the logbook of anyone you added."}</DialogDescription>
         {state && !state.ok ? <p role="alert" className="text-[0.8125rem] text-neg">{state.message}</p> : null}
         <form action={submit} className="flex justify-end gap-2">
           <input type="hidden" name="activityId" value={id} />

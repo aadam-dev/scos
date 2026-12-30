@@ -16,6 +16,8 @@ export type OfflineActivityPayload = {
   owner: string;
   /** Becomes the log's own id, so sending it twice still saves it once. */
   key: string;
+  /** Other members who were there. */
+  people?: string[];
   /** Also draft it as Awareness Month evidence. */
   awareness?: "team_activity" | "individual_outreach";
 };

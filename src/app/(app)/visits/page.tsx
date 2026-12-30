@@ -1,5 +1,7 @@
 import { MapPinned } from "lucide-react";
 import { recordVisit } from "@/actions/outreach";
+import { ServiceKindFields } from "@/components/activities/service-kind-fields";
+import { PeopleTicks } from "@/components/activities/who-was-there";
 import { ActionForm } from "@/components/ui/action-form";
 import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
@@ -10,6 +12,7 @@ import { DataList, DataRow, EmptyState, Metric, MetricGroup, PageHeader, Section
 import { plural, shortDate } from "@/lib/dates";
 import { safeRows } from "@/lib/ops";
 import { VISIT_KINDS, type Tally, type Visit } from "@/lib/outreach";
+import { committeeMates } from "@/lib/outreach-data";
 import { requireProfile } from "@/lib/profile";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,7 +21,8 @@ export const metadata = { title: "Visits | SCOS" };
 export default async function VisitsPage() {
   const profile = await requireProfile();
   const supabase = await createClient();
-  const [visits, tallies] = await Promise.all([
+  const [mates, visits, tallies] = await Promise.all([
+    committeeMates(supabase),
     safeRows<Visit>(() => supabase.from("outreach_visits").select("*").eq("committee_id", profile.committee_id).order("visited_on", { ascending: false }).limit(200)),
     safeRows<Tally>(() => supabase.rpc("outreach_tallies")),
   ]);
@@ -90,6 +94,11 @@ export default async function VisitsPage() {
               <Field id="place" label="Where">
                 <Input id="place" name="place" placeholder="Shiashie, Accra" maxLength={160} />
               </Field>
+              <ServiceKindFields id="visit" />
+              <fieldset className="grid gap-1.5">
+                <legend className="mb-1.5 text-[0.8125rem] font-medium text-ink-2">Who from the committee was there?</legend>
+                <PeopleTicks people={mates} chosen={mates.some((m) => m.id === profile.id) ? [profile.id] : []} label="Members who were there" />
+              </fieldset>
               <Field id="notes" label="Notes" hint="The whole committee can read these, so leave people's details out.">
                 <Textarea id="notes" name="notes" rows={3} maxLength={2000} />
               </Field>

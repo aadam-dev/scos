@@ -14,6 +14,8 @@ import { requireProfile } from "@/lib/profile";
 
 export const metadata = { title: "My logbook | SCOS" };
 
+const FROM = { meeting: "Added from the register", rep_meeting: "Added from check-in", event: "Added from the event", visit: "Added from the visit", activity: "Added by a teammate" } as const;
+
 const SHOW = [
   { key: "all", label: "All" },
   { key: "missing", label: "Evidence missing" },
@@ -40,12 +42,13 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
     <>
       <PageHeader
         title="My logbook"
-        description="Everything you have done for the committee, and where each entry has got to with IOU."
+        description="Everything you have done for the committee. When you are marked present, SCOS adds the hours for you."
         actions={
           <>
             <ButtonLink href={`/api/reports/${profile.id}`} variant="secondary" target="_blank">
               <Download className="size-4" aria-hidden /> Logbook PDF
             </ButtonLink>
+            <ButtonLink href="/service-forms/new" variant="secondary">Send for signature</ButtonLink>
             <ButtonLink href="/activities/new">
               <Plus className="size-4" aria-hidden /> Log an activity
             </ButtonLink>
@@ -95,7 +98,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
                     key={l.id}
                     id={l.id}
                     title={l.title}
-                    meta={[shortDate(l.date), l.category, l.hasEvidence ? "Evidence attached" : "No evidence yet"]}
+                    meta={[shortDate(l.date), l.category, l.source ? FROM[l.source] : null, l.source === "meeting" || l.source === "rep_meeting" ? null : l.hasEvidence ? "Evidence attached" : "No evidence yet"].filter((m): m is string => Boolean(m))}
                     columns={[{ label: "Hours" }]}
                     metrics={[{ value: `${hours(l.minutes)} h` }]}
                     status={<StatusChip label={STAGE[l.stage]?.label ?? "Logged"} tone={STAGE[l.stage]?.tone ?? "neutral"} />}
@@ -103,7 +106,7 @@ export default async function ActivitiesPage({ searchParams }: PageProps<"/activ
                       <>
                         {!l.hasEvidence && canAdd(l.stage) ? <AddEvidence id={l.id} title={l.title} /> : null}
                         <HistoryButton id={l.id} title={l.title} />
-                        {l.mine && canAdd(l.stage) ? <RemoveLog id={l.id} title={l.title} /> : null}
+                        {l.mine && canAdd(l.stage) ? <RemoveLog id={l.id} title={l.title} added={Boolean(l.source)} /> : null}
                       </>
                     }
                   />

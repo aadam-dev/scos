@@ -32,7 +32,9 @@ function allowed(path: string, role: Role): boolean {
   const runs = role === "chair" || role === "secretary";
   if (path === "/admin/meetings/[id]/minutes") return runs || role === "officer";
   // The report pack is the officers' own; a chair looking around the desk is sent back to it.
-  if (path === "/officer/report") return role === "officer";
+  if (path === "/officer/report" || path.startsWith("/officer/forms")) return role === "officer";
+  // The sample form is a member's: they, whoever runs the committee, and officers may read it.
+  if (path === "/service-forms/[id]") return role !== "treasurer";
   if (path.startsWith("/officer")) return role === "officer" || role === "chair";
   if (path.startsWith("/admin") || path === "/chair" || path === "/announcements/new" || path === "/meetings/new") return runs;
   if (path.startsWith("/finance") || path.startsWith("/funding")) return runs || role === "treasurer";
@@ -57,9 +59,10 @@ test.beforeAll(async () => {
   const [meeting, announcement, funding, request, visit, person, report] = await Promise.all([
     own("meetings"), own("announcements"), own("funding_requests"), issue(), own("outreach_visits"), own("outreach_contacts"), own("awareness_reports"),
   ]);
+  const { data: form } = await admin.from("service_forms").select("id, profiles!service_forms_member_id_fkey!inner(email)").eq("profiles.email", "amina.mensah@demo.scos.app").limit(1).maybeSingle();
   ids = {
     "/meetings/[id]": meeting, "/admin/meetings/[id]": meeting, "/announcements/[id]": announcement, "/funding/[id]": funding, "/officer/funding/[id]": funding,
-    "/requests/[id]": request, "/officer/requests/[id]": request, "/visits/[id]": visit, "/visits/people/[id]": person, "/officer/awareness/[reportId]": report,
+    "/requests/[id]": request, "/officer/requests/[id]": request, "/visits/[id]": visit, "/service-forms/[id]": form?.id, "/officer/forms/[id]": form?.id, "/visits/people/[id]": person, "/officer/awareness/[reportId]": report,
     "/committees/[slug]": accra!.slug, "/demo/[slug]": "log-your-hours",
   };
 });
