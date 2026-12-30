@@ -28,7 +28,7 @@ export default async function VisitsPage() {
 
   return (
     <>
-      <PageHeader title="Visits" description="Schools, mosques and places the committee has been to, and what came of each. Open a visit to add the people you met." />
+      <PageHeader title="Visits" description="Schools, masjids and places the committee has been to, and what came of each. Open a visit to add the people you met." />
       <TwoColumn
         main={
           <>

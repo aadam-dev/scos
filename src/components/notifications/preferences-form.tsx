@@ -43,7 +43,7 @@ export function PreferencesForm({ prefs }: { prefs: Prefs }) {
           return (
             <li key={category} className="grid gap-3 px-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_6rem_18rem] sm:items-center sm:gap-4">
               <div className="grid gap-0.5">
-                <p className="flex items-center gap-1.5 font-medium text-ink">
+                <p className="flex flex-wrap items-center gap-1.5 font-medium text-ink">
                   {meta.label}
                   {mandatory ? (
                     <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[0.6875rem] font-normal text-ink-3">
@@ -65,7 +65,7 @@ export function PreferencesForm({ prefs }: { prefs: Prefs }) {
               </label>
               <fieldset className="grid gap-1">
                 <legend className="sr-only">Email for {meta.label}</legend>
-                <div className="inline-flex h-8 w-fit items-center gap-0.5 rounded-full bg-surface-2 p-0.5">
+                <div className="inline-flex min-h-8 w-fit max-w-full flex-wrap items-center gap-0.5 rounded-[1rem] bg-surface-2 p-0.5">
                   {EMAIL_CHOICES.filter((c) => !(mandatory && c.value === "off")).map((choice) => (
                     <label key={choice.value} className="cursor-pointer">
                       <input

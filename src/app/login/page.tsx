@@ -13,6 +13,7 @@ type LoginPageProps = {
   searchParams: Promise<{ message?: string }>;
 };
 
+export const metadata = { title: "Sign in | SCOS" };
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -25,7 +26,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="kente-divider absolute inset-x-0 top-0" />
         <BrandLogo href="/" size="lg" tone="dark" />
         <div className="max-w-md">
-          <h1 className="font-display text-5xl leading-[0.95]">Sign in to the committee you keep.</h1>
+          <p className="font-display text-5xl leading-[0.95]">Sign in to the committee you keep.</p>
           <p className="mt-5 text-base leading-relaxed text-white/70">
             Members sign in with Google. To look around first, open SCOS as one of the demo people. Everything they see is made up.
           </p>
@@ -33,12 +34,12 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <p className="text-sm text-white/50">© {new Date().getFullYear()} SCOS</p>
       </section>
 
-      <section className="flex items-center justify-center bg-bg px-4 py-16">
+      <main className="flex items-center justify-center bg-bg px-4 py-16">
         <div className="w-full max-w-md">
           <Link href="/" className="text-sm text-ink-3 hover:text-ink">
             ← Home
           </Link>
-          <h2 className="mt-6 font-display text-4xl text-ink">Sign in</h2>
+          <h1 className="mt-6 font-display text-4xl text-ink">Sign in</h1>
           <p className="mt-2 text-sm text-ink-2">Use the Google account your chair has for you.</p>
 
           {message ? (
@@ -53,7 +54,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             </Button>
           </form>
 
-          <details className="mt-6">
+          <details className="mt-6" open={message?.includes("password")}>
             <summary className="cursor-pointer text-sm text-ink-2">Email and password</summary>
             <form action={signIn} className="mt-4 space-y-3">
               <div>
@@ -74,7 +75,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
           {demo ? <DemoSignIn /> : null}
         </div>
-      </section>
+      </main>
     </div>
   );
 }

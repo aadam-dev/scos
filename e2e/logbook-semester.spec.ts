@@ -70,7 +70,7 @@ test("a member logs service, is warned about a repeat, adds evidence and can tak
 test("the library shows each person their own files, and refuses the rest", async ({ browser, request }) => {
   const [amina, kwame, noor] = await Promise.all([persona(browser, "Amina"), persona(browser, "Kwame"), persona(browser, "Sister Noor")]);
   await amina.goto("/documents?q=helping");
-  await expect(amina.getByRole("link", { name: "helping.png", exact: true })).toBeVisible();
+  await expect(amina.getByRole("link", { name: "helping.jpg", exact: true })).toBeVisible();
 
   await kwame.goto("/documents?folder=receipts");
   const receipt = kwame.getByRole("link", { name: /^Download Receipt/ }).first();

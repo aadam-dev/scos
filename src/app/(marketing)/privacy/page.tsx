@@ -115,7 +115,7 @@ export default function PrivacyPage() {
               If you have questions about this Privacy Policy, please contact us at:{" "}
               <a
                 href="mailto:aadamsays@gmail.com"
-                className="text-brand-700 hover:underline"
+                className="text-brand-700 underline underline-offset-2"
               >
                 aadamsays@gmail.com
               </a>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import { Dialog } from "@base-ui/react/dialog";
 import { ArrowRight, Check, Compass, Map as MapIcon, Play, RotateCcw, X } from "lucide-react";
 import { saveGuideProgress } from "@/actions/tour";
 import { AppArt, toneOf } from "@/components/layout/app-art";
@@ -11,7 +12,7 @@ import { Spotlight } from "./spotlight";
 import { cn } from "@/lib/utils";
 
 /**
- * The guide: a welcome for someone new, a button that is always in the corner,
+ * The guide: a welcome for someone new, a button in the bar on every page,
  * and a panel listing every tour this person can take, ticked off as they go.
  *
  * It lives in the shell, which stays mounted between pages, because a tour opens
@@ -64,6 +65,17 @@ function record(userId: string, slug: string, step: number, done: boolean) {
   if (done) void saveGuideProgress(slug);
 }
 
+const GUIDE_EVENT = "scos:guide";
+
+/** Sits in the bar with search and notifications, so it never covers what someone is working on. */
+export function GuideButton({ className }: { className?: string }) {
+  return (
+    <button type="button" data-tour="guide" aria-label="Guide" title="Guide" aria-haspopup="dialog" onClick={() => window.dispatchEvent(new Event(GUIDE_EVENT))} className={cn("inline-flex size-10 items-center justify-center text-brand", className)}>
+      <Compass className="size-[1.125rem]" aria-hidden />
+    </button>
+  );
+}
+
 export interface GuideProps {
   userId: string;
   firstName: string;
@@ -89,9 +101,23 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
   const [welcoming, setWelcoming] = useState(false);
   const [running, setRunning] = useState<{ tour: GuideTour; startAt: number } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const beginRef = useRef<HTMLButtonElement>(null);
   const finishedBefore = finishedOnAccount.length > 0;
   const atHome = pathname === "/dashboard";
+
+  useEffect(() => {
+    const toggle = () => {
+      opener.current = document.activeElement as HTMLElement | null;
+      setOpen((o) => !o);
+    };
+    window.addEventListener(GUIDE_EVENT, toggle);
+    return () => window.removeEventListener(GUIDE_EVENT, toggle);
+  }, []);
+  const shut = () => {
+    setOpen(false);
+    opener.current?.focus();
+  };
 
   useEffect(() => {
     try {
@@ -122,17 +148,16 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
   }, [atHome, demo, finishedBefore, tours.length, userId]);
 
   useEffect(() => {
-    if (!open && !welcoming) return;
-    if (open) panelRef.current?.focus();
+    if (!open) return;
+    panelRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      setWelcoming(false);
       setOpen(false);
-      buttonRef.current?.focus();
+      opener.current?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, welcoming]);
+  }, [open]);
 
   function begin(tour: GuideTour) {
     setOpen(false);
@@ -187,27 +212,6 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
 
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        data-tour="guide"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls="guide-panel"
-        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[45] inline-flex h-10 items-center gap-2 rounded-full bg-surface pr-3 pl-3 text-sm font-medium text-ink shadow-pop ring-1 ring-line transition-transform duration-150 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 md:right-7 md:bottom-7 print:hidden"
-      >
-        <Compass className="size-4 text-brand" aria-hidden />
-        Guide
-        {finished < tours.length ? (
-          <span className="num rounded-full bg-brand-soft px-1.5 text-[11px] leading-5 text-brand-strong">
-            {tours.length - finished}
-            <span className="sr-only"> tours left</span>
-          </span>
-        ) : (
-          <Check className="size-3.5 text-pos" aria-label="All tours finished" />
-        )}
-      </button>
-
       {open ? (
         <div
           id="guide-panel"
@@ -215,7 +219,7 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
           tabIndex={-1}
           role="dialog"
           aria-label="Guide"
-          className="panel-in fixed right-4 bottom-[calc(8.25rem+env(safe-area-inset-bottom))] z-[60] grid max-h-[min(36rem,calc(100dvh-10rem))] w-[min(24rem,calc(100vw-2rem))] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-panel bg-surface shadow-pop ring-1 ring-line outline-none md:right-7 md:bottom-[5rem] print:hidden"
+          className="panel-in fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-[60] grid max-h-[min(36rem,calc(100dvh-10rem))] w-[min(24rem,calc(100vw-2rem))] grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-panel bg-surface shadow-pop ring-1 ring-line outline-none md:right-auto md:bottom-7 md:left-[5.5rem] print:hidden"
         >
           <div className="grid gap-3 border-b border-line p-5">
             <div className="flex items-start justify-between gap-3">
@@ -225,7 +229,7 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
                   {finished} of {tours.length} tours done
                 </p>
               </div>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close the guide" className="-m-1.5 rounded-full p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink">
+              <button type="button" onClick={shut} aria-label="Close the guide" className="-m-1.5 rounded-full p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink">
                 <X className="size-4" aria-hidden />
               </button>
             </div>
@@ -283,16 +287,18 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
         </div>
       ) : null}
 
-      {welcoming && atHome && !running ? (
-        <div className="veil-in fixed inset-0 z-[72] grid place-items-center bg-[color-mix(in_oklab,var(--ink)_50%,transparent)] p-4 print:hidden">
-          <div role="dialog" aria-modal="true" aria-labelledby="guide-welcome-title" className="panel-in w-full max-w-md overflow-hidden rounded-panel bg-surface shadow-pop">
+      <Dialog.Root open={welcoming && atHome && !running} onOpenChange={(o) => !o && setWelcoming(false)}>
+        <Dialog.Portal>
+          <Dialog.Backdrop className="veil-in fixed inset-0 z-[72] bg-[color-mix(in_oklab,var(--ink)_50%,transparent)] print:hidden" />
+          <Dialog.Viewport className="fixed inset-0 z-[73] grid place-items-center p-4 print:hidden">
+          <Dialog.Popup initialFocus={beginRef} className="workspace-canvas in-page panel-in w-full max-w-md overflow-hidden rounded-panel bg-surface text-ink shadow-pop outline-none">
             <div className="feature-card grid gap-3 px-6 pt-7 pb-6">
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-1 text-xs">
                 <Compass className="size-3.5" aria-hidden /> {roleLabel}
               </span>
-              <h2 id="guide-welcome-title" className="text-[1.75rem] leading-tight font-normal tracking-[-0.03em]">
+              <Dialog.Title className="text-[1.75rem] leading-tight font-normal tracking-[-0.03em]">
                 Welcome{firstName ? `, ${firstName}` : ""}
-              </h2>
+              </Dialog.Title>
               <p className="text-sm leading-relaxed text-white/85">
                 {demo ? "This is a demonstration, so everything here is made up. " : ""}
                 Want a quick look round? The first tour takes about a minute and opens the real pages as it goes.
@@ -316,13 +322,14 @@ export function GuideDock({ userId, firstName, roleLabel, demo, tours, finishedO
               <button type="button" onClick={() => setWelcoming(false)} className="h-10 rounded-full px-4 text-sm font-medium text-ink-2 hover:bg-surface-2 hover:text-ink">
                 Not now
               </button>
-              <button type="button" autoFocus onClick={() => begin(first)} className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--btn-bg)] px-4 text-sm font-medium text-[var(--btn-ink)] hover:opacity-90">
+              <button type="button" ref={beginRef} onClick={() => begin(first)} className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--btn-bg)] px-4 text-sm font-medium text-[var(--btn-ink)] hover:opacity-90">
                 Show me round <ArrowRight className="size-4" aria-hidden />
               </button>
             </div>
-          </div>
-        </div>
-      ) : null}
+          </Dialog.Popup>
+          </Dialog.Viewport>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {running ? <Spotlight key={running.tour.slug} tour={running.tour} startAt={running.startAt} onClose={onClose} onProgress={onProgress} onStep={onStep} /> : null}
     </>

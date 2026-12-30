@@ -19,7 +19,7 @@ const score = exercise<{ read: boolean; scores: Record<string, number>; finished
   Screen: ({ s, set }) => (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <Sheet title="The report">
-        <Facts items={[["Activities", "Five school talks, a mosque open day and a radio interview"], ["People reached", "About 640"], ["Members taking part", "15 of 17"], ["Evidence", "12 photos, one activity without any"], ["Lesson", "Talks before midday had twice the audience"]]} />
+        <Facts items={[["Activities", "Five school talks, a masjid open day and a radio interview"], ["People reached", "About 640"], ["Members taking part", "15 of 17"], ["Evidence", "12 photos, one activity without any"], ["Lesson", "Talks before midday had twice the audience"]]} />
         <Spot name="read" className="w-fit">
           <WButton type="button" size="lg" variant="secondary" disabled={s.read} onClick={() => set({ read: true })}>{s.read ? "Read" : "I've read it"}</WButton>
         </Spot>

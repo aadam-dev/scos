@@ -28,6 +28,6 @@ export function rhythmOf(r: RhythmRow, now = new Date()): { key: RhythmKey; labe
   else if (missed) reasons.push(`Last met ${shortDate(r.last_held_at!)}`);
   if (Number(r.to_confirm)) reasons.push(`${plural(Number(r.to_confirm), "meeting")} not confirmed`);
   if (Number(r.minutes_owed)) reasons.push(`${plural(Number(r.minutes_owed), "meeting")} without signed-off minutes`);
-  if ((missed && !r.next_at) || owed > 14) return { key: "behind", label: "Behind", tone: "neg", reasons };
+  if ((missed && !r.next_at) || owed > 14) return { key: "behind", label: "Meetings behind", tone: "neg", reasons };
   return reasons.length ? { key: "waiting", label: "Something waiting", tone: "warn", reasons } : { key: "on_track", label: "On track", tone: "pos", reasons };
 }

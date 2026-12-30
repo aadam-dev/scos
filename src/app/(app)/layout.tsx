@@ -9,12 +9,11 @@ import { LiveRefresh } from "@/components/notifications/live-refresh";
 import { DeviceSync } from "@/components/pwa/device-sync";
 import { pushKey } from "@/lib/push";
 import { isDemoPersonaEmail } from "@/lib/demo-personas";
-import { getRequestLocale } from "@/lib/i18n/locale";
 import { buildGuide } from "@/lib/guide";
 import { getShellData } from "@/lib/shell";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
-  const [{ profile, apps, card, badges }, locale] = await Promise.all([getShellData(), getRequestLocale()]);
+  const { profile, apps, card, badges } = await getShellData();
 
   const demo = isDemoPersonaEmail(profile?.email);
   const guide =
@@ -38,7 +37,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <FocusRow />
       </Suspense>
       {demo ? <DemoBanner /> : null}
-      <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} locale={locale} guide={guide} footer={<WorkspaceFooter />}>
+      <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} guide={guide} footer={<WorkspaceFooter />}>
         {children}
       </AppShell>
       {profile?.id ? <LiveRefresh userId={profile.id} /> : null}

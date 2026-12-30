@@ -177,7 +177,7 @@ export const APPS: AppDef[] = [
     hue: 300,
     visible: member,
     destinations: [
-      { href: "/planning", label: "Board", exact: true, keywords: ["tasks", "kanban"] },
+      { href: "/planning", label: "Plans", exact: true, keywords: ["tasks", "kanban"] },
       { href: "/admin/planning", label: "Manage planning", group: "manage", visible: admin },
     ],
   },
@@ -203,7 +203,7 @@ export const APPS: AppDef[] = [
     visible: member,
     owns: ["/visits/"],
     destinations: [
-      { href: "/visits", label: "Visits", exact: true, keywords: ["school", "mosque", "visit", "field", "people met"] },
+      { href: "/visits", label: "Visits", exact: true, keywords: ["school", "mosque", "masjid", "visit", "field", "people met"] },
       { href: "/visits/people", label: "Follow-ups", badge: "followUps", keywords: ["contacts", "students", "leads", "sheet", "call back", "outreach"] },
       { href: "/qr", label: "QR codes", keywords: ["flyer", "poster", "referral link", "scan", "print", "barcode"] },
       { href: "/admin/outreach", label: "Volunteer shifts", group: "manage", visible: admin, keywords: ["volunteers", "sign up", "opportunities"] },

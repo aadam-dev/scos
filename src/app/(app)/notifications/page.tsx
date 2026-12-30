@@ -37,6 +37,8 @@ function hrefFor(params: { view?: string; category?: string }) {
   return s ? `/notifications?${s}` : "/notifications";
 }
 
+export const metadata = { title: "Notifications | SCOS" };
+
 export default async function NotificationsPage({ searchParams }: PageProps<"/notifications">) {
   const params = await searchParams;
   const view = params.view === "unread" ? "unread" : "all";

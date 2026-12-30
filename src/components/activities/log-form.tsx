@@ -97,7 +97,7 @@ export function LogForm({ userId, today, cycle }: { userId: string; today: strin
         </Field>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-ink-3" aria-live="polite">
           {guide?.guide}
-          {guide?.hours && spent !== String(guide.hours) ? <button type="button" onClick={() => setSpent(String(guide.hours))} className="font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-[var(--focus)]">Use {guide.hours} hours</button> : null}
+          {guide?.hours && spent !== String(guide.hours) ? <button type="button" onClick={() => setSpent(String(guide.hours))} className="-my-1 py-1 font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-[var(--focus)]">Use {guide.hours} hours</button> : null}
         </p>
       </div>
       <Field id="date" label="Date">

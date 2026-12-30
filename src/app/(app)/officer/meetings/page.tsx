@@ -46,7 +46,7 @@ export default async function OfficerMeetingsPage({ searchParams }: PageProps<"/
                   href: `/officer/committees?c=${row.slug ?? row.committee_id}#committee`,
                   cells: [
                     <span key="n" className="grid">{short(row.name)}<span className="text-xs font-normal text-ink-3">{row.country}</span></span>,
-                    <span key="s" className="grid justify-items-end gap-1 sm:justify-items-start">
+                    <span key="s" className="grid min-w-0 justify-items-end gap-1 [overflow-wrap:anywhere] sm:justify-items-start">
                       <StatusChip label={state.label} tone={state.tone} />
                       {state.reasons.length ? <span className="text-xs text-ink-3">{state.reasons.map((r, i) => (i ? r.charAt(0).toLowerCase() + r.slice(1) : r)).join(", ")}</span> : null}
                     </span>,

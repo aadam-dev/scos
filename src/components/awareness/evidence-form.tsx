@@ -297,7 +297,7 @@ export function EvidenceForm({
         ) : null}
         {others.length ? (
           <div className="rounded-card border border-line">
-            <label className="flex items-center gap-2 border-b border-line px-3">
+            <label className="flex items-center gap-2 border-b border-field px-3">
               <Search className="size-4 text-ink-3" aria-hidden />
               <span className="sr-only">Find a teammate</span>
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a teammate" className="h-10 flex-1 bg-transparent text-sm outline-none" />

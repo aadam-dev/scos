@@ -69,7 +69,7 @@ export async function signIn(formData: FormData) {
   const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
 
   if (error || !data.user) {
-    return redirect("/login?message=Could not sign in. Check your credentials.");
+    return redirect("/login?message=That email or password isn't right.");
   }
 
   // Straight to the right page: going by way of another leaves the wrong address in the browser.

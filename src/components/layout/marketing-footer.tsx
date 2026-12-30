@@ -54,15 +54,15 @@ export function MarketingFooter() {
 
           {Object.values(footerLinks).map((group) => (
             <div key={group.title}>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-200">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-200">
                 {group.title}
-              </h3>
-              <ul className="mt-4 space-y-2.5">
+              </h2>
+              <ul className="mt-4 space-y-1">
                 {group.links.map((link) => (
                   <li key={link.name}>
                     <Link
                       href={link.href}
-                      className="text-sm text-ink-400 transition-colors hover:text-brand-300"
+                      className="inline-block py-1 text-sm text-ink-400 transition-colors hover:text-brand-300"
                     >
                       {link.name}
                     </Link>

@@ -38,7 +38,7 @@ export default async function PlanningPage() {
           }
         />
       ) : (
-        <Section title="Board">
+        <Section title="All plans">
           <EmptyState icon={<Target />} title="No plans yet">Your chair or secretary adds plans here, and actions agreed in meetings arrive by themselves.</EmptyState>
         </Section>
       )}

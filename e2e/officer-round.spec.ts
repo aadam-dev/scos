@@ -59,10 +59,10 @@ test("an All Rep meeting is planned ahead, changed, and removed only after askin
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: `Remove ${mark} meeting` }).click();
   await page.getByRole("button", { name: "Keep it" }).click();
-  await expect(page.getByRole("heading", { name: `${mark} meeting` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `${mark} meeting`, exact: true })).toBeVisible();
   await page.getByRole("button", { name: `Remove ${mark} meeting` }).click();
   await page.getByRole("button", { name: "Remove the meeting" }).click();
-  await expect(page.getByRole("heading", { name: `${mark} meeting` })).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: `${mark} meeting`, exact: true })).toHaveCount(0, { timeout: 30_000 });
 });
 
 test("more time never means less", async ({ browser }) => {
@@ -97,7 +97,7 @@ test("a note being written goes along with the answer", async ({ browser }) => {
   const { data: me } = await admin.from("profiles").select("id, committee_id").eq("email", "amina.mensah@demo.scos.app").single();
   const { data: noor } = await admin.from("profiles").select("id").eq("platform_role", "officer").limit(1).single();
   const id = crypto.randomUUID();
-  const made = await admin.from("announcements").insert({ id, title: `${mark} webinar`, body: "Join us.", ask: "coming", scope: "global", audience: "everyone", created_by: noor!.id });
+  const made = await admin.from("announcements").insert({ id, title: `${mark} webinar`, body: "Join us.", ask: "coming", scope: "global", audience: "everyone", published_at: new Date().toISOString(), created_by: noor!.id });
   expect(made.error).toBeNull();
   await admin.from("announcement_recipients").upsert({ announcement_id: id, profile_id: me!.id, committee_id: me!.committee_id, reply: "yes", replied_at: new Date().toISOString() });
   await open(page, `/announcements/${id}`);

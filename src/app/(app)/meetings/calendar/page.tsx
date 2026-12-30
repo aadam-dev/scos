@@ -92,11 +92,11 @@ export default async function MeetingsCalendarPage({ searchParams }: PageProps<"
       />
       <Section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <ButtonLink href={`/meetings/calendar?month=${prev}`} variant="quiet" size="sm" aria-label="Previous month">
               <ChevronLeft aria-hidden />
             </ButtonLink>
-            <h2 className="min-w-40 text-center text-[1.0625rem] font-medium text-ink">{title}</h2>
+            <h2 className="min-w-0 text-center sm:min-w-40 text-[1.0625rem] font-medium text-ink">{title}</h2>
             <ButtonLink href={`/meetings/calendar?month=${next}`} variant="quiet" size="sm" aria-label="Next month">
               <ChevronRight aria-hidden />
             </ButtonLink>

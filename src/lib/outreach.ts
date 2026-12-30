@@ -2,7 +2,7 @@ import type { StatusTone } from "@/components/workspace";
 import type { Profile } from "@/lib/types";
 
 /** Visits and the people met on them. Client-safe: words and rules only. */
-export const VISIT_KINDS = { school: "School", university: "University", mosque: "Mosque", hospital: "Hospital", community: "Community", street: "Street", other: "Other" } as const;
+export const VISIT_KINDS = { school: "School", university: "University", mosque: "Masjid", hospital: "Hospital", community: "Community", street: "Street", other: "Other" } as const;
 export type VisitKind = keyof typeof VISIT_KINDS;
 
 export const PERSON_KINDS = { student: "Student", parent: "Parent", teacher: "Teacher", community: "Community member", other: "Other" } as const;

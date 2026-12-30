@@ -39,6 +39,8 @@ function allowed(path: string, role: Role): boolean {
   // Only whoever runs the meeting keeps its register; a visited person's details stay in their committee.
   if (path === "/meetings/[id]/attendance") return runs || role === "officer";
   if (path === "/visits/people/[id]") return runs;
+  // The sample is a member's own problem: only they, whoever runs the committee, and officers may read it.
+  if (path === "/requests/[id]") return role !== "treasurer";
   return true;
 }
 /** Pages that send people on by design. */

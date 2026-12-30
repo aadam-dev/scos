@@ -76,9 +76,9 @@ export function Metric({
       className={cn(
         "inline-flex items-baseline gap-1.5 whitespace-nowrap text-ink tabular-nums",
         size === "lg"
-          ? "text-[3.25rem] leading-none font-light tracking-[-0.045em] sm:text-[3.75rem]"
+          ? "text-[min(3.25rem,16cqi)] leading-none font-light tracking-[-0.045em] sm:text-[min(3.75rem,16cqi)]"
           : size === "md"
-            ? "text-[2rem] leading-tight font-normal tracking-[-0.035em]"
+            ? "text-[min(2rem,10cqi)] leading-tight font-normal tracking-[-0.035em]"
             : "text-[1.375rem] leading-tight font-normal tracking-[-0.02em]",
       )}
     >

@@ -168,7 +168,7 @@ export function Bullet({ label, value, max, target, format = (n) => n.toFixed(1)
         <span className="text-ink-2">{label}</span>
         <span className="num text-ink">
           {format(value)}
-          <span className="text-ink-3">{target !== undefined ? `, ${format(target)} needed` : ` of ${format(max)}`}</span>
+          <span className="text-ink-3">{target !== undefined ? ` of ${format(target)} needed` : ` of ${format(max)}`}</span>
         </span>
       </div>
       <div className="relative h-2.5 rounded-full bg-surface-2" role="img" aria-label={`${label}: ${format(value)} of ${format(max)}${target !== undefined ? `, target ${format(target)}` : ""}`}>

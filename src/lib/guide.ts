@@ -111,9 +111,9 @@ export function buildGuide(apps: ShellApp[], roleLabel: string): GuideTour[] {
       { target: "page-header", placement: "bottom", route: home, title: "Home", body: PAGE_GUIDE[home]! },
       { target: "needs-you", placement: "left", route: home, title: "Needs you", body: "The things waiting on you, most urgent first. Open a row to deal with it, and it leaves the list." },
       { target: "apps", placement: "right", route: null, title: "Your apps", body: "Each icon is one part of the work. A red dot means something in there is waiting for you." },
-      { target: "search", placement: "right", route: null, title: "Jump anywhere", body: "Press ⌘K, or Ctrl+K on Windows, and type where you want to go." },
+      { target: "search", placement: "right", route: null, title: "Jump anywhere", body: "Search for any page by name. On a phone, tap the magnifying glass. On a computer, press ⌘K, or Ctrl+K on Windows." },
       { target: "bell", placement: "right", route: null, title: "Notifications", body: "New messages show here as they happen. You choose what reaches you by email on your profile." },
-      { target: "guide", placement: "left", route: null, title: "The guide stays here", body: "There is a short tour for every app. Open this at any time, or ask it to explain the page you are on." },
+      { target: "guide", placement: "right", route: null, title: "The guide stays here", body: "There is a short tour for every app. Open this at any time, or ask it to explain the page you are on." },
     ],
   };
 

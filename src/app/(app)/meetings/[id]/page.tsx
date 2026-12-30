@@ -33,6 +33,8 @@ import { requireProfile } from "@/lib/profile";
 import { isCommitteeAdmin } from "@/lib/rbac";
 import { createClient } from "@/lib/supabase/server";
 
+export const metadata = { title: "Meeting | SCOS" };
+
 export default async function MeetingDetailPage({ params, searchParams }: PageProps<"/meetings/[id]">) {
   const { id } = await params;
   const query = (await searchParams) as { message?: string };
@@ -141,7 +143,7 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
         <Section title="Can you come?" description="Your answer helps the organisers plan. You still check in on the day.">
           <div className="flex flex-wrap items-center gap-3 rounded-card bg-surface p-4 shadow-card">
             <span className="text-[0.875rem] text-ink-2">You: {RSVP_LABEL[mine.rsvp]}</span>
-            <RsvpButtons meetingId={meeting.id} current={mine.rsvp} />
+            <RsvpButtons meetingId={meeting.id} title={meeting.title} current={mine.rsvp} />
           </div>
         </Section>
       ) : null}

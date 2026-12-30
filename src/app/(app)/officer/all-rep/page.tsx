@@ -31,7 +31,7 @@ export default async function OfficerAllRepPage() {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <>
-      <PageHeader title="All Rep meetings" description="Plan the meeting, show the code while it runs, and SCOS keeps who came." />
+      <PageHeader title="All Rep meetings" description="Every committee together with the SC Officers. Plan the meeting, show the code while it runs, and SCOS keeps who came." />
       <TwoColumn
         main={
           <Section id="meetings" title="Meetings">

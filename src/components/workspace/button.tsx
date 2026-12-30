@@ -11,7 +11,7 @@ type Variant = "primary" | "secondary" | "quiet" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-out active:scale-[0.97] active:duration-100 disabled:pointer-events-none disabled:opacity-50 select-none [&_svg]:size-3.5";
+  "inline-flex items-center justify-center gap-2 rounded-full font-medium whitespace-nowrap max-w-full max-md:shrink-0 max-md:py-1.5 max-md:text-center max-md:whitespace-normal transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 ease-out active:scale-[0.97] active:duration-100 disabled:pointer-events-none disabled:opacity-50 select-none [&_svg]:size-3.5";
 const variants: Record<Variant, string> = {
   primary: "bg-[var(--btn-bg)] text-[var(--btn-ink)] hover:opacity-90 shadow-[0_1px_2px_oklch(0_0_0/0.12)]",
   secondary: "bg-surface text-ink border border-line hover:border-line-strong hover:bg-surface-2",
@@ -19,9 +19,9 @@ const variants: Record<Variant, string> = {
   danger: "bg-neg text-white dark:text-[var(--primary-foreground)] hover:opacity-90",
 };
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3.5 text-[0.8125rem]",
-  md: "h-9 px-4 text-sm",
-  lg: "h-11 px-5 text-[0.9375rem]",
+  sm: "h-8 max-md:h-auto max-md:min-h-10 px-3.5 text-[0.8125rem]",
+  md: "h-9 max-md:h-auto max-md:min-h-11 px-4 text-sm",
+  lg: "h-11 max-md:h-auto max-md:min-h-11 px-5 text-[0.9375rem]",
 };
 
 export function buttonClass(variant: Variant = "primary", size: Size = "md", extra?: string) {

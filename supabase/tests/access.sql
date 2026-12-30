@@ -8,6 +8,8 @@ create or replace function pg_temp.person(p_role text, p_other boolean default f
       when 'officer' then p.platform_role = 'officer'
       when 'treasurer' then p."position" = 'treasurer' and p.platform_role is distinct from 'officer'
       else p.role::text = p_role and p."position"::text = 'none' and p.platform_role is distinct from 'officer' end
+    -- Someone new may still correct their own name; once confirmed it is settled.
+    and (p_role <> 'member' or p.details_confirmed_at is not null)
     and (p_role = 'officer' or (p.committee_id = (select committee_id from public.profiles where email like 'amina%' limit 1)) <> p_other)
   order by p.created_at, p.id limit 1
 $$;

@@ -153,7 +153,7 @@ function RecentLogs({ logs }: { logs: MyLog[] }) {
               </span>
             </span>
             <span className="num shrink-0 text-sm">{hours(l.minutes)} h</span>
-            <StatusChip label={STAGE[l.stage]?.label ?? "Logged"} tone={STAGE[l.stage]?.tone ?? "neutral"} className="hidden sm:inline-flex" />
+            <StatusChip label={STAGE[l.stage]?.label ?? "Logged"} tone={STAGE[l.stage]?.tone ?? "neutral"} className="max-sm:hidden!" />
           </li>
         ))}
       </ul>

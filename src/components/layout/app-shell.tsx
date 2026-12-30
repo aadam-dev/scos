@@ -10,14 +10,13 @@ import { signOut } from "@/actions/auth";
 import { forgetOfflinePages } from "@/components/pwa/register-sw";
 import { InstallButton } from "@/components/pwa/install-button";
 import { APP_ICONS, locate, type ShellApp, type ShellDestination } from "@/lib/apps";
-import type { Locale } from "@/lib/i18n/messages";
+import { land } from "@/lib/after-action";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { ScosMark } from "@/components/layout/scos-mark";
-import { LocaleSwitcher } from "@/components/i18n/locale-switcher";
 import { CommandPalette, openPalette } from "@/components/layout/command-palette";
 import { toneOf } from "@/components/layout/app-art";
-import { GuideDock, type GuideProps } from "@/components/guide/guide-dock";
+import { GuideButton, GuideDock, type GuideProps } from "@/components/guide/guide-dock";
 
 const RAIL_STORAGE_KEY = "scos:rail-collapsed";
 
@@ -32,7 +31,6 @@ type AppShellProps = {
   apps: ShellApp[];
   viewer: ShellViewer | null;
   unread: number;
-  locale?: Locale;
   /** The guided tours for this person; absent when signed out. */
   guide?: GuideProps | null;
   children?: ReactNode;
@@ -46,7 +44,7 @@ type AppShellProps = {
  * the page. The rail and panel never move between pages; only the highlight
  * changes. Everything shown comes from `lib/apps.ts`.
  */
-export function AppShell({ apps, viewer, unread, locale = "en", guide, children, footer }: AppShellProps) {
+export function AppShell({ apps, viewer, unread, guide, children, footer }: AppShellProps) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -69,6 +67,25 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  const { app, destination } = locate(apps, pathname);
+
+  // On a short screen the rail scrolls, so bring the app someone is in back into sight.
+  useEffect(() => {
+    const rail = document.getElementById("rail");
+    const here = rail?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!rail || !here) return;
+    const r = rail.getBoundingClientRect(), h = here.getBoundingClientRect();
+    if (h.top < r.top || h.bottom > r.bottom) rail.scrollTop += h.top - r.top - (r.height - h.height) / 2;
+  }, [app?.key]);
+
+  // A new page: if what was pressed has gone, carry on from the top of the page rather than the browser.
+  useEffect(() => {
+    const later = setTimeout(() => {
+      if (!document.activeElement || document.activeElement === document.body) land(document.getElementById("main"));
+    }, 400);
+    return () => clearTimeout(later);
+  }, [pathname]);
+
   function togglePanel() {
     setCollapsed((prev) => {
       const next = !prev;
@@ -81,7 +98,6 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
     });
   }
 
-  const { app, destination } = locate(apps, pathname);
   const home = apps.length ? "/dashboard" : "/";
   const tabs = mobileTabs(apps);
 
@@ -93,6 +109,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
       >
         Skip to content
       </a>
+      <p id="said" role="status" className="sr-only" />
       <CommandPalette apps={apps} />
 
       <div className="flex min-h-screen bg-bg md:min-h-[calc(100vh-1.5rem)] md:rounded-window md:shadow-window print:shadow-none">
@@ -100,12 +117,13 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
         {apps.length ? (
           <aside aria-label="Apps" className="sticky top-3 hidden h-[calc(100vh-1.5rem)] w-[4.25rem] shrink-0 flex-col items-center gap-2 py-3 md:flex print:hidden">
             <BrandLogo href={home} size="sm" showWordmark={false} showScos={false} />
-            <nav aria-label="Your apps" data-tour="apps" className="-mx-1 mt-2 flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1 py-1 [scrollbar-width:none]">
+            <nav id="rail" aria-label="Your apps" data-tour="apps" className="-mx-1 mt-2 flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1 py-1 [scrollbar-width:none]">
               {apps.map((a) => (
                 <RailApp key={a.key} app={a} active={a.key === app?.key} />
               ))}
             </nav>
             <div className="flex shrink-0 flex-col items-center gap-1.5 pt-2">
+              {guide?.tours.length ? <GuideButton className="rounded-full hover:bg-surface" /> : null}
               <BellLink unread={unread} />
               <form action={signOut} onSubmit={() => void forgetOfflinePages()}>
                 <button className="inline-flex size-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface hover:text-ink" aria-label="Sign out" title="Sign out">
@@ -142,7 +160,6 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
             </nav>
             <div className="px-3 pb-1"><InstallButton className="h-9 w-full rounded-control px-2.5 text-[0.8125rem] text-ink-2 hover:bg-surface hover:text-ink" /></div>
             <div className="flex items-center justify-between gap-2 px-3 pb-1">
-              <LocaleSwitcher current={locale} />
               <ThemeSwitcher />
             </div>
             {viewer ? (
@@ -198,7 +215,8 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
                 <button type="button" onClick={openPalette} data-tour="search" aria-label="Search pages" className="inline-flex size-10 items-center justify-center rounded-control text-ink-2 hover:bg-surface-2 hover:text-ink">
                   <Search className="size-[1.125rem]" aria-hidden />
                 </button>
-                <span className="md:hidden">
+                <span className="flex md:hidden">
+                  {guide?.tours.length ? <GuideButton className="rounded-control hover:bg-surface-2" /> : null}
                   <BellLink unread={unread} square />
                 </span>
               </>
@@ -230,15 +248,15 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
                   key={a.key}
                   href={a.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={cn("relative flex min-w-14 flex-col items-center gap-0.5 press rounded-xl px-2.5 py-1.5", isActive ? "bg-[var(--rail-active)] text-[var(--rail-active-ink)]" : "text-ink-2 hover:text-ink")}
+                  className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-0.5 press rounded-xl px-1 py-1.5", isActive ? "bg-[var(--rail-active)] text-[var(--rail-active-ink)]" : "text-ink-2 hover:text-ink")}
                 >
                   <Icon className="size-5" strokeWidth={isActive ? 2.25 : 1.75} aria-hidden />
                   <span className="text-[10px] font-medium">{a.label}</span>
-                  {a.count ? <span className="absolute top-1 right-3 size-2 rounded-full bg-neg ring-2 ring-surface" aria-label={`${a.count} waiting`} /> : null}
+                  {a.count ? <span className="absolute top-1 right-[calc(50%-1rem)] size-2 rounded-full bg-neg ring-2 ring-surface" aria-label={`${a.count} waiting`} /> : null}
                 </Link>
               );
             })}
-            <button type="button" onClick={() => setDrawerOpen(true)} className="press flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-ink-2 hover:text-ink">
+            <button type="button" onClick={() => setDrawerOpen(true)} className="press flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-ink-2 hover:text-ink">
               <LayoutGrid className="size-5" strokeWidth={1.75} aria-hidden />
               <span className="text-[10px] font-medium">More</span>
             </button>
@@ -246,7 +264,7 @@ export function AppShell({ apps, viewer, unread, locale = "en", guide, children,
         </nav>
       ) : null}
 
-      <AppDrawer open={drawerOpen} onOpenChange={setDrawerOpen} apps={apps} current={app?.key ?? null} currentHref={destination?.href ?? null} viewer={viewer} locale={locale} />
+      <AppDrawer open={drawerOpen} onOpenChange={setDrawerOpen} apps={apps} current={app?.key ?? null} currentHref={destination?.href ?? null} viewer={viewer} />
     </div>
   );
 }
@@ -364,7 +382,6 @@ function AppDrawer({
   current,
   currentHref,
   viewer,
-  locale,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -372,7 +389,6 @@ function AppDrawer({
   current: string | null;
   currentHref: string | null;
   viewer: ShellViewer | null;
-  locale: Locale;
 }) {
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange} swipeDirection="left">
@@ -404,7 +420,6 @@ function AppDrawer({
         <div className="mt-4 grid gap-3 px-1">
           <InstallButton className="h-11 justify-center rounded-full border border-line bg-surface text-sm font-medium text-ink" />
           <div className="flex items-center justify-between gap-2">
-            <LocaleSwitcher current={locale} />
             <ThemeSwitcher />
           </div>
           {viewer ? (

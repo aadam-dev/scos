@@ -201,8 +201,7 @@ test("a comma is read the way it was meant, and a wrong entry comes out with a r
   await page.getByLabel("What was wrong with it?").fill("Paid by someone else");
   await page.getByRole("button", { name: "Take it out" }).click();
   await expect(row).toHaveCount(0, { timeout: 20_000 });
-  const { data: kept } = await admin.from("audit_log").select("meta").eq("entity_id", data!.id).eq("action", "finance.removed").single();
-  expect(kept!.meta).toMatchObject({ reason: "Paid by someone else", amount: 45.75 });
+  await expect.poll(async () => (await admin.from("audit_log").select("meta").eq("entity_id", data!.id).eq("action", "finance.removed").maybeSingle()).data?.meta, { timeout: 20_000 }).toMatchObject({ reason: "Paid by someone else", amount: 45.75 });
 });
 
 test("nobody approves or sends a budget they haven't seen, and short money is counted as what arrived", async ({ browser }) => {

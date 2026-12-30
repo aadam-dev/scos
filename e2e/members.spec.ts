@@ -57,7 +57,7 @@ test("chair approves a join request and the applicant really becomes a member", 
   const chair = await persona(browser, "Kwame Boateng");
   await chair.goto("/admin/intake");
   await chair.getByRole("button", { name: "Accept Test Applicant" }).click();
-  await expect(chair.getByText("Request approved.")).toBeVisible({ timeout: 15_000 });
+  await expect(chair.getByText("Accepted. They have been told.")).toBeVisible({ timeout: 15_000 });
   const { data: after } = await admin.from("profiles").select("membership_status, committee_id").eq("id", applicantId).single();
   expect(after).toMatchObject({ membership_status: "active", committee_id: committeeId });
   const { data: events } = await admin.from("membership_events").select("action").eq("profile_id", applicantId);

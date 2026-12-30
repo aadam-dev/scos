@@ -19,6 +19,8 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
+export const metadata = { title: "Your profile | SCOS" };
+
 export default async function ProfilePage() {
   const [{ profile, committeeName }, prefs] = await Promise.all([getShellData(), getNotificationPreferences()]);
   if (!profile) return null;

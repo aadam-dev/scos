@@ -7,7 +7,7 @@ const KNOWN = {
   login: [
     "Could not start Google sign-in.",
     "Enter a valid email and password.",
-    "Could not sign in. Check your credentials.",
+    "That email or password isn't right.",
     "Too many tries. Wait a few minutes, then try again.",
     "Demo sign-in is off. Use your committee Google account.",
     "That demo role is not available.",

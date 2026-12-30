@@ -176,6 +176,8 @@ select pg_temp.did('att:' || m.id || p.id), m.id, p.id,
   (case when pg_temp.r('at' || m.id || p.id) < 0.42 + 0.5 * p.effort then 'present' when pg_temp.r('at' || m.id || p.id) > 0.94 then 'excused' else 'absent' end)::public.attendance_status, 'code', 'code', m.at + interval '4 minutes'
 from m join p on p.committee = m.committee and p.platform <> 'officer' where m.status = 'completed';
 
+-- Minutes someone wrote while trying the demo.
+delete from public.meeting_minutes where meeting_id::text like 'd3e0%' and id::text not like 'd3e0%';
 insert into public.meeting_minutes (id, meeting_id, summary, decisions, status, created_by, prepared_by, submitted_at, approved_by, approved_at, published_at, version, structured_minutes)
 select pg_temp.did('min:' || m.id), m.id, 'The team went through progress since the last meeting, agreed the plan for the coming weeks and shared out the work.', 'Agreed as recorded.',
   case when m.city = 'Accra' and m.i = 2 then 'submitted' else 'published' end,

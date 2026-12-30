@@ -36,7 +36,7 @@ export const roles: AcademyRole[] = [
     title: "Vice-Chairperson or Vice-Head",
     shortTitle: "Vice-Chair",
     purpose:
-      "Backs the chair, covers absences, and keeps campaigns moving when leadership bandwidth is thin.",
+      "Backs the chair, covers absences, and keeps campaigns moving when leaders are busy.",
     weeklyWork: [
       "Shadow chair priorities and escalate blockers",
       "Coordinate outreach and events leads",
@@ -80,7 +80,7 @@ export const roles: AcademyRole[] = [
     title: "Assistant Secretary",
     shortTitle: "Asst. Secretary",
     purpose:
-      "Supports documentation load, drafts notices, and keeps the secretary pipeline from stalling.",
+      "Supports documentation load, drafts notices, and keeps the secretary's work moving.",
     weeklyWork: [
       "Prep attendance sheets and agenda drafts",
       "Collect evidence links for activities",
@@ -102,7 +102,7 @@ export const roles: AcademyRole[] = [
     title: "Finance or Treasurer",
     shortTitle: "Finance",
     purpose:
-      "Tracks committee spending, receipts, and budget asks so Accra SC stays transparent with members.",
+      "Tracks committee spending, receipts, and budget requests so Accra SC stays transparent with members.",
     weeklyWork: [
       "Log expenses and receipts",
       "Confirm event budgets before spend",

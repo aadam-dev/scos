@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Dialog } from "@base-ui/react/dialog";
 import { CornerDownLeft, Search } from "lucide-react";
 import type { ShellApp } from "@/lib/apps";
 import { cn } from "@/lib/utils";
@@ -69,8 +70,6 @@ export function CommandPalette({ apps }: { apps: ShellApp[] }) {
           }
           return !value;
         });
-      } else if (event.key === "Escape") {
-        setOpen(false);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -82,8 +81,8 @@ export function CommandPalette({ apps }: { apps: ShellApp[] }) {
   }, []);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+    if (open) document.getElementById(`palette-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active]);
 
   function go(route: PaletteRoute | undefined) {
     if (!route) return;
@@ -91,19 +90,12 @@ export function CommandPalette({ apps }: { apps: ShellApp[] }) {
     router.push(route.href);
   }
 
-  if (!open) return null;
-
   return (
-    <div
-      className="fixed inset-0 z-[90] grid place-items-start bg-[oklch(0.2_0.02_265/0.35)] px-4 pt-[14vh] backdrop-blur-[2px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Go to a page"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) setOpen(false);
-      }}
-    >
-      <div className="mx-auto w-full max-w-lg overflow-hidden rounded-panel border border-line bg-surface text-ink shadow-pop">
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="fixed inset-0 z-[90] bg-[oklch(0.2_0.02_265/0.35)] backdrop-blur-[2px]" />
+        <Dialog.Popup initialFocus={inputRef} className="workspace-canvas in-page fixed inset-x-4 top-[14vh] z-[91] mx-auto max-w-lg overflow-hidden rounded-panel border border-line bg-surface text-ink shadow-pop outline-none">
+        <Dialog.Title className="sr-only">Go to a page</Dialog.Title>
         <div className="flex items-center gap-2 border-b border-line px-4">
           <Search className="size-4 text-ink-3" aria-hidden="true" />
           <input
@@ -130,6 +122,7 @@ export function CommandPalette({ apps }: { apps: ShellApp[] }) {
             role="combobox"
             aria-expanded="true"
             aria-controls="palette-results"
+            aria-activedescendant={items.length ? `palette-${active}` : undefined}
             className="h-12 w-full bg-transparent text-sm outline-none placeholder:text-ink-3"
           />
           <kbd className="rounded-[6px] border border-line px-1.5 py-0.5 text-[10px] text-ink-3">esc</kbd>
@@ -139,9 +132,10 @@ export function CommandPalette({ apps }: { apps: ShellApp[] }) {
             <li className="px-3 py-6 text-center text-sm text-ink-3">No page matches “{query}”.</li>
           ) : (
             items.map((item, index) => (
-              <li key={`${item.group}-${item.href}`} role="option" aria-selected={index === active}>
+              <li key={`${item.group}-${item.href}`} id={`palette-${index}`} role="option" aria-selected={index === active}>
                 <button
                   type="button"
+                  tabIndex={-1}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => go(item)}
                   className={cn(
@@ -159,7 +153,8 @@ export function CommandPalette({ apps }: { apps: ShellApp[] }) {
             ))
           )}
         </ul>
-      </div>
-    </div>
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

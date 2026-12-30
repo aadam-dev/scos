@@ -28,7 +28,7 @@ export function PageHeader({
         {back || meta ? (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
             {back ? (
-              <Link href={back.href} className="inline-flex items-center gap-1 hover:text-ink">
+              <Link href={back.href} className="inline-flex items-center gap-1 py-1 hover:text-ink">
                 <ArrowLeft className="size-3.5" aria-hidden /> {back.label}
               </Link>
             ) : null}

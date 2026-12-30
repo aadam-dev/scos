@@ -48,7 +48,7 @@ export function MeetingLine({ m, rsvp, children }: { m: MeetingRow; rsvp?: Rsvp 
   );
 }
 
-export function RsvpButtons({ meetingId, current }: { meetingId: string; current: Rsvp }) {
+export function RsvpButtons({ meetingId, title, current }: { meetingId: string; title: string; current: Rsvp }) {
   const options: { answer: Exclude<Rsvp, "pending">; label: string }[] = [
     { answer: "accepted", label: "I'll be there" },
     { answer: "tentative", label: "Maybe" },
@@ -60,7 +60,7 @@ export function RsvpButtons({ meetingId, current }: { meetingId: string; current
         <ActionForm key={o.answer} action={respondToMeeting}>
           <input type="hidden" name="meetingId" value={meetingId} />
           <input type="hidden" name="answer" value={o.answer} />
-          <WButton type="submit" size="sm" variant={current === o.answer ? "primary" : "secondary"} aria-pressed={current === o.answer}>
+          <WButton type="submit" size="sm" variant={current === o.answer ? "primary" : "secondary"} aria-label={`${o.label}, ${title}`} aria-pressed={current === o.answer}>
             {o.label}
           </WButton>
         </ActionForm>

@@ -113,7 +113,7 @@ export default async function MeetingsPage() {
           <ul className="rounded-card bg-surface p-4 shadow-card">
             {waiting.map((m) => (
               <MeetingLine key={m.id} m={m}>
-                <RsvpButtons meetingId={m.id} current="pending" />
+                <RsvpButtons meetingId={m.id} title={m.title} current="pending" />
               </MeetingLine>
             ))}
           </ul>

@@ -14,7 +14,7 @@ export function ProfileCalendar({ url }: { url: string | null }) {
     return (
       <form action={setCalendarLink} className="flex flex-wrap items-center gap-3">
         <input type="hidden" name="on" value="yes" />
-        <p className="min-w-56 flex-1 text-sm text-ink-2">Your meetings, and the events you said yes to, in Google Calendar, Apple Calendar or Outlook. Changes follow by themselves.</p>
+        <p className="min-w-[min(14rem,100%)] flex-1 text-sm text-ink-2">Your meetings, and the events you said yes to, in Google Calendar, Apple Calendar or Outlook. Changes follow by themselves.</p>
         <FormSubmitButton pendingLabel="Setting up...">Set it up</FormSubmitButton>
       </form>
     );
@@ -41,7 +41,7 @@ export function ProfileCalendar({ url }: { url: string | null }) {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[0.8125rem] text-ink-3">
-        <p className="min-w-56 flex-1">Anyone with this address can see your meetings, so keep it to yourself.</p>
+        <p className="min-w-[min(14rem,100%)] flex-1">Anyone with this address can see your meetings, so keep it to yourself.</p>
         <form action={setCalendarLink}><input type="hidden" name="on" value="yes" /><FormSubmitButton size="sm" variant="ghost" pendingLabel="Replacing...">Replace the address</FormSubmitButton></form>
         <form action={setCalendarLink}><input type="hidden" name="on" value="no" /><FormSubmitButton size="sm" variant="ghost" pendingLabel="Turning off...">Turn off</FormSubmitButton></form>
       </div>

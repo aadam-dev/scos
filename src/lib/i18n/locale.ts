@@ -1,13 +1,11 @@
-import { cookies } from "next/headers";
 import type { Locale } from "./messages";
 import { isRtl } from "./messages";
 
 export const LOCALE_COOKIE = "scos_locale";
 
 export async function getRequestLocale(): Promise<Locale> {
-  const jar = await cookies();
-  const raw = jar.get(LOCALE_COOKIE)?.value;
-  if (raw === "fr" || raw === "ar" || raw === "en") return raw;
+  // The pages are only written in English. Until they are translated, a page must not say it is in
+  // another language: a screen reader would read English with the wrong voice, and Arabic flips it.
   return "en";
 }
 

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { Menu } from "lucide-react";
@@ -35,14 +36,8 @@ export function MarketingHeader() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Link href="/contact">
-            <Button variant="ghost" className="text-ink-600 hover:bg-brand-50 hover:text-brand-800">
-              Contact
-            </Button>
-          </Link>
-          <Link href="/login">
-            <Button className="rounded-full bg-ink text-white hover:bg-brand">Sign in</Button>
-          </Link>
+          <Link href="/contact" className={cn(buttonVariants({ variant: "ghost" }), "text-ink-600 hover:bg-brand-50 hover:text-brand-800")}>Contact</Link>
+          <Link href="/login" className={cn(buttonVariants(), "rounded-full bg-ink text-white hover:bg-brand")}>Sign in</Link>
         </div>
 
         <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -68,9 +63,7 @@ export function MarketingHeader() {
               >
                 Contact
               </Link>
-              <Link href="/login" onClick={() => setIsOpen(false)} className="mt-4">
-                <Button className="w-full rounded-full bg-ink text-white hover:bg-brand">Sign in</Button>
-              </Link>
+              <Link href="/login" onClick={() => setIsOpen(false)} className={cn(buttonVariants(), "mt-4 w-full rounded-full bg-ink text-white hover:bg-brand")}>Sign in</Link>
             </nav>
           </SheetContent>
         </Sheet>
