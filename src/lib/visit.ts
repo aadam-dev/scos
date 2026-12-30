@@ -147,7 +147,10 @@ export function ignoreSwitch() {
   if (v !== "1" && v !== "0") return null;
   try {
     if (v === "1") localStorage.setItem(IGNORE, "1");
-    else localStorage.removeItem(IGNORE);
+    else {
+      localStorage.removeItem(IGNORE);
+      document.cookie = `${IGNORE}=; path=/; max-age=0; domain=aadambuilds.dev`; // the shared one too
+    }
   } catch {
     return "This browser blocks storage, so the choice can't be kept";
   }
