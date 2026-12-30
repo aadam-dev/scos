@@ -158,7 +158,8 @@ const RULES: Rule[] = [
 
   // officer_invites
   { table: "officer_invites", op: "select", allow: ["officer"] },
-  { table: "officer_invites", op: "insert", allow: ["officer"] },
+  { table: "officer_invites", op: "insert", allow: ["officer"], note: "only through name_officer()" },
+  { table: "officer_invites", op: "delete", when: "not used yet", allow: ["officer"] },
 
   // committee_invites
   { table: "committee_invites", op: "select", allow: MANAGERS },

@@ -1,21 +1,23 @@
-import { inviteOfficer } from "@/actions/officer";
+import { inviteOfficer, withdrawOfficerInvite } from "@/actions/officer";
 import { CommitteeTable } from "@/components/officer/committee-table";
 import { CommitteesMap } from "@/components/map/committees-map";
 import { ActionForm } from "@/components/ui/action-form";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ButtonLink, EmptyState, Insight, Metric, MetricGroup, PageHeader, Section, SegmentBar, TwoColumn } from "@/components/workspace";
+import { ButtonLink, EmptyState, Insight, Metric, MetricGroup, PageHeader, Section, SegmentBar, TwoColumn, WButton } from "@/components/workspace";
 import { getCommitteeMapItems } from "@/lib/committee-map";
 import { hours, longDate, plural, shortDate } from "@/lib/dates";
 import { requireOfficerProfile } from "@/lib/officer";
 import { loadProgramme } from "@/lib/programme";
+import { createClient } from "@/lib/supabase/server";
 import { pct, STANDING_RULES } from "@/lib/standing";
 
 export const metadata = { title: "Officer desk | SCOS" };
 
 export default async function OfficerDeskPage() {
   const [officer, programme, mapItems] = await Promise.all([requireOfficerProfile(), loadProgramme(), getCommitteeMapItems()]);
+  const { data: invites } = officer.platform_role === "officer" ? await (await createClient()).from("officer_invites").select("id, email, created_at").is("accepted_at", null).order("created_at") : { data: null };
   const { active, waiting, cycle, reports, reportOf } = programme;
   const sum = (k: "members" | "members_on_track" | "minutes_claimed" | "attendance_present" | "attendance_expected" | "meetings_held") => active.reduce((n, a) => n + Number(a.row[k]), 0);
   const attendance = pct(sum("attendance_present"), sum("attendance_expected"));
@@ -68,7 +70,7 @@ export default async function OfficerDeskPage() {
             <CommitteesMap committees={mapItems.filter((m) => !slugs.size || slugs.has(m.slug))} className="relative h-[380px] w-full overflow-hidden rounded-card" />
           </Section>
             {officer.platform_role === "officer" ? (
-              <Section id="invite" title="Name another officer" description="Keeps a record of who is to join you. Let them know yourself.">
+              <Section id="invite" title="Name another officer" description="They become an SC Officer, with everything you can see, the first time they sign in with this address.">
                 <ActionForm action={inviteOfficer} className="grid gap-3">
                   <div className="grid gap-1.5">
                     <Label htmlFor="officer-email">Their email</Label>
@@ -76,6 +78,16 @@ export default async function OfficerDeskPage() {
                   </div>
                   <FormSubmitButton pendingLabel="Saving..." className="justify-self-start">Add</FormSubmitButton>
                 </ActionForm>
+                {invites?.length ? (
+                  <ul className="mt-5 border-t border-line" aria-label="Named, not signed in yet">
+                    {invites.map((i) => (
+                      <li key={i.id} className="flex items-center justify-between gap-3 border-b border-line py-2.5">
+                        <span className="min-w-0"><span className="block truncate text-sm">{i.email}</span><span className="text-[0.8125rem] text-ink-3">Named {shortDate(i.created_at)}. Not signed in yet.</span></span>
+                        <ActionForm action={withdrawOfficerInvite}><input type="hidden" name="id" value={i.id} /><WButton type="submit" variant="quiet" size="sm" aria-label={`Take ${i.email} off the list`}>Remove</WButton></ActionForm>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </Section>
             ) : null}
           </>

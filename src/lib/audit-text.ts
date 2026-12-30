@@ -246,7 +246,7 @@ const CREATE: Record<string, (c: Ctx) => Said> = {
   membership_requests: ({ who, self }) => (self ? { did: "asked to join", record: null } : { did: "recorded a request to join from", record: who }),
   committee_roster: ({ title }) => ({ did: "added to the member list:", record: title }),
   committee_invites: ({ title }) => ({ did: "invited to the committee:", record: title }),
-  officer_invites: ({ title }) => ({ did: "invited as an IOU officer:", record: title }),
+  officer_invites: ({ title }) => ({ did: "named as an SC Officer:", record: title }),
   documents: ({ title }) => ({ did: "added a file:", record: title }),
   committee_assets: ({ title }) => ({ did: "added to the archive:", record: title }),
   events: ({ title }) => ({ did: "created an event:", record: title }),
