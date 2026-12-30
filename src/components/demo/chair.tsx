@@ -10,6 +10,49 @@ import { DEFAULT_PRIZES, optionsText, optionText } from "@/lib/awareness/prizes"
 import { exercise, Spot, type Story } from "./engine";
 import { Choices, DemoText, Facts, SampleFile, Sheet, Suggest, Tick } from "./parts";
 
+// ── Notice who has stopped coming ────────────────────────────────────────────
+
+const callInTime = exercise<{ why: boolean; called: boolean; note: string; noted: boolean }>({
+  screen: "Who's taking part",
+  initial: () => ({ why: false, called: false, note: "", noted: false }),
+  steps: [
+    { key: "why", say: "SCOS says Yusuf is slipping. See why.", done: (s) => s.why, auto: (s) => ({ ...s, why: true }) },
+    { key: "call", say: "Two missed meetings is a good time to call. Call Yusuf.", done: (s) => s.called, auto: (s) => ({ ...s, called: true }) },
+    { key: "note", say: "Write what Yusuf said, so the secretary doesn't call too.", done: (s) => s.noted, auto: (s) => ({ ...s, note: "Exams until the 20th, then back.", noted: true }) },
+  ],
+  Screen: ({ s, set }) => (
+    <Sheet title="Worth a call" actions={<StatusChip label={s.noted ? "Slipping, contacted" : "Slipping"} tone="warn" />}>
+      <div>
+        <p className="font-medium text-ink">Yusuf Rahman</p>
+        <p className="text-sm text-ink-3">Member since March</p>
+      </div>
+      {s.why ? (
+        <div className="step-in grid gap-2 text-sm">
+          <div className="flex gap-1.5" role="img" aria-label="The last five meetings: came, excused, came, missed, missed">
+            {["Came", "Excused", "Came", "Missed", "Missed"].map((m, i) => (
+              <span key={i} className={`grid h-11 flex-1 place-items-center rounded-[10px] text-xs ${m === "Came" ? "bg-pos-soft text-ink" : m === "Missed" ? "bg-warn-soft text-ink" : "bg-surface-2 text-ink-3"}`}>{m}</span>
+            ))}
+          </div>
+          <p className="text-ink-2">Missed the last 2 meetings. The excused one doesn&apos;t count.</p>
+        </div>
+      ) : (
+        <Spot name="why" className="w-fit"><WButton type="button" variant="secondary" onClick={() => set({ why: true })}>Why does it say this?</WButton></Spot>
+      )}
+      {s.why && !s.called ? <Spot name="call" className="w-fit"><WButton type="button" size="lg" onClick={() => set({ called: true })}><Phone aria-hidden /> Call Yusuf</WButton></Spot> : null}
+      {s.called && !s.noted ? (
+        <Spot name="note" className="step-in grid gap-3">
+          <Field id="demo-call" label="What did Yusuf say?">
+            <DemoText id="demo-call" value={s.note} onChange={(note) => set({ note })} onDone={() => undefined} />
+            <Suggest label="Example" items={["Exams until the 20th, then back."]} onPick={(note) => set({ note })} />
+          </Field>
+          <WButton type="button" size="lg" className="w-fit" disabled={s.note.trim().length < 3} onClick={() => set({ noted: true })}>Save the note</WButton>
+        </Spot>
+      ) : null}
+      {s.noted ? <Alert variant="success"><span className="font-medium">You got in touch today:</span> {s.note} <span className="block text-ink-2">Only you and the secretary can read this.</span></Alert> : null}
+    </Sheet>
+  ),
+});
+
 // ── Check logs and send them to IOU ──────────────────────────────────────────
 
 interface SendState {
@@ -410,6 +453,7 @@ const prizes = exercise<{ own: string | null; members: string[]; saved: boolean 
 });
 
 export const EXERCISES = {
+  "call-in-time": callInTime,
   "ask-the-officers": ask,
   "name-prize-winners": prizes,
   "send-logs-to-iou": send,

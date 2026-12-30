@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "tools/**",
     "public/**",
+    "video/**",
   ]),
 ]);
 

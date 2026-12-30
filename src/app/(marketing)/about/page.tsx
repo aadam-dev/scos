@@ -7,7 +7,7 @@ import { PlatformDisclaimer } from "@/components/layout/platform-disclaimer";
 export const metadata: Metadata = {
   title: "About SCOS | Student Committee Operating System",
   description:
-    "What SCOS is, where it started, and how student committees use it for meetings, logs, and reports.",
+    "What SCOS is, why an IOU student built it, and what it does for Student Committees.",
 };
 
 const values = [
@@ -75,8 +75,7 @@ export default function AboutPage() {
                 </div>
               </div>
               <p className="text-lg font-medium leading-relaxed text-brand-50">
-                Built to match how committees actually work through a term, not how slide decks
-                describe them.
+                Built around what a committee does in a semester, from the first meeting to the handover.
               </p>
             </div>
           </div>
@@ -108,15 +107,21 @@ export default function AboutPage() {
       <section className="py-16 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-3xl">
-            <p className="caption mb-4 text-brand-700">Origin</p>
-            <h2 className="heading-2 mb-4 text-ink-900">
-              Started in Accra, open to other committees
-            </h2>
-            <p className="body-large mb-8 text-ink-600">
-              The Ghana Accra Student Committee needed a single place for minutes, service logs,
-              and semester exports, and SCOS began there. It now covers every Student Committee, the
-              SC Officers who support them, and Awareness Month.
-            </p>
+            <p className="caption mb-4 text-brand-700">Where it came from</p>
+            <h2 className="heading-2 mb-4 text-ink-900">Two things a student noticed</h2>
+            <div className="body-large mb-8 grid gap-4 text-ink-600">
+              <p>
+                SCOS was built by an IOU student who cared about two things. The map of our committees
+                should name Palestine. And when a member drifts away from a committee, somebody
+                should notice.
+              </p>
+              <p>
+                So SCOS draws its own map, with Palestine on it by name. It keeps attendance and
+                service in one record, so a committee can see who has gone quiet while there is still
+                time to call. It was first planned for the committee in Accra, then built for every one.
+              </p>
+              <p>No committee uses it yet. We want the Student Committees&apos; view first.</p>
+            </div>
             <PlatformDisclaimer variant="full" />
           </div>
         </div>

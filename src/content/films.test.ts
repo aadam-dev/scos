@@ -13,10 +13,19 @@ describe("walkthrough videos", () => {
   it("keeps each file small, with a picture and captions that say the same words", () => {
     for (const f of FILMS) {
       const at = (ext: string) => `public/films/${f.slug}.${ext}`;
-      expect(statSync(at("mp4")).size, f.slug).toBeLessThan(5_000_000);
+      expect(statSync(at("mp4")).size, f.slug).toBeLessThan(f.slug === OVERVIEW ? 12_000_000 : 5_000_000);
       expect(existsSync(at("jpg")), f.slug).toBe(true);
       const vtt = readFileSync(at("vtt"), "utf8");
       for (const c of f.cues) expect(vtt).toContain(c.text);
+    }
+  });
+
+  it("gives the main video parts that start where a line starts, in order", () => {
+    const main = FILMS.find((f) => f.slug === OVERVIEW)!;
+    expect(main.chapters!.length).toBeGreaterThan(5);
+    for (const [i, c] of main.chapters!.entries()) {
+      expect(main.cues.map((q) => q.at), c.title).toContain(c.at);
+      if (i) expect(c.at).toBeGreaterThan(main.chapters![i - 1]!.at);
     }
   });
 

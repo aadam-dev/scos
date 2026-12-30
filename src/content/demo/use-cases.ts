@@ -1,9 +1,9 @@
 /**
- * What the demo page teaches, in the order a committee meets it. Plain words and no
+ * What the demo page teaches, in the order people read it, SC Officers first. Plain words and no
  * code, so the page, the share links and the tests all read the same list. The
  * exercises themselves are in components/demo.
  *
- * Everyone and everything named here is made up.
+ * Every record and figure here is an example.
  */
 export type DemoRole = "member" | "chair" | "treasurer" | "officer" | "judge" | "anyone";
 
@@ -16,10 +16,10 @@ export interface DemoRoleInfo {
 }
 
 export const DEMO_ROLES: DemoRoleInfo[] = [
-  { key: "member", label: "Member", who: "Amina Mensah, member", blurb: "Log service, check in, and get a certificate anyone can check." },
-  { key: "chair", label: "Chair or secretary", who: "Kwame Boateng, chair", blurb: "Run meetings and events, send logs to IOU and submit one Awareness Month report." },
+  { key: "officer", label: "SC Officer", who: "Sister Noor, SC Officer", blurb: "See every committee, know what needs your attention, and decide with the facts in front of you." },
+  { key: "chair", label: "Chair or secretary", who: "Kwame Boateng, chair", blurb: "Turn your members' work into one report, run meetings and events, and see what is waiting for you." },
   { key: "treasurer", label: "Treasurer", who: "Fatima Diallo, treasurer", blurb: "Keep one ledger with a receipt for every expense." },
-  { key: "officer", label: "SC Officer", who: "Sister Noor, SC Officer", blurb: "See every committee, review their reports and agree the results." },
+  { key: "member", label: "Member", who: "Amina Mensah, member", blurb: "Add your work and proof, log service, and get a certificate anyone can check." },
   { key: "judge", label: "Judge", who: "You, a judge", blurb: "Score Awareness Month reports from a private link. No account needed." },
   { key: "anyone", label: "Anyone", who: "A visitor", blurb: "Check a certificate or find a committee. No account needed." },
 ];
@@ -38,7 +38,16 @@ export interface UseCase {
   where: string;
 }
 
-export const USE_CASES: UseCase[] = [
+const ALL: UseCase[] = [
+  {
+    slug: "add-your-evidence",
+    role: "member",
+    title: "Add your Awareness Month work",
+    why: "Add it once, with its proof, on your phone. It goes straight into your committee's report.",
+    minutes: 1,
+    finish: { title: "Your work is in the report", text: "It sits in its section with your photo and caption. Nobody has to ask you for it again.", told: "Yusuf is asked to confirm that he took part, so the report can credit him." },
+    where: "Awareness, then My evidence",
+  },
   {
     slug: "log-your-hours",
     role: "member",
@@ -106,6 +115,25 @@ export const USE_CASES: UseCase[] = [
     where: "Logbook, then My rewards",
   },
   {
+    slug: "awareness-report",
+    role: "chair",
+    title: "Submit your Awareness Month report",
+    why: "The report is built from evidence you collect during the month, not put together from chats at the end.",
+    minutes: 2,
+    film: "awareness-report",
+    finish: { title: "Report submitted", text: "It can't be changed now, unless an SC Officer returns it with a note.", told: "The SC Officers are told it is ready to review." },
+    where: "Awareness, then Our report",
+  },
+  {
+    slug: "call-in-time",
+    role: "chair",
+    title: "Notice who has stopped coming",
+    why: "People rarely say they are leaving. SCOS shows you after two missed meetings, while a call still helps.",
+    minutes: 1,
+    finish: { title: "Nobody drifted away unseen", text: "Your note stays with their name, so nobody asks them twice. Meetings missed while someone is away never count against them.", told: "The member sees the same thing on their own Home, in kinder words, and can say they are away." },
+    where: "Committee, then Who's taking part",
+  },
+  {
     slug: "send-logs-to-iou",
     role: "chair",
     title: "Check logs and send them to IOU",
@@ -156,16 +184,6 @@ export const USE_CASES: UseCase[] = [
     where: "Outreach, then Visits",
   },
   {
-    slug: "awareness-report",
-    role: "chair",
-    title: "Submit your Awareness Month report",
-    why: "The report is built from evidence you collect during the month, not written in the last night.",
-    minutes: 2,
-    film: "awareness-report",
-    finish: { title: "Report submitted", text: "It can't be changed now, unless an SC Officer returns it with a note.", told: "The SC Officers are told it is ready to review." },
-    where: "Awareness, then Our report",
-  },
-  {
     slug: "ask-the-officers",
     role: "chair",
     title: "Ask the SC Officers",
@@ -212,15 +230,6 @@ export const USE_CASES: UseCase[] = [
     where: "Finance, then Funding",
   },
   {
-    slug: "send-a-message",
-    role: "officer",
-    title: "Tell every committee, and see who saw it",
-    why: "Write once instead of posting in every WhatsApp group, then remind only the people who haven't replied.",
-    minutes: 1,
-    finish: { title: "Everyone has it, and you can prove it", text: "You see who opened it and who is coming, committee by committee. SCOS also reminds people the day before a reply is due.", told: "Each person is told in SCOS, and on their phone if they switched alerts on." },
-    where: "Officer, then Messages",
-  },
-  {
     slug: "compare-committees",
     role: "officer",
     title: "See which committees need you",
@@ -229,6 +238,34 @@ export const USE_CASES: UseCase[] = [
     film: "officer-desk",
     finish: { title: "You know who to call, and why", text: "The rules are the same for everyone and written on the page. There is no hidden score." },
     where: "Officer, then Officer desk",
+  },
+  {
+    slug: "return-a-report",
+    role: "officer",
+    title: "Return a report with a note",
+    why: "Clear feedback in the right place, with nothing lost in email.",
+    minutes: 1,
+    film: "awareness-report",
+    finish: { title: "Returned with your note", text: "The committee can edit the report and send it again. Your note stays with it.", told: "The chair and secretary are told at once." },
+    where: "Awareness, then All committees",
+  },
+  {
+    slug: "see-who-is-falling-away",
+    role: "officer",
+    title: "See who is falling away, and why",
+    why: "Members go quiet long before a committee does. See it in every committee, judged by the same rules.",
+    minutes: 1,
+    finish: { title: "You know who, and why", text: "Each reason comes from the register and the logbook, so anyone can check it. SCOS never removes or penalises anyone. People decide." },
+    where: "Officer, then Committees",
+  },
+  {
+    slug: "send-a-message",
+    role: "officer",
+    title: "Tell every committee, and see who saw it",
+    why: "Write once instead of posting in every WhatsApp group, then remind only the people who haven't replied.",
+    minutes: 1,
+    finish: { title: "Everyone has it, and you can prove it", text: "You see who opened it and who is coming, committee by committee. SCOS also reminds people the day before a reply is due.", told: "Each person is told in SCOS, and on their phone if they switched alerts on." },
+    where: "Officer, then Messages",
   },
   {
     slug: "decide-a-budget",
@@ -247,16 +284,6 @@ export const USE_CASES: UseCase[] = [
     minutes: 1,
     finish: { title: "The issue is solved", text: "The whole conversation stays with it. If it wasn't solved after all, a reply opens it again.", told: "The person who sent it is told each time you reply." },
     where: "Officer, then Requests",
-  },
-  {
-    slug: "return-a-report",
-    role: "officer",
-    title: "Return a report with a note",
-    why: "Clear feedback in the right place, with nothing lost in email.",
-    minutes: 1,
-    film: "awareness-report",
-    finish: { title: "Returned with your note", text: "The committee can edit the report and send it again. Your note stays with it.", told: "The chair and secretary are told at once." },
-    where: "Awareness, then All committees",
   },
   {
     slug: "agree-the-ranking",
@@ -326,6 +353,9 @@ export const USE_CASES: UseCase[] = [
     where: "The Map page",
   },
 ];
+
+/** Grouped by role, in the order the roles are shown, so "next" always follows the page. */
+export const USE_CASES: UseCase[] = DEMO_ROLES.flatMap((r) => ALL.filter((u) => u.role === r.key));
 
 export const findUseCase = (slug: string) => USE_CASES.find((u) => u.slug === slug) ?? null;
 export const casesFor = (role: DemoRole) => USE_CASES.filter((u) => u.role === role);

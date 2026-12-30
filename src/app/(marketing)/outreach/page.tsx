@@ -9,8 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { submitOutreachSignup } from "@/actions/public-tools";
 
 export const metadata: Metadata = {
-  title: "Outreach - Ghana Accra Student Committee",
-  description: "Join Accra SC outreach shifts and build toward community service hours.",
+  title: "Outreach | SCOS",
+  description: "Help a Student Committee with its outreach, and build towards community service hours.",
 };
 
 async function getPublishedOutreach() {
@@ -35,7 +35,7 @@ export default async function OutreachPage() {
       <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
         <p className="font-mono text-xs uppercase tracking-[0.2em] text-brand-700">Outreach</p>
         <h1 className="mt-3 max-w-2xl text-4xl font-bold tracking-tight text-ink-950 md:text-5xl">
-          Link up with Accra SC on the ground
+          Help a Student Committee on the ground
         </h1>
         <p className="mt-4 max-w-2xl text-lg text-ink-600">
           Sign up for published shifts. The committee contacts you first. Community service hours
@@ -47,7 +47,7 @@ export default async function OutreachPage() {
           {opportunities.length === 0 ? (
             <Card className="border-ink-200">
               <CardContent className="py-10 text-center text-sm text-ink-600">
-                No outreach openings are published right now. Check back soon or contact Accra SC.
+                No outreach openings are published right now. Check back soon, or find your committee on the map.
               </CardContent>
             </Card>
           ) : (

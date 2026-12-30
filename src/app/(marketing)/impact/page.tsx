@@ -19,7 +19,7 @@ export default async function ImpactPage() {
   const countries = new Set(active.map((c) => c.country_code));
 
   const totals = [
-    { label: "Active committees", value: formatNumber(active.length) },
+    { label: "Committees listed", value: formatNumber(active.length) },
     { label: "Countries", value: formatNumber(countries.size) },
   ];
 
@@ -31,11 +31,11 @@ export default async function ImpactPage() {
             Impact
           </p>
           <h1 className="max-w-3xl text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-            Our impact, in one place
+            IOU Student Committees, in one place
           </h1>
           <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-            The committees on SCOS today, and where they are. Totals for hours and events will be added
-            once they can be counted from the records. Names, receipts and individual hours are
+            The committees on the map, and where they are. None uses SCOS yet, so there are no hours or
+            events to count. Totals will come from the records once there are some. Names, receipts and individual hours are
             never public.
           </p>
         </div>

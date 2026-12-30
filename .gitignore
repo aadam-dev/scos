@@ -1,5 +1,8 @@
 # dependencies
 /node_modules
+/video/node_modules
+/video/out
+/video/public/shots
 /.pnp
 .pnp.*
 .yarn/*

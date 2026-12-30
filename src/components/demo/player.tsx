@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Check, RotateCcw, Sparkles } from "lucide-react"
 import { ButtonLink, WButton } from "@/components/workspace/button";
 import { DEMO_ROLES, USE_CASES, type DemoRole, type UseCase } from "@/content/demo/use-cases";
 import { cn } from "@/lib/utils";
-import { currentStep, finishExercise, readStory, showSpot, StepProvider, type AnyExercise } from "./engine";
+import { currentStep, finishExercise, lookAt, readStory, showSpot, StepProvider, type AnyExercise } from "./engine";
 
 /** Each role's exercises load only when one is opened. */
 const LOAD: Record<DemoRole, () => Promise<{ EXERCISES: Record<string, AnyExercise> }>> = {
@@ -28,6 +28,7 @@ export function DemoPlayer({ useCase }: { useCase: UseCase }) {
     );
   }, [useCase]);
   useEffect(load, [load]);
+  useEffect(() => lookAt(useCase.role), [useCase.role]);
 
   if (failed)
     return (

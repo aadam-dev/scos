@@ -10,7 +10,7 @@ export function FilmPlayer({ film, className, transcript = true }: { film: Film;
         <track kind="captions" src={`/films/${film.slug}.vtt`} srcLang="en" label="English" />
       </video>
       <figcaption className="text-sm text-ink-3">
-        <span className="num">{clock(film.seconds)}</span>, captions, no sound. Everyone shown is made up.
+        <span className="num">{clock(film.seconds)}</span>, captions, no sound. The records and figures are examples.
         {transcript ? (
           <details className="mt-1">
             <summary className="w-fit cursor-pointer text-ink-2 underline underline-offset-2 hover:text-ink">Read it instead</summary>

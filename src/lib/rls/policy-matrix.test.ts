@@ -161,6 +161,9 @@ const RULES: Rule[] = [
   { table: "officer_invites", op: "insert", allow: ["officer"], note: "only through name_officer()" },
   { table: "officer_invites", op: "delete", when: "not used yet", allow: ["officer"] },
 
+  // member_away and member_contacts: nobody reads or writes them directly. People go through my_standing(),
+  // people_standing(), set_away() and note_contact(), checked in supabase/tests/taking_part.sql.
+
   // committee_invites
   { table: "committee_invites", op: "select", allow: MANAGERS },
   { table: "committee_invites", op: "insert", allow: MANAGERS },

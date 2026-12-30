@@ -39,10 +39,10 @@ const scenes = [
 ] as const;
 
 const ledger = [
-  ["Accra SC", "Accra", "Meetings, hours, and the ledger."],
+  ["Accra SC", "Accra", "Ghana."],
   ["Ramallah SC", "Ramallah", "On the map. Palestine is labelled by us."],
-  ["Kuala Lumpur SC", "Kuala Lumpur", "Ready for a roster."],
-  ["London SC", "London", "Ready for a roster."],
+  ["Jamaica SC", "Kingston", "Jamaica."],
+  ["Sri Lanka SC", "Colombo", "Sri Lanka."],
 ];
 
 export function HomeStage() {
@@ -68,10 +68,10 @@ export function HomeStage() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                href="/login"
+                href="/demo"
                 className="inline-flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium text-ink transition duration-200 hover:bg-brand-tint"
               >
-                Enter the workspace
+                See how it works
               </Link>
               <Link
                 href="/committees"
@@ -169,13 +169,13 @@ export function HomeStage() {
       <section className="bg-ink text-white">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-4 py-16 sm:px-6 md:flex-row md:items-end lg:px-8 lg:py-20">
           <h2 className="max-w-[16ch] font-display text-4xl leading-tight md:text-5xl">
-            Open a role and walk the workspace.
+            See what it does, then try it yourself.
           </h2>
           <Link
-            href="/login"
+            href="/demo"
             className="inline-flex h-12 items-center rounded-full bg-white px-6 text-sm font-medium text-ink transition duration-200 hover:bg-brand-tint"
           >
-            Review the interface
+            Open the demo
           </Link>
         </div>
       </section>

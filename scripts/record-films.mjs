@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Makes the walkthrough videos for /demo from the real screens.
+// Makes the short task videos for /demo from the real screens. The main one is made in video/.
 //
 //   node scripts/record-films.mjs [film ...]        (needs ffmpeg, and SCOS running on made-up demo data)
 //
@@ -178,41 +178,6 @@ const FILMS = {
   },
 };
 
-FILMS.overview = {
-  title: "SCOS in two minutes",
-  play: async ({ as, open, s }) => {
-    let p = await open("/");
-    await s(p, "SCOS is one place for everything an IOU Student Committee does.");
-    p = await as(AMINA, "/dashboard");
-    await s(p, "Members see what needs them today, and nothing else.", p.getByRole("heading", { name: "Needs you" }));
-    await p.goto(`${BASE}/activities/new`);
-    await p.getByLabel("In a few words").fill("Information table at Madina");
-    await s(p, "They log service in under a minute, from a phone if they like.", p.getByRole("button", { name: "Save to my logbook" }));
-    await p.goto(`${BASE}/reports`);
-    await s(p, "Their hours turn into a report and a certificate anyone can check.", p.getByRole("link", { name: "Download PDF" }).first());
-    p = await as(KWAME, "/dashboard");
-    await s(p, "The chair starts with what is waiting: logs, minutes, people who want to join.", p.getByRole("heading", { name: "Needs you" }));
-    await p.goto(`${BASE}/admin/activities`);
-    await s(p, "Logs are checked against their proof, then marked as sent to IOU. IOU decides.", p.getByRole("button", { name: "Mark as sent to IOU" }));
-    await p.goto(`${BASE}/meetings`);
-    await s(p, "Meetings keep their agenda, attendance, minutes and decisions together.");
-    await p.goto(`${BASE}/visits/people`);
-    await s(p, "People met on a visit get a follow-up date, so nobody is forgotten.", p.getByRole("link", { name: /^Due now/ }));
-    p = await as(FATIMA, "/finance");
-    await s(p, "The treasurer keeps every entry with its receipt.", p.getByRole("heading", { name: "Where we stand" }));
-    p = await as(KWAME, "/awareness/report");
-    await s(p, "Awareness Month evidence becomes one report, ready for the SC Officers.");
-    p = await as(NOOR, "/officer");
-    await s(p, "Officers see every committee, and what needs a decision.", p.getByRole("link", { name: /^Decide/ }));
-    await p.goto(`${BASE}/officer/awareness/judging`);
-    await s(p, "A panel scores the reports on the same questions, and the all-rep meeting agrees the ranking.", p.getByRole("heading", { name: "Ranking" }));
-    await p.goto(`${BASE}/officer/report`);
-    await s(p, "The whole semester is one download.", p.getByRole("link", { name: "Download PDF" }));
-    p = await open("/demo");
-    await s(p, "Now try it yourself. Nothing you do on the demo page is saved.", p.getByRole("link", { name: "Try it yourself" }));
-  },
-};
-
 // ── Recording ────────────────────────────────────────────────────────────────
 
 const escapeHtml = (t) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
@@ -367,5 +332,5 @@ await Promise.all(
   }),
 );
 await browser.close();
-writeFileSync(LIST, `${JSON.stringify(Object.keys(FILMS).filter((k) => made[k]).map((k) => made[k]), null, 2)}\n`);
+writeFileSync(LIST, `${JSON.stringify(Object.values(made), null, 2)}\n`);
 if (failed.length) process.exit(1);

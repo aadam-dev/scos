@@ -9,8 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { submitInternshipApplication } from "@/actions/public-tools";
 
 export const metadata: Metadata = {
-  title: "Internships - Ghana Accra Student Committee",
-  description: "Express interest in local internship or volunteer opportunities with Accra SC.",
+  title: "Internships | SCOS",
+  description: "Express interest in local internship or volunteer opportunities with a Student Committee.",
 };
 
 export default function InternshipsPage() {
@@ -22,7 +22,7 @@ export default function InternshipsPage() {
           Local internship interest
         </h1>
         <p className="mt-4 text-lg leading-relaxed text-ink-600">
-          Accra SC reviews interest forms for local internship and volunteer tracks. Submitting does
+          The Student Committee reviews interest forms for local internship and volunteer tracks. Submitting does
           not place you on the roster. Hours begin only after membership and logged activities.
         </p>
 
@@ -30,7 +30,7 @@ export default function InternshipsPage() {
         <Card className="mt-10 border-ink-200">
           <CardHeader>
             <CardTitle>Interest form</CardTitle>
-            <CardDescription>Chair or secretary will follow up from the Accra inbox.</CardDescription>
+            <CardDescription>Chair or secretary will follow up.</CardDescription>
           </CardHeader>
           <CardContent>
             <ActionForm action={submitInternshipApplication} className="grid gap-4 md:grid-cols-2">
@@ -62,7 +62,7 @@ export default function InternshipsPage() {
                 <Input id="availability" name="availability" placeholder="Weekday evenings, weekends" />
               </div>
               <div className="md:col-span-2">
-                <Label htmlFor="motivation">Why Accra SC?</Label>
+                <Label htmlFor="motivation">Why would you like to join?</Label>
                 <Textarea id="motivation" name="motivation" required minLength={20} maxLength={4000} rows={5} aria-describedby="motivation-hint" />
                 <p id="motivation-hint" className="mt-1 text-xs text-ink-600">A sentence or two, at least 20 letters.</p>
               </div>

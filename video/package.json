@@ -1,0 +1,23 @@
+{
+  "name": "scos-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio",
+    "capture": "node scripts/capture.mjs",
+    "sounds": "node scripts/sounds.mjs",
+    "render": "node scripts/publish.mjs"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.552",
+    "@remotion/fonts": "^4.0.552",
+    "@remotion/media": "4.0.552",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "remotion": "4.0.552"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "typescript": "^5.9.3"
+  }
+}

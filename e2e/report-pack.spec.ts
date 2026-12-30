@@ -17,10 +17,13 @@ async function persona(browser: Browser, name: string): Promise<Page> {
 test("an officer makes the pack, and its hours agree with the officer desk", async ({ browser }) => {
   const officer = await persona(browser, "Sister Noor");
   await officer.goto("/officer");
-  const total = await officer.locator("#committees tfoot td").nth(3).innerText();
+  const foot = officer.locator("#committees tfoot td");
+  const falling = await foot.nth(3).innerText();
+  const total = await foot.nth(4).innerText();
   await officer.getByRole("main").getByRole("link", { name: "Report pack" }).click();
   await expect(officer.getByRole("heading", { name: "Report pack", level: 1 })).toBeVisible();
-  await expect(officer.locator("#committees tfoot td").nth(3)).toHaveText(total);
+  await expect(foot.nth(3)).toHaveText(falling);
+  await expect(foot.nth(4)).toHaveText(total);
 
   const pdf = await officer.request.get((await officer.getByRole("link", { name: "Download PDF" }).getAttribute("href"))!);
   expect(pdf.status()).toBe(200);
@@ -31,7 +34,10 @@ test("an officer makes the pack, and its hours agree with the officer desk", asy
   expect(xlsx.status()).toBe(200);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load((await xlsx.body()) as unknown as ArrayBuffer);
-  expect(wb.getWorksheet("Committees")!.lastRow!.getCell(7).value).toBe(Number(total.replace(/,/g, "")));
+  const sheet = wb.getWorksheet("Committees")!;
+  const last = (header: string) => sheet.lastRow!.getCell((sheet.getRow(1).values as unknown[]).indexOf(header)).value;
+  expect(last("Hours claimed")).toBe(Number(total.replace(/,/g, "")));
+  expect(`${last("Fallen away today")} fallen away, ${last("Slipping today")} slipping`).toBe(falling);
 
   await officer.goto("/officer/audit?area=audit");
   await expect(officer.getByText("made the report pack PDF").first()).toBeVisible();

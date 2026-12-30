@@ -35,9 +35,8 @@ export default function TermsPage() {
               as-is and may be updated or modified at any time.
             </p>
             <p className="text-ink-600 leading-relaxed">
-              SCOS is an independent project by <Builder />. It began with IOU&apos;s Student Committee
-              in Accra, Ghana, and is built for Student Committees everywhere. International Open
-              University (IOU) does not operate or endorse it, and using the Platform does not imply
+              SCOS is an independent project by <Builder />, built for every IOU Student Committee.
+              International Open University (IOU) does not operate or endorse it, and using the Platform does not imply
               IOU approval of committee operations or recorded service hours.
             </p>
           </section>

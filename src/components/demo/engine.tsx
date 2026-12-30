@@ -81,6 +81,8 @@ const KEY = "scos-demo";
 interface Kept {
   story: Story;
   done: string[];
+  /** The role last looked at, so "All exercises" goes back to the same list. */
+  role?: string;
 }
 const NOTHING: Kept = { story: {}, done: [] };
 let cache: Kept | null = null;
@@ -90,7 +92,7 @@ function read(): Kept {
   if (cache) return cache;
   try {
     const raw = JSON.parse(sessionStorage.getItem(KEY) ?? "null") as Partial<Kept> | null;
-    cache = { story: raw?.story ?? {}, done: Array.isArray(raw?.done) ? raw.done : [] };
+    cache = { story: raw?.story ?? {}, done: Array.isArray(raw?.done) ? raw.done : [], role: raw?.role };
   } catch {
     cache = NOTHING;
   }
@@ -116,6 +118,7 @@ export const useKept = () => useSyncExternalStore(subscribe, read, () => NOTHING
 export const readStory = () => read().story;
 export function finishExercise(slug: string, story: Partial<Story>) {
   const now = read();
-  write({ story: { ...now.story, ...story }, done: now.done.includes(slug) ? now.done : [...now.done, slug] });
+  write({ ...now, story: { ...now.story, ...story }, done: now.done.includes(slug) ? now.done : [...now.done, slug] });
 }
-export const forgetAll = () => write({ story: {}, done: [] });
+export const lookAt = (role: string) => { if (read().role !== role) write({ ...read(), role }); };
+export const forgetAll = () => write({ story: {}, done: [], role: read().role });

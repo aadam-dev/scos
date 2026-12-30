@@ -1,0 +1,51 @@
+{
+  "slug": "overview",
+  "title": "What SCOS does",
+  "parts": [
+    { "title": "How it works today", "lines": [
+      {"t": "In Awareness Month, photos and updates arrive in chat after chat.", "s": 4.4, "art": "send"},
+      {"t": "What has come in? What is still missing?", "s": 3.4, "art": "read"},
+      {"t": "Somebody has to ask, and ask again.", "s": 3.4, "art": "ask"},
+      {"t": "The rest of the committee's work is just as scattered.", "s": 4.4, "art": "places"}
+    ] },
+    { "title": "One place", "lines": [
+      {"t": "The Student Committee Operating System brings it together.", "s": 3.6, "art": "gather"},
+      {"t": "One place for every committee to run its work.", "s": 3.8, "art": "name"}
+    ] },
+    { "title": "Awareness Month", "tag": "Awareness Month", "lines": [
+      {"t": "Members add their work and proof. It becomes one structured report.", "s": 5.0, "shot": "report", "at": "title", "zoom": 1.3},
+      {"t": "Every judge scores the same questions, so the ranking can be explained.", "s": 5.0, "shot": "ranking", "at": "mark", "zoom": 1.2, "ring": true, "look": [680, 330]}
+    ] },
+    { "title": "SC Officers", "tag": "For SC Officers", "lines": [
+      {"t": "See every committee on one dashboard, and what needs your attention.", "s": 5.0, "shot": "desk", "at": "quiet", "zoom": 1.45, "click": true, "look": [315, 340]},
+      {"t": "Write a message once, and send it to every committee.", "s": 4.2, "shot": "compose", "at": "everyone", "zoom": 1.45, "click": true},
+      {"t": "See who has opened it, and remind only those who haven't replied.", "s": 5.0, "shot": "reach", "at": "remind", "zoom": 1.4, "click": true, "look": [300, 330]},
+      {"t": "Check a student's hours and grade the work.", "s": 3.8, "shot": "form", "at": "grade", "zoom": 1.25, "click": true, "look": [800, 480]},
+      {"t": "Then sign their supervisor form, in the same place.", "s": 3.8, "shot": "sign", "at": "sign", "zoom": 1.6, "click": true}
+    ] },
+    { "title": "Chairs and secretaries", "tag": "For chairs and secretaries", "lines": [
+      {"t": "At the meeting, members check in with a code.", "s": 3.6, "shot": "checkin", "at": "code", "zoom": 1.0},
+      {"t": "The minutes begin with who came.", "s": 3.2, "shot": "minutes", "at": "present", "zoom": 1.5},
+      {"t": "Yusuf has missed two meetings in a row. It's time to call.", "s": 4.6, "shot": "part", "at": "why", "zoom": 1.55, "ring": true},
+      {"t": "A short note stays, so nobody asks twice.", "s": 3.8, "shot": "note", "at": "save", "zoom": 1.55, "click": true}
+    ] },
+    { "title": "Treasurers", "tag": "For treasurers", "lines": [
+      {"t": "Ask for funding with a clear budget. Officers decide it line by line.", "s": 4.8, "shot": "budget", "at": "line", "zoom": 1.4, "click": true, "look": [348, 410]},
+      {"t": "Each expense keeps its receipt, and a missing one stands out.", "s": 4.2, "shot": "receipts", "at": "receipt", "zoom": 1.45, "ring": true, "look": [430, 330]}
+    ] },
+    { "title": "Members", "tag": "For members", "lines": [
+      {"t": "Come to a meeting, and the hours go into your logbook.", "s": 4.2, "shot": "logbook", "at": "entry", "zoom": 1.0, "ring": true},
+      {"t": "Your signed form comes back, ready to upload to IOU.", "s": 4.0, "shot": "signed", "at": "download", "zoom": 1.0, "click": true},
+      {"t": "Your certificate has a code that anyone can check.", "s": 3.8, "shot": "certificate", "at": "code", "zoom": 1.0, "ring": true, "look": [195, 340]}
+    ] },
+    { "title": "Why trust it", "lines": [
+      {"t": "Every change is kept, and nobody can edit that history.", "s": 4.2, "shot": "audit", "at": "entry", "zoom": 1.45},
+      {"t": "People see only what their role allows.", "s": 4.0, "art": "roles"},
+      {"t": "And IOU still decides on service hours.", "s": 3.8, "art": "iou"}
+    ] },
+    { "title": "Your turn", "lines": [
+      {"t": "No committee uses SCOS yet. We want your view first.", "s": 4.2, "art": "mark"},
+      {"t": "Try it yourself, then tell us what you think.", "s": 4.8, "art": "ask-you"}
+    ] }
+  ]
+}

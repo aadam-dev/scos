@@ -8,6 +8,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
 import { WButton } from "@/components/workspace/button";
 import { STANDING_RULES } from "@/lib/standing";
+import { PART_RULES } from "@/lib/taking-part";
 import { exercise, Spot } from "./engine";
 import { Choices, Facts, SampleFile, Sheet, Suggest } from "./parts";
 
@@ -56,6 +57,62 @@ const compare = exercise<{ help: boolean; open: string | null; rules: boolean }>
       <Spot name="rules">
         <WButton type="button" variant="secondary" aria-expanded={s.rules} onClick={() => set({ rules: !s.rules })}>How is this worked out?</WButton>
         {s.rules ? <ul className="step-in mt-3 list-disc space-y-1 pl-5 text-sm text-ink-2">{STANDING_RULES.map((r) => <li key={r}>{r}</li>)}</ul> : null}
+      </Spot>
+    </Sheet>
+  ),
+});
+
+// ── Who is falling away ──────────────────────────────────────────────────────
+
+const FALLING = [
+  { name: "Dhaka", falling: "1 fallen away", members: 5 },
+  { name: "Jakarta", falling: "3 slipping", members: 9 },
+  { name: "Accra", falling: "2 slipping", members: 15 },
+  { name: "Lagos", falling: null, members: 12 },
+] as const;
+
+const falling = exercise<{ open: string | null; rules: boolean; talk: boolean }>({
+  screen: "Committees",
+  initial: () => ({ open: null, rules: false, talk: false }),
+  steps: [
+    { key: "open", say: "One member in Dhaka has fallen away. Open Dhaka to see who.", done: (s) => s.open === "Dhaka", auto: (s) => ({ ...s, open: "Dhaka" }) },
+    { key: "rules", say: "Check the rule. It is the same for every member of every committee.", done: (s) => s.rules, auto: (s) => ({ ...s, rules: true }) },
+    { key: "talk", say: "See who to talk to in Dhaka.", done: (s) => s.talk, auto: (s) => ({ ...s, talk: true }) },
+  ],
+  Screen: ({ s, set }) => (
+    <Sheet title="Members falling away">
+      <ul className="divide-y divide-line">
+        {FALLING.map((c) => {
+          const button = (
+            <button type="button" aria-expanded={s.open === c.name} onClick={() => set({ open: s.open === c.name ? null : c.name })} className="press flex min-h-12 w-full flex-wrap items-center justify-between gap-2 rounded-[12px] px-1 py-2 text-left">
+              <span><span className="block font-medium text-ink">{c.name}</span><span className="num block text-xs text-ink-3">{c.members} members</span></span>
+              <span className={c.falling ? "text-sm text-ink" : "text-sm text-ink-3"}>{c.falling ?? "Nobody"}</span>
+            </button>
+          );
+          return (
+            <li key={c.name} className="py-1">
+              {c.name === "Dhaka" ? <Spot name="open">{button}</Spot> : button}
+              {s.open === c.name ? (
+                c.name === "Dhaka" ? (
+                  <div className="step-in grid gap-3 px-1 pb-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-sm text-ink-2"><span className="block font-medium text-ink">Halima Osei</span>Missed the last 3 meetings. No service for 66 days.</p>
+                      <StatusChip label="Fallen away" tone="neg" />
+                    </div>
+                    <Spot name="talk">
+                      <WButton type="button" size="sm" variant="secondary" aria-expanded={s.talk} onClick={() => set({ talk: !s.talk })}>Who to talk to</WButton>
+                      {s.talk ? <p className="step-in mt-2.5 text-sm text-ink-2"><span className="font-medium text-ink">Rukaya Ansah</span>, chair. Her email is here, and her phone number if she gave one.</p> : null}
+                    </Spot>
+                  </div>
+                ) : <p className="step-in px-1 pb-3 text-sm text-ink-2">{c.falling ? "Their names and the reasons show here, as they do for Dhaka." : "Everyone has been to a recent meeting or done some service."}</p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+      <Spot name="rules">
+        <WButton type="button" variant="secondary" aria-expanded={s.rules} onClick={() => set({ rules: !s.rules })}>How is this worked out?</WButton>
+        {s.rules ? <dl className="step-in mt-3 grid gap-2 text-sm">{PART_RULES.map((r) => <div key={r.label}><dt className="font-medium text-ink">{r.label}</dt><dd className="text-ink-2">{r.text}</dd></div>)}</dl> : null}
       </Spot>
     </Sheet>
   ),
@@ -363,6 +420,7 @@ const message = exercise<{ kind: string | null; who: string | null; sent: boolea
 });
 
 export const EXERCISES = {
+  "see-who-is-falling-away": falling,
   "send-a-message": message,
   "decide-a-budget": decide, "answer-an-issue": issue,
   "all-rep-meeting": allRep, "compare-committees": compare, "return-a-report": giveBack, "agree-the-ranking": ranking, "read-the-audit-trail": audit, "download-the-report-pack": pack };

@@ -1,0 +1,27 @@
+// One small still per line, late in the line, laid side by side in out/stills.jpg. Give part numbers to see only those.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { bundle } from "@remotion/bundler";
+import { openBrowser, renderStill, selectComposition } from "@remotion/renderer";
+const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const script = JSON.parse(readFileSync(path.join(HERE, "src/script.json"), "utf8"));
+const only = process.argv.slice(2).map(Number);
+const share = Number(process.env.AT ?? 0.72);
+let at = 0;
+const frames = script.parts.flatMap((p, i) => p.lines.map((l) => { const f = Math.round((at + l.s * share) * 30); at += l.s; return { f, i: i + 1 }; })).filter((x) => !only.length || only.includes(x.i));
+const dir = path.join(HERE, "out/stills");
+rmSync(dir, { recursive: true, force: true });
+mkdirSync(dir, { recursive: true });
+const browserExecutable = process.env.REMOTION_BROWSER ?? null;
+const serveUrl = await bundle({ entryPoint: path.join(HERE, "src/index.ts"), publicDir: path.join(HERE, "public") });
+const browser = await openBrowser("chrome", { browserExecutable });
+const composition = await selectComposition({ serveUrl, id: "Overview", puppeteerInstance: browser, browserExecutable });
+let n = 0;
+const todo = frames.map((x, k) => ({ ...x, k }));
+await Promise.all([0, 1, 2].map(async () => { for (let x; (x = todo.shift()); n++) await renderStill({ composition, serveUrl, puppeteerInstance: browser, browserExecutable, frame: x.f, scale: 1 / 3, imageFormat: "jpeg", output: path.join(dir, `${String(x.k).padStart(2, "0")}.jpg`) }); }));
+await browser.close({ silent: true });
+execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-pattern_type", "glob", "-i", path.join(dir, "*.jpg"), "-vf", `tile=4x${Math.ceil(n / 4)}:padding=6:color=white`, "-frames:v", "1", path.join(HERE, "out/stills.jpg")]);
+console.log(`${n} stills`);
+process.exit(0);

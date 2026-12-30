@@ -89,6 +89,50 @@ const log = exercise<LogState>({
     ),
 });
 
+// ── Add your Awareness Month work ────────────────────────────────────────────
+
+const evidence = exercise<{ title: string; titleDone: boolean; photo: boolean; caption: string; captionDone: boolean; mate: boolean; saved: boolean }>({
+  screen: "My evidence",
+  initial: () => ({ title: "", titleDone: false, photo: false, caption: "", captionDone: false, mate: false, saved: false }),
+  steps: [
+    { key: "title", say: "Say what your team did. Type it, or tap an example.", done: (s) => s.titleDone, auto: (s) => ({ ...s, title: "School visit: caring for our neighbours", titleDone: true }) },
+    { key: "photo", say: "Add a photo as proof. This one is a sample, so nothing leaves your device.", done: (s) => s.photo, auto: (s) => ({ ...s, photo: true }) },
+    { key: "caption", say: "Give it a caption: who, where, what. The report prints it under the photo.", done: (s) => s.captionDone, auto: (s) => ({ ...s, caption: "Our team with Class 5 at the school, Madina", captionDone: true }) },
+    { key: "mate", say: "Tag who took part with you. Yusuf will be asked to confirm.", done: (s) => s.mate, auto: (s) => ({ ...s, mate: true }) },
+    { key: "save", say: "Save it. It goes into your committee's report.", done: (s) => s.saved, auto: (s) => ({ ...s, saved: true }) },
+  ],
+  Screen: ({ s, set }) =>
+    s.saved ? (
+      <Sheet title="Our report: Team activities" actions={<StatusChip label="In the report" tone="pos" />}>
+        <p className="font-medium text-ink">{s.title}</p>
+        <SampleFile name={s.caption} />
+        <Facts items={[["Added by", "Amina Mensah"], ["Took part", "Yusuf Rahman, waiting for him to confirm"]]} />
+      </Sheet>
+    ) : (
+      <Sheet title="Team activity">
+        <Spot name="title">
+          <Field id="demo-evidence" label="What you did">
+            <DemoText id="demo-evidence" value={s.title} maxLength={80} placeholder="School visit" onChange={(title) => set({ title, titleDone: s.titleDone && title.trim().length > 2 })} onDone={() => set({ titleDone: s.title.trim().length > 2 })} />
+            <Suggest label="Examples" items={["School visit: caring for our neighbours", "Information stall at the masjid", "Talk for parents"]} onPick={(title) => set({ title, titleDone: true })} />
+          </Field>
+        </Spot>
+        <Spot name="photo">
+          {s.photo ? <SampleFile name="visit.jpg" /> : <WButton type="button" variant="secondary" size="lg" className="w-full" onClick={() => set({ photo: true })}><Camera aria-hidden /> Add the sample photo</WButton>}
+        </Spot>
+        {s.photo ? (
+          <Spot name="caption" className="step-in">
+            <Field id="demo-caption" label="Caption">
+              <DemoText id="demo-caption" value={s.caption} maxLength={90} placeholder="Who, where, what" onChange={(caption) => set({ caption, captionDone: s.captionDone && caption.trim().length > 2 })} onDone={() => set({ captionDone: s.caption.trim().length > 2 })} />
+              <Suggest label="Example" items={["Our team at the event, Madina"]} onPick={(caption) => set({ caption, captionDone: true })} />
+            </Field>
+          </Spot>
+        ) : null}
+        <Spot name="mate"><Tick checked={s.mate} onChange={(mate) => set({ mate })}>Yusuf Rahman took part with me</Tick></Spot>
+        <Spot name="save" className="w-fit"><WButton type="button" size="lg" disabled={!s.titleDone || !s.captionDone || !s.mate} onClick={() => set({ saved: true })}>Save and mark ready</WButton></Spot>
+      </Sheet>
+    ),
+});
+
 // ── Check in ─────────────────────────────────────────────────────────────────
 
 const CODE = "482 915";
@@ -355,6 +399,7 @@ const answer = exercise<{ read: boolean; reply: string | null }>({
 });
 
 export const EXERCISES = {
+  "add-your-evidence": evidence,
   "answer-a-message": answer,
   "make-a-qr-code": qrCode,
   "earn-your-rewards": rewards, "log-your-hours": log, "check-in": checkIn, "reply-to-an-event": reply, "get-a-certificate": certificate };

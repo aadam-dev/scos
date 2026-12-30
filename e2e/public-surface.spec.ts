@@ -17,7 +17,7 @@ test.describe("public global surface", () => {
 
   test("/impact shows totals", async ({ page }) => {
     await page.goto("/impact");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Impact/i);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("IOU Student Committees, in one place");
     await expect(page.locator("body")).toContainText(/committees|hours|countries/i);
   });
 
@@ -33,11 +33,11 @@ test("a form that needs correcting keeps what was typed and says what to change"
   await page.goto("/internships");
   await page.getByLabel("Full name").fill("Áïshah Ọ̀ṣun");
   await page.getByLabel("Email").fill("name@place");
-  await page.getByLabel("Why Accra SC?").fill("I would like to help at the Friday booth.");
+  await page.getByLabel("Why would you like to join?").fill("I would like to help at the Friday booth.");
   await page.getByRole("button", { name: "Submit interest" }).click();
   await expect(page.getByText(/Check your email address/)).toBeVisible();
   await expect(page.getByLabel("Full name")).toHaveValue("Áïshah Ọ̀ṣun");
-  await expect(page.getByLabel("Why Accra SC?")).toHaveValue(/Friday booth/);
+  await expect(page.getByLabel("Why would you like to join?")).toHaveValue(/Friday booth/);
 });
 
 test("mistyped and garbled addresses still help the visitor", async ({ page, request }) => {
