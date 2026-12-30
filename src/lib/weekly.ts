@@ -5,6 +5,8 @@ export interface WeeklyFacts {
   bare: number;
   minutes: number;
   requests: number;
+  /** Members slipping or fallen away whom nobody has contacted lately. */
+  calls?: number;
   meetings: number;
   /** The committee hasn't set when it meets. */
   noSchedule?: boolean;
@@ -15,6 +17,7 @@ export function weeklyNote(f: WeeklyFacts): { title: string; body: string } | nu
   const waiting = [
     f.noSchedule && "no regular meeting day set",
     f.requests && `${plural(f.requests, "person", "people")} asking to join`,
+    f.calls && `${plural(f.calls, "member")} worth a call`,
     f.minutes && `${plural(f.minutes, "meeting")} without minutes`,
     f.toSend && `${plural(f.toSend, "log")} to send to IOU${f.bare ? `, ${f.bare} without evidence` : ""}`,
   ].filter(Boolean) as string[];

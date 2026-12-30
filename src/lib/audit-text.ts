@@ -54,7 +54,7 @@ export interface AuditLine {
 export const AREAS = {
   logbook: { label: "Logbook", types: ["activities", "activity_participants", "activity_media", "certificates", "service_form", "service_people"] },
   meetings: { label: "Meetings", types: ["meetings", "meeting", "meeting_minutes", "meeting_participants", "meeting_resolutions", "attendance", "rep_meeting", "meeting_plan"] },
-  members: { label: "Members", types: ["profiles", "profile", "membership_requests", "committee_roster", "committee_invites", "officer_invites", "reward"] },
+  members: { label: "Members", types: ["profiles", "profile", "membership_requests", "committee_roster", "committee_invites", "officer_invites", "reward", "taking_part"] },
   awareness: { label: "Awareness Month", types: ["awareness_reports", "awareness_report", "awareness_report_versions", "awareness_cycles", "awareness_programme", "awareness_entries", "awareness_entry", "awareness_entry_members", "awareness_judging", "prize_award"] },
   money: { label: "Money", types: ["finance_entries", "funding_request", "funding_pot"] },
   documents: { label: "Documents", types: ["documents", "document", "committee_assets"] },
@@ -382,6 +382,9 @@ const APP: Record<string, (c: Ctx) => Said> = {
   "meeting_plan.set": ({ row }) => ({ did: "set the regular meeting:", record: text(row.meta?.title), details: planDetails(row), tone: "pos" }),
   "meeting_plan.changed": ({ row }) => ({ did: "changed the regular meeting:", record: text(row.meta?.title), details: planDetails(row) }),
   "meeting.rescheduled": ({ row }) => ({ did: "moved the meeting", details: [`Starts: ${show("time", row.meta?.from, new Map())} → ${show("time", row.meta?.to, new Map())}`], tone: "warn" }),
+  "part.away": ({ row, who, self }) => ({ did: self ? "said they'll be away" : "marked as away:", record: self ? null : who, details: row.meta?.until ? [`Until: ${show("date", row.meta.until, new Map())}`] : [] }),
+  "part.back": ({ who, self }) => ({ did: self ? "said they're back" : "marked as back:", record: self ? null : who, tone: "pos" }),
+  "part.contacted": ({ who }) => ({ did: "got in touch with", record: who, tone: "pos" }),
   "member.approved": ({ who }) => ({ did: "accepted as a member:", record: who, tone: "pos" }),
   "member.rejected": ({ who }) => ({ did: "declined the request to join from", record: who, tone: "neg" }),
   "member.suspended": ({ who, row }) => ({ did: "suspended", record: who, tone: "neg", details: reason(row) }),

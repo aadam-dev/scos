@@ -1,6 +1,9 @@
 import Link from "@/components/workspace/link";
 import { Check, X } from "lucide-react";
 import { CommitteeTable } from "@/components/officer/committee-table";
+import { PartList } from "@/components/members/part-list";
+import { byDistance, isFalling, PART_RULES } from "@/lib/taking-part";
+import { peopleStanding } from "@/lib/taking-part-data";
 import { SemesterPanel } from "@/components/semester/semester-panel";
 import { AreaChart, ButtonLink, EmptyState, Metric, MetricGroup, PageHeader, Section, Segmented, StatusChip } from "@/components/workspace";
 import { hours, monthName, plural, shortDate } from "@/lib/dates";
@@ -21,11 +24,12 @@ const FILTERS = [
 
 export default async function OfficerCommitteesPage({ searchParams }: PageProps<"/officer/committees">) {
   const [officer, params, programme] = await Promise.all([requireOfficerProfile(), searchParams, loadProgramme()]);
-  const { active, waiting, reportOf, reports } = programme;
+  const { parts, active, waiting, reportOf, reports } = programme;
   const show = FILTERS.find((f) => f.key === params.show)?.key ?? "all";
   const list = show === "all" ? active : active.filter((a) => a.standing.key === show);
   const open = typeof params.c === "string" ? active.find((a) => (a.row.slug ?? a.row.committee_id) === params.c) : undefined;
   const months = open ? await monthsFor(open.row.committee_id) : [];
+  const falling = open ? ((await peopleStanding(open.row.committee_id)) ?? []).filter(isFalling).sort(byDistance) : [];
   const report = open ? reports.find((r) => r.committee_id === open.row.committee_id) : undefined;
 
   // Names and addresses are readable by SC Officers only; the database returns nothing to anyone else.
@@ -85,6 +89,13 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
               )}
             </div>
           </div>
+          <div className="grid gap-3 border-t border-line pt-4">
+            <div className="grid gap-0.5">
+              <h3 className="text-sm font-semibold">{falling.length ? `${plural(falling.length, "member")} falling away` : "Nobody is falling away"}</h3>
+              <p className="max-w-[72ch] text-[0.8125rem] text-ink-3">{PART_RULES.slice(0, 2).map((r) => `${r.label}: ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}`).join(" ")}</p>
+            </div>
+            {falling.length ? <PartList label="Members falling away" people={falling} /> : null}
+          </div>
           {officer.platform_role === "officer" ? (
             <div className="grid gap-2 border-t border-line pt-4">
               <h3 className="text-sm font-semibold">Who to talk to</h3>
@@ -106,7 +117,7 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
       {open && officer.platform_role === "officer" ? <SemesterPanel committeeId={open.row.committee_id} officer /> : null}
 
       <Section id="all" title="Side by side" description={plural(list.length, "active committee")} actions={<Segmented label="Show" items={FILTERS.map((f) => ({ href: f.key === "all" ? "/officer/committees" : `/officer/committees?show=${f.key}`, label: f.label, current: f.key === show }))} />}>
-        {list.length ? <CommitteeTable items={list} reports={reportOf} /> : <EmptyState title="None right now">No active committee is in this group.</EmptyState>}
+        {list.length ? <CommitteeTable items={list} reports={reportOf} parts={parts} /> : <EmptyState title="None right now">No active committee is in this group.</EmptyState>}
       </Section>
 
       {inTouch.length ? (

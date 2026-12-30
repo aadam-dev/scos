@@ -4,6 +4,7 @@ import { hours, monthName, plural, shortDate } from "@/lib/dates";
 import { NAME_SAFE } from "@/lib/pdf/fonts";
 import { PersonName } from "@/lib/pdf/person-name";
 import { PACK_NOTES, periodText, shortName, type ReportPack } from "@/lib/report-pack-model";
+import { fallingText } from "@/lib/taking-part";
 import { pct, STANDING_RULES } from "@/lib/standing";
 
 /** The semester report pack for officers and the university: cover, summary, committees, Awareness Month, notes. */
@@ -239,6 +240,21 @@ function PackDocument({ pack, preparedBy, generatedAt }: PackPdfInput) {
                   <View key={row.committee_id} style={[s.note, { fontSize: 9 }]} wrap={false}>
                     <Text style={[s.bold, { width: 90 }]}>{shortName(row.name)}</Text>
                     <Text style={{ flex: 1 }}>{standing.reasons.map((r, i) => (i ? r.charAt(0).toLowerCase() + r.slice(1) : r)).join("; ")}.</Text>
+                  </View>
+                ))}
+            </View>
+          ) : null}
+          {pack.falling && (pack.falling.slipping || pack.falling.fallen) ? (
+            <View>
+              <Text style={s.h2} minPresenceAhead={60}>
+                Members falling away today
+              </Text>
+              {committees
+                .filter((c) => fallingText(pack.falling!.byCommittee.get(c.row.committee_id)))
+                .map(({ row }) => (
+                  <View key={row.committee_id} style={[s.note, { fontSize: 9 }]} wrap={false}>
+                    <Text style={[s.bold, { width: 90 }]}>{shortName(row.name)}</Text>
+                    <Text style={{ flex: 1 }}>{fallingText(pack.falling!.byCommittee.get(row.committee_id))}.</Text>
                   </View>
                 ))}
             </View>

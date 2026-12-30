@@ -12,6 +12,8 @@ import { currentCycle } from "@/lib/awareness/load";
 import { daysTo, dayTime, plural, shortDate } from "@/lib/dates";
 import { getShellData } from "@/lib/shell";
 import { semesterStage } from "@/lib/semester";
+import { isFalling, kindWords, needsCall } from "@/lib/taking-part";
+import { myStanding, peopleStanding, standingCounts } from "@/lib/taking-part-data";
 import { standingOf, type StandingRow } from "@/lib/standing";
 import { createClient } from "@/lib/supabase/server";
 import type { MemberSemesterStats } from "@/lib/types";
@@ -210,7 +212,15 @@ export async function loadHome() {
   const mayISign = await Promise.all(chairWrote.map(async (m) => Boolean((await supabase.rpc("can_sign_off_minutes", { p_meeting: m.meetings.id, p_preparer: m.prepared_by })).data)));
   const reportForVice = viceReport.find((r) => r.prepared_by !== profile.id);
 
+  const [myPart, ourPeople, counts] = await Promise.all([
+    viewer.active && !viewer.officer ? myStanding().catch(() => null) : null,
+    viewer.admin && committeeId ? peopleStanding(committeeId).catch(() => null) : null,
+    viewer.officer ? standingCounts().catch(() => null) : null,
+  ]);
+  const fallenIn = standing.filter((s) => counts?.get(s.row.committee_id)?.fallen);
+
   const facts: AttentionFacts = {
+    missed: myPart && isFalling(myPart) ? { title: kindWords(myPart).title, reason: "See where you stand, say you're away, or ask for help." } : null,
     roleUnread: profile.orientation_completed_at && profile.role_read !== roleKey(profile) ? jobTitle(profile) : null,
     vice: isVice ? { minutes: chairWrote.filter((_, i) => mayISign[i]).map((m) => ({ id: m.meetings.id, title: m.meetings.title })), report: reportForVice ? { deadline: reportForVice.deadline_override ?? cycle?.deadline ?? null } : null } : undefined,
     myMeetings: {
@@ -237,6 +247,7 @@ export async function loadHome() {
           missing: people.length ? missingJobs(people) : [],
           noMeetingDay: Boolean(committeeId) && !meetingDay.length,
           requests: requests.length,
+          calls: (ourPeople ?? []).filter((p) => p.profile_id !== profile.id && needsCall(p)).map((p) => p.full_name),
           eventsToMark: unmarked.map((e) => ({ id: e.id, title: e.title, at: e.starts_at })),
           logsToSend: toSend.length,
           semester: semester === "over" || semester === "closed" ? semester : null,
@@ -257,6 +268,7 @@ export async function loadHome() {
     finance: viewer.treasurer || viewer.admin ? { withoutReceipt } : null,
     officer: viewer.officer
       ? {
+          fallen: { members: fallenIn.reduce((n, s) => n + counts!.get(s.row.committee_id)!.fallen, 0), committees: fallenIn.map((s) => shortName(s.row.name)) },
           behind: rhythm.filter((r) => Number(r.members) && rhythmOf(r).key === "behind").map((r) => shortName(r.name)),
           waiting: reports.filter((r) => r.status === "submitted").map((r) => ({ id: r.id, committee: shortName(r.committees?.name ?? "A committee"), at: r.submitted_at })),
           late: reports.filter((r) => ["draft", "returned"].includes(r.status) && (r.deadline_override ?? cycle?.deadline) && new Date((r.deadline_override ?? cycle!.deadline)!).getTime() < today).map((r) => shortName(r.committees?.name ?? "")),
@@ -289,5 +301,5 @@ export async function loadHome() {
   if (balance) signals.finance = { text: `Balance ${balance.currency} ${balance.value.toLocaleString("en-GB", { minimumFractionDigits: 2 })}` };
   if (viewer.officer && active.length) signals.officer = { text: `${plural(active.length, "committee")} active this semester` };
 
-  return { profile, viewer, apps, stats: mine, team: viewer.admin ? stats : [], committee: committee[0] ?? null, logs, needs, upNext, cycle, reports, standing: active, months, balance, signals };
+  return { profile, viewer, apps, stats: mine, team: viewer.admin ? stats : [], people: ourPeople ?? [], committee: committee[0] ?? null, logs, needs, upNext, cycle, reports, standing: active, months, balance, signals };
 }

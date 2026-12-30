@@ -132,7 +132,7 @@ export default async function OfficerReportPage({ searchParams }: PageProps<"/of
           </div>
 
           <Section id="committees" title="Committees compared" description="Those who need help come first.">
-            <CommitteeTable items={pack.committees} reports={reports} />
+            <CommitteeTable parts={pack.falling?.byCommittee} items={pack.committees} reports={reports} />
             {pack.silent.length ? <p className="text-[0.8125rem] text-ink-3">No members or records in this period: {pack.silent.join(", ")}.</p> : null}
           </Section>
 

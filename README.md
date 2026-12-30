@@ -2,7 +2,7 @@
 
 SCOS, the Student Committee Operating System, is where IOU Student Committees keep their work: service hours with evidence, meetings and minutes, events, visits, funding, messages and Awareness Month reports. SC Officers see every committee in one place.
 
-SCOS is an independent project by [Aadam](https://aadambuilds.dev). It began with IOU's Student Committee in Accra, Ghana, and is built for Student Committees everywhere. IOU does not run it, and IOU alone approves service hours.
+SCOS is an independent project by [Aadam](https://aadambuilds.dev), built for every IOU Student Committee. IOU does not run it, and IOU alone approves service hours.
 
 - Live site: https://scos.aadambuilds.dev
 - Try it without an account: https://scos.aadambuilds.dev/demo
@@ -50,6 +50,7 @@ src/lib/               Rules and data, with their unit tests beside them
 supabase/migrations/   Database, applied in order
 supabase/tests/        Database access checks
 e2e/                   Browser tests, and a load test in e2e/load
+video/                 The introduction video, made with Remotion
 scripts/               Demo data, video recording, loading lists, map tiles
 public/                Icons, videos, map files and the offline worker
 ```
@@ -63,6 +64,6 @@ public/                Icons, videos, map files and the offline worker
 
 ## Deploying
 
-Pushing to GitHub does not deploy. Back up the database, apply new migrations, then run `vercel deploy --prod`.
+Pushing to `main` deploys. Back up the database and apply new migrations first.
 
 All rights reserved.

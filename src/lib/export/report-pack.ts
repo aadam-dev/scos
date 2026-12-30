@@ -57,6 +57,7 @@ export async function buildReportPackWorkbook({ pack, preparedBy, generatedAt }:
     { header: "Standing", key: "standing", width: 16 },
     { header: "Why", key: "why", width: 56 },
     { header: "Members", key: "members", width: 10 },
+    ...(pack.falling ? [{ header: "Slipping today", key: "slipping", width: 14 }, { header: "Fallen away today", key: "fallen", width: 17 }] : []),
     { header: "Reached minimum", key: "reached", width: 17 },
     { header: "Hours claimed", key: "claimed", width: 14, ...hoursStyle },
     { header: "Hours sent to IOU", key: "sent", width: 17, ...hoursStyle },
@@ -73,9 +74,9 @@ export async function buildReportPackWorkbook({ pack, preparedBy, generatedAt }:
     evidence: share(r.logs_with_evidence, r.logs), meetings: r.meetings_held, attendance: share(r.attendance_present, r.attendance_expected),
   });
   for (const { row, standing } of pack.committees) {
-    committees.addRow({ name: shortName(row.name), country: row.country ?? "", standing: standing.label, why: standing.reasons.join("; "), ...cells(row), lastMeeting: day(row.last_meeting_on), lastService: day(row.last_activity_on) });
+    committees.addRow({ name: shortName(row.name), country: row.country ?? "", standing: standing.label, why: standing.reasons.join("; "), ...cells(row), slipping: pack.falling?.byCommittee.get(row.committee_id)?.slipping ?? 0, fallen: pack.falling?.byCommittee.get(row.committee_id)?.fallen ?? 0, lastMeeting: day(row.last_meeting_on), lastService: day(row.last_activity_on) });
   }
-  committees.addRow({ name: "All committees", ...cells(totals) }).font = { bold: true };
+  committees.addRow({ name: "All committees", ...cells(totals), slipping: pack.falling?.slipping, fallen: pack.falling?.fallen }).font = { bold: true };
 
   const months = sheet("Months", [
     { header: "Month", key: "month", width: 14, style: { numFmt: "mmm yyyy" } },

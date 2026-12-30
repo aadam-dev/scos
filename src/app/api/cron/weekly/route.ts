@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { notify } from "@/lib/notify";
 import { cronAuthorized } from "@/lib/security/compare";
+import { needsCall, type PersonPart } from "@/lib/taking-part";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { weeklyNote } from "@/lib/weekly";
 
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
     // A run that is retried the same day must not write twice.
     const { count: already } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("type", "committee.weekly").eq("committee_id", id).gte("created_at", iso(-5));
     if (already) continue;
-    const [logs, held, requests, ahead, plan, spent] = await Promise.all([
+    const [logs, held, requests, ahead, plan, spent, standing] = await Promise.all([
       supabase.from("activities").select("id, activity_media(id)").eq("committee_id", id).in("lifecycle_status", ["logged", "exported"]).limit(1000),
       supabase.from("meetings").select("id, meeting_minutes(status)").eq("committee_id", id).eq("status", "completed").gte("scheduled_at", iso(-60)),
       supabase.from("membership_requests").select("id", { count: "exact", head: true }).eq("committee_id", id).eq("status", "pending"),
@@ -32,8 +33,9 @@ export async function GET(request: Request) {
       supabase.from("committee_meeting_plans").select("committee_id", { count: "exact", head: true }).eq("committee_id", id),
       // Expenses entered three days ago or more: time enough to have added the receipt.
       supabase.from("finance_entries").select("id").eq("committee_id", id).eq("entry_type", "out").is("receipt_path", null).or("funding_id.is.null,funding_line_id.not.is.null").lt("created_at", iso(-3)).limit(1000),
+      supabase.rpc("member_standing", { p_committee: id }),
     ]);
-    const firstError = logs.error ?? held.error ?? requests.error ?? ahead.error ?? plan.error ?? spent.error;
+    const firstError = logs.error ?? held.error ?? requests.error ?? ahead.error ?? plan.error ?? spent.error ?? standing.error;
     if (firstError) {
       console.error("[weekly]", id, firstError.message);
       failed += 1;
@@ -52,6 +54,7 @@ export async function GET(request: Request) {
       bare: bareIds.filter((x) => !documented.has(x)).length,
       minutes: (held.data ?? []).filter((m) => !published(m.meeting_minutes)).length,
       requests: requests.count ?? 0,
+      calls: ((standing.data ?? []) as PersonPart[]).filter((p) => needsCall(p)).length,
       meetings: ahead.count ?? 0,
       noSchedule: !plan.count,
     });

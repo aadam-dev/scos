@@ -18,10 +18,11 @@ export const metadata = { title: "Officer desk | SCOS" };
 export default async function OfficerDeskPage() {
   const [officer, programme, mapItems] = await Promise.all([requireOfficerProfile(), loadProgramme(), getCommitteeMapItems()]);
   const { data: invites } = officer.platform_role === "officer" ? await (await createClient()).from("officer_invites").select("id, email, created_at").is("accepted_at", null).order("created_at") : { data: null };
-  const { active, waiting, cycle, reports, reportOf } = programme;
+  const { parts, active, waiting, cycle, reports, reportOf } = programme;
   const sum = (k: "members" | "members_on_track" | "minutes_claimed" | "attendance_present" | "attendance_expected" | "meetings_held") => active.reduce((n, a) => n + Number(a.row[k]), 0);
   const attendance = pct(sum("attendance_present"), sum("attendance_expected"));
   const count = (key: string) => active.filter((a) => a.standing.key === key).length;
+  const parted = (k: "taking_part" | "slipping" | "fallen" | "away" | "not_judged") => active.reduce((n, a) => n + (parts.get(a.row.committee_id)?.[k] ?? 0), 0);
   const toDecide = reports.filter((r) => r.status === "submitted");
   const inTrouble = active.filter((a) => a.standing.key === "quiet");
   const slugs = new Set(active.map((a) => a.row.slug));
@@ -60,7 +61,7 @@ export default async function OfficerDeskPage() {
         description={`Those who need help come first. The status counts these rules: ${STANDING_RULES.map((r) => r.toLowerCase()).join("; ")}.`}
         actions={<ButtonLink href="/officer/committees" variant="secondary" size="sm">All committees</ButtonLink>}
       >
-        {active.length ? <CommitteeTable items={active} reports={reportOf} /> : <EmptyState title="No committee has started this semester">Committees appear here as soon as they have members or records.</EmptyState>}
+        {active.length ? <CommitteeTable items={active} reports={reportOf} parts={parts} /> : <EmptyState title="No committee has started this semester">Committees appear here as soon as they have members or records.</EmptyState>}
       </Section>
 
       <TwoColumn
@@ -99,6 +100,17 @@ export default async function OfficerDeskPage() {
                 {inTrouble.map((a) => a.row.name.replace(/ Student Committee$/, "")).join(", ")}. A call to the chair now is easier than a missing report later. Open a committee to see who to talk to.
               </Insight>
             ) : null}
+            <Section id="taking-part" title="Members" description="Judged by recent meetings and service. Open a committee to see who.">
+              <SegmentBar
+                label="Members by how they are taking part"
+                segments={[
+                  { label: "Taking part", value: parted("taking_part"), color: "var(--pos)" },
+                  { label: "Slipping", value: parted("slipping"), color: "var(--warn)" },
+                  { label: "Fallen away", value: parted("fallen"), color: "var(--neg)" },
+                  { label: "Away, new or too early", value: parted("away") + parted("not_judged"), color: "var(--line-strong)" },
+                ]}
+              />
+            </Section>
             <Section id="standing" title="How they are doing">
               <SegmentBar
                 label="Committees by standing"

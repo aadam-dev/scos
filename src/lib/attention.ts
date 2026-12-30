@@ -30,6 +30,8 @@ export interface AttentionFacts {
   plans: { id: string; title: string; due: string }[];
   /** People met on visits whose follow-up day has come, given to me. */
   followUps?: { due: number; overdue: number };
+  /** My own standing, only when I have started missing meetings. Said kindly. */
+  missed?: { title: string; reason: string } | null;
   orientationPending: boolean;
   quizPending: boolean;
   /** Their job, when they haven't read what it asks of them since it changed. */
@@ -43,6 +45,8 @@ export interface AttentionFacts {
     /** The committee hasn't set its regular meeting day. */
     noMeetingDay?: boolean;
     requests: number;
+    /** Members slipping or fallen away whom nobody has contacted in two weeks. */
+    calls?: string[];
     /** Events that are over, with nobody marked as having come. */
     eventsToMark?: { id: string; title: string; at: string }[];
     logsToSend: number;
@@ -57,7 +61,7 @@ export interface AttentionFacts {
   funding?: { id: string; title: string; step: "send" | "question" | "arrived" | "report"; due?: string; late?: boolean }[];
   /** My issues, or my committee's, that an officer is waiting on. */
   issuesWaiting?: { id: string; title: string }[];
-  officer: null | { prizesIn?: string; behind?: string[]; issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
+  officer: null | { fallen?: { members: number; committees: string[] }; prizesIn?: string; behind?: string[]; issues?: { urgent: number; overdue: number }; budgets?: { decide: number; reports: number }; waiting: { id: string; committee: string; at: string | null }[]; late: string[]; quiet: string[]; requests?: number; rewards?: number; prizes?: number };
   /** Messages from the officers or our chair that ask for something back. */
   messages?: { id: string; title: string; ask: "coming" | "confirm" | "answer"; urgent: boolean; happens_at: string | null; reply_by: string | null }[];
   /** My supervisor forms that wait on me, and how many wait on me as chair or officer. */
@@ -83,6 +87,8 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
       out.push({ id: "quiet", icon: "committee", tone: "warn", title: `${plural(f.officer.quiet.length, "committee has", "committees have")} gone quiet`, reason: names(f.officer.quiet), pill: "Quiet", href: "/officer/committees", action: "See why", weight: 60 });
   }
 
+  if (f.officer?.fallen?.members)
+    out.push({ id: "fallen", icon: "people", tone: "warn", title: `${plural(f.officer.fallen.members, "member has", "members have")} fallen away`, reason: `In ${names(f.officer.fallen.committees)}. Ask the chair whether anyone has called.`, pill: "Falling away", href: "/officer/committees#all", action: "See where", weight: 59 });
   for (const m of f.myMeetings?.starting ?? [])
     out.push({ id: `start:${m.id}`, icon: "checkin", tone: "pos", title: m.title, reason: "It's time. Open check-in, so everyone who comes is counted.", pill: "Starting now", href: `/meetings/${m.id}`, action: "Open", weight: 99 });
   for (const m of f.myMeetings?.toConfirm ?? [])
@@ -141,6 +147,8 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     }
     for (const e of f.admin.eventsToMark ?? [])
       out.push({ id: `register:${e.id}`, icon: "people", tone: "warn", title: `Who came? ${e.title}`, reason: "Tick the names and their hours go in their logbooks.", pill: "To mark", href: `/admin/events#event-${e.id}`, action: "Mark", weight: 77, at: e.at });
+    if (f.admin.calls?.length)
+      out.push({ id: "calls", icon: "people", tone: "warn", title: `${plural(f.admin.calls.length, "member")} worth a call`, reason: `${names(f.admin.calls)} ${f.admin.calls.length === 1 ? "has" : "have"} started missing meetings.`, pill: "Falling away", href: "/admin/taking-part", action: "See why", weight: 73 });
     if (f.admin.requests)
       out.push({ id: "requests", icon: "people", tone: "brand", title: `${plural(f.admin.requests, "person wants", "people want")} to join`, reason: "Read their note and give them an answer.", pill: "To answer", href: "/admin/intake", action: "Answer", weight: 74 });
     if (f.admin.semester)
@@ -221,6 +229,8 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
   }
   if (f.myLogsWithoutEvidence)
     out.push({ id: "evidence", icon: "evidence", tone: "warn", title: `${plural(f.myLogsWithoutEvidence, "log")} without evidence`, reason: "IOU asks for a photo or file with every activity.", pill: "Evidence missing", href: "/activities?show=missing", action: "See", weight: 54 });
+  if (f.missed)
+    out.push({ id: "missed", icon: "people", tone: "brand", title: f.missed.title, reason: f.missed.reason, href: "/taking-part", action: "Open", weight: 61 });
   if (f.orientationPending)
     out.push({ id: "orientation", icon: "learn", tone: "brand", title: "Do your orientation", reason: "Ten minutes on what the committee does and what is expected of you.", pill: "Start here", href: "/orientation", action: "Start", weight: 62 });
   else if (f.roleUnread)

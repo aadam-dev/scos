@@ -265,9 +265,11 @@ export const APPS: AppDef[] = [
     hue: 200,
     visible: member,
     destinations: [
+      { href: "/taking-part", label: "Taking part", visible: (v) => v.active && !v.officer, keywords: ["away", "absent", "holiday", "exams", "attendance", "missed"] },
       { href: "/requests", label: "Ask the officers", keywords: ["speaker", "issue", "idea", "request", "approval", "escalate"] },
       { href: "/archive", label: "Archive", visible: (v) => v.active && !v.admin, keywords: ["photos", "files"] },
       { href: "/admin", label: "Overview", exact: true, group: "manage", visible: admin },
+      { href: "/admin/taking-part", label: "Who's taking part", group: "manage", visible: admin, keywords: ["inactive", "falling away", "slipping", "missing", "call", "absent"] },
       { href: "/admin/members", label: "Members", group: "manage", visible: admin, keywords: ["roster", "invite"] },
       { href: "/admin/intake", label: "Join requests", group: "manage", badge: "requests", visible: admin, keywords: ["membership", "applications"] },
       { href: "/admin/committee", label: "Committee profile", group: "manage", visible: admin, keywords: ["settings"] },

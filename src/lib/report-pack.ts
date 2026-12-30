@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { CycleRow } from "@/lib/awareness/load";
 import { awarenessOutcomes } from "@/lib/awareness/programme";
+import { standingCounts } from "@/lib/taking-part-data";
 import { buildPack, commonSemester, readPeriod, type PackAwareness, type PackFigures, type Period, type ReportPack } from "@/lib/report-pack-model";
 
 /** Awareness Months that touch the period, each with every committee's report. */
@@ -38,7 +39,7 @@ export async function loadPack(supabase: SupabaseClient, params: Record<string, 
   const semester = commonSemester(terms ?? [], today);
   const { problem, ...period } = readPeriod(params, semester);
 
-  const [{ data, error }, awareness] = await Promise.all([supabase.rpc("programme_report", { p_from: period.from, p_to: period.to }), awarenessIn(supabase, period)]);
+  const [{ data, error }, awareness, parts] = await Promise.all([supabase.rpc("programme_report", { p_from: period.from, p_to: period.to }), awarenessIn(supabase, period), standingCounts()]);
   if (error || !data) throw new Error(`programme_report: ${error?.message ?? "no figures"}`);
-  return { pack: buildPack({ figures: data as PackFigures, awareness, period, today }), semester, problem };
+  return { pack: buildPack({ figures: data as PackFigures, awareness, period, today, parts }), semester, problem };
 }
