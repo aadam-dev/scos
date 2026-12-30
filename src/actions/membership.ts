@@ -64,7 +64,7 @@ export async function requestCommitteeMembership(formData: FormData) {
   });
 
   if (!parsed.success) {
-    return redirect("/membership?message=Choose a committee, write a few sentences about yourself, and pick two different positions.");
+    return { ok: false, message: "Choose a committee, write a few sentences about yourself, and pick two different positions." };
   }
 
   const supabase = await createClient();
@@ -76,7 +76,7 @@ export async function requestCommitteeMembership(formData: FormData) {
 
   // The database checks that nothing else is waiting, and lets someone who was declined ask again.
   const { error } = await supabase.rpc("ask_to_join", { p_committee: parsed.data.committeeId, p_message: parsed.data.message, p_positions: parsed.data.positions });
-  if (error) return redirect(`/membership?message=${encodeURIComponent(guardMessage(error, "Your request couldn't be sent. Try again."))}`);
+  if (error) return { ok: false, message: guardMessage(error, "Your request couldn't be sent. Try again.") };
 
   const { data: applicant } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
   await notify(supabase, {
@@ -216,9 +216,12 @@ export async function setMemberRole(formData: FormData): Promise<ActionResult> {
   });
   if (error) return { ok: false, message: guardMessage(error, "The role couldn't be changed. Try again.") };
   if (done === "unchanged") return { ok: true, message: "Nothing changed." };
+  // An officer may be changing someone in another committee.
+  const { data: member } = await supabase.from("profiles").select("committee_id").eq("id", parsed.data.memberId).maybeSingle();
+  const committeeId = member?.committee_id ?? admin.committee_id;
   await recordAudit({
     actorId: admin.id,
-    committeeId: admin.committee_id,
+    committeeId,
     action: "member.role_changed",
     entityType: "profile",
     entityId: parsed.data.memberId,
@@ -226,7 +229,7 @@ export async function setMemberRole(formData: FormData): Promise<ActionResult> {
     meta: { role: parsed.data.role, position: parsed.data.position },
   });
   const called = parsed.data.position !== "none" ? parsed.data.position : parsed.data.role;
-  await notify(supabase, { kind: "account.role_changed", committeeId: admin.committee_id, memberId: parsed.data.memberId, role: called.replace(/_/g, " ") });
+  await notify(supabase, { kind: "account.role_changed", committeeId, memberId: parsed.data.memberId, role: called.replace(/_/g, " ") });
   revalidatePath("/admin/members");
   return { ok: true, message: "Role updated." };
 }

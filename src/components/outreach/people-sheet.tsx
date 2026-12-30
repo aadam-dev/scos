@@ -9,6 +9,7 @@ import { Select } from "@/components/ui/select";
 import { WButton } from "@/components/workspace/button";
 import { EMPTY_ROW, isBlank, pasteInto, PERSON_KINDS, SHEET_COLUMNS, type SheetRow } from "@/lib/outreach";
 import type { ActionResult } from "@/lib/types";
+import { attempt } from "@/lib/attempt";
 import { useUnsaved } from "@/lib/use-unsaved";
 import { cn } from "@/lib/utils";
 
@@ -32,7 +33,7 @@ export function PeopleSheet({ visitId, followUpBy }: { visitId: string; followUp
   const [under18, setUnder18] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [state, submit, pending] = useActionState<ActionResult | null, FormData>(async (_, data) => {
-    const result = await addPeople(data);
+    const result = await attempt(() => addPeople(data));
     if (result.ok) {
       setRows(fresh());
       setUnder18(false);

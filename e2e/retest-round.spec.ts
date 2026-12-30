@@ -112,3 +112,46 @@ test("report text typed with no connection is sent when it returns, or when a li
   await page.waitForURL("**/dashboard");
   await expect.poll(() => saved(`${mark} offline and a last word`), { timeout: 20_000 }).toBe(true);
 });
+
+test("words typed on an old copy never replace what someone else wrote since", async ({ browser }) => {
+  test.skip(process.env.E2E_AWARENESS !== "1", "needs an open Awareness Month");
+  const page = await persona(browser, "Kwame Boateng");
+  await page.goto("/awareness/report");
+  await page.waitForLoadState("networkidle");
+  const { data: amina } = await admin.from("profiles").select("id").eq("email", "amina.mensah@demo.scos.app").single();
+  await page.locator("section").filter({ has: page.getByRole("button", { name: /^(Write|Edit)$/ }) }).last().getByRole("button", { name: /^(Write|Edit)$/ }).click();
+  const text = page.locator('.ProseMirror[contenteditable="true"]');
+  await expect(text).toBeVisible();
+  const { data: mine } = await admin.from("awareness_report_sections").select("id, body, version, updated_by").eq("locked_by", kwame).order("locked_at", { ascending: false }).limit(1).single();
+  try {
+    await page.context().setOffline(true);
+    await text.click();
+    await page.keyboard.type(`${mark} old copy`);
+    await expect(page.getByText("That didn't go through").first()).toBeVisible({ timeout: 15_000 });
+    const theirs = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `${mark} theirs` }] }] };
+    await admin.from("awareness_report_sections").update({ body: theirs, version: mine!.version + 1, updated_by: amina!.id, locked_by: null, locked_at: null }).eq("id", mine!.id);
+    await page.context().setOffline(false);
+    await expect(page.getByText("Someone else has changed this section").first()).toBeVisible({ timeout: 20_000 });
+    await expect(text).toContainText(`${mark} old copy`);
+    const { data: now } = await admin.from("awareness_report_sections").select("body").eq("id", mine!.id).single();
+    expect(JSON.stringify(now!.body)).toContain(`${mark} theirs`);
+  } finally {
+    await admin.from("awareness_report_sections").update({ body: mine!.body, version: mine!.version, updated_by: mine!.updated_by, locked_by: null, locked_at: null }).eq("id", mine!.id);
+  }
+});
+
+test("people typed into a visit stay when the connection drops", async ({ browser }) => {
+  const { data: visit } = await admin.from("outreach_visits").select("id").eq("committee_id", home).limit(1).single();
+  const page = await persona(browser, "Kwame Boateng");
+  await page.goto(`/visits/${visit!.id}`);
+  await page.waitForLoadState("networkidle");
+  const name = page.getByLabel("Name, person 1");
+  await name.fill("Made-up Person");
+  await page.getByLabel("Phone, person 1").fill("+233200000000");
+  await page.context().setOffline(true);
+  const form = page.locator("form").filter({ has: name });
+  for (const box of await form.locator('input[type="checkbox"][required]').all()) await box.check();
+  await form.locator('button[type="submit"]').click();
+  await expect(page.getByText("That didn't go through").first()).toBeVisible({ timeout: 15_000 });
+  await expect(name).toHaveValue("Made-up Person");
+});

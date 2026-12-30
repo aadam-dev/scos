@@ -171,8 +171,11 @@ select pg_temp.reset();
 
 -- ---------- transfers ----------
 select pg_temp.act('00000000-0000-0000-0000-0000000000c1');
-select pg_temp.check('chair transfers a member to B', $q$select transfer_member('00000000-0000-0000-0000-0000000000c3', 'bbbbbbbb-0000-0000-0000-00000000000b', 'Moved to Kumasi')$q$, 'rows:transferred');
+select pg_temp.check('a chair cannot move a member to another committee', $q$select transfer_member('00000000-0000-0000-0000-0000000000c3', 'bbbbbbbb-0000-0000-0000-00000000000b', 'Moved to Kumasi')$q$, 'fail');
 select pg_temp.check('chair cannot transfer someone who is not theirs', $q$select transfer_member('00000000-0000-0000-0000-0000000000c5', 'aaaaaaaa-0000-0000-0000-00000000000a')$q$, 'fail');
+select pg_temp.reset();
+select pg_temp.act('00000000-0000-0000-0000-0000000000c6');
+select pg_temp.check('an officer moves a member to B', $q$select transfer_member('00000000-0000-0000-0000-0000000000c3', 'bbbbbbbb-0000-0000-0000-00000000000b', 'Moved to Kumasi')$q$, 'rows:transferred');
 select pg_temp.reset();
 select pg_temp.act('00000000-0000-0000-0000-0000000000c3');
 select pg_temp.check('the transferred member no longer sees A''s meetings', $q$select count(*) from meetings where id = '44444444-0000-0000-0000-000000000001'$q$, 'rows:0');

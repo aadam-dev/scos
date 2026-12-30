@@ -382,16 +382,16 @@ export async function updateAwarenessImage(formData: FormData): Promise<ActionRe
 async function loadSection(supabase: Awaited<ReturnType<typeof createClient>>, id: string) {
   const { data } = await supabase
     .from("awareness_report_sections")
-    .select("id, report_id, key, locked_by, locked_at, awareness_reports!inner(committee_id, status)")
+    .select("id, report_id, key, locked_by, locked_at, body, version, updated_by, awareness_reports!inner(committee_id, status)")
     .eq("id", id)
     .maybeSingle();
   return data as
-    | { id: string; report_id: string; key: string; locked_by: string | null; locked_at: string | null; awareness_reports: { committee_id: string; status: string } }
+    | { id: string; report_id: string; key: string; locked_by: string | null; locked_at: string | null; body: unknown; version: number; updated_by: string | null; awareness_reports: { committee_id: string; status: string } }
     | null;
 }
 
 /** Start editing a section. Fails if someone else is editing, unless `takeOver`. */
-export async function claimAwarenessSection(sectionId: string, takeOver = false): Promise<ActionResult & { holder?: string | null }> {
+export async function claimAwarenessSection(sectionId: string, takeOver = false): Promise<ActionResult & { holder?: string | null; version?: number; body?: unknown }> {
   const { profile, supabase } = await viewer();
   if (!uuid.safeParse(sectionId).success) return { ok: false, message: "Missing section." };
   const section = await loadSection(supabase, sectionId);
@@ -404,7 +404,7 @@ export async function claimAwarenessSection(sectionId: string, takeOver = false)
     .update({ locked_by: profile.id, locked_at: new Date().toISOString() })
     .eq("id", sectionId);
   if (error) return { ok: false, message: "This report can't be edited right now." };
-  return { ok: true, message: "Editing." };
+  return { ok: true, message: "Editing.", version: section.version, body: section.body };
 }
 
 export async function releaseAwarenessSection(sectionId: string): Promise<void> {
@@ -419,7 +419,8 @@ export async function releaseAwarenessSection(sectionId: string): Promise<void> 
 }
 
 /** Autosave of a section's text. Keeps the lock fresh while the person types. */
-export async function saveAwarenessSection(sectionId: string, bodyJson: string, complete?: boolean): Promise<ActionResult & { savedAt?: string }> {
+/** `seen` is the version the words were typed on. */
+export async function saveAwarenessSection(sectionId: string, bodyJson: string, seen: number): Promise<ActionResult & { version?: number }> {
   const { profile, supabase } = await viewer();
   if (!uuid.safeParse(sectionId).success) return { ok: false, message: "Missing section." };
   let body: unknown;
@@ -434,13 +435,20 @@ export async function saveAwarenessSection(sectionId: string, bodyJson: string, 
   if (!section) return { ok: false, message: "That section wasn't found." };
   if (!canWriteSection(section, profile.id)) return { ok: false, message: "Someone else took over this section. Copy your text before reloading." };
 
-  const now = new Date().toISOString();
-  const patch: Record<string, unknown> = { body, updated_by: profile.id, locked_by: profile.id, locked_at: now };
-  if (complete !== undefined) patch.complete = complete;
-  else patch.complete = plainText(body).trim().length > 0;
-  const { error } = await supabase.from("awareness_report_sections").update(patch).eq("id", sectionId);
+  // An answer lost on the way back leaves this person one behind their own save, which is no conflict.
+  const changed = { ok: false as const, message: "Someone else has changed this section since you opened it, so yours isn't saved. Copy your text, reload the page and add it to theirs." };
+  if (section.version !== seen && section.updated_by !== profile.id) return changed;
+
+  const version = section.version + 1;
+  const { data: saved, error } = await supabase
+    .from("awareness_report_sections")
+    .update({ body, version, updated_by: profile.id, locked_by: profile.id, locked_at: new Date().toISOString(), complete: plainText(body).trim().length > 0 })
+    .eq("id", sectionId)
+    .eq("version", section.version)
+    .select("id");
   if (error) return { ok: false, message: "Not saved. The report may already be with the officers." };
-  return { ok: true, message: "Saved", savedAt: now };
+  if (!saved?.length) return changed;
+  return { ok: true, message: "Saved", version };
 }
 
 const fundsSchema = z.object({

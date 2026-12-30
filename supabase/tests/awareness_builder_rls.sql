@@ -83,7 +83,7 @@ select pg_temp.check('member cannot tag someone from another committee',
 select pg_temp.check('member cannot include own evidence',
   $q$update awareness_entries set status = 'included' where id = 'eeeeeeee-0000-0000-0000-00000000000e'$q$, 'fail');
 select pg_temp.check('member uploads a photo record',
-  $q$insert into documents (id, committee_id, owner_id, entity_type, entity_id, kind, storage_ref, name, mime, size_bytes, caption) values ('ffffffff-0000-0000-0000-00000000000f', 'aaaaaaaa-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000c3', 'awareness_entry', 'eeeeeeee-0000-0000-0000-00000000000e', 'image', 'a/x.jpg', 'x.jpg', 'image/jpeg', 10, 'Opening')$q$, 'ok');
+  $q$insert into documents (id, committee_id, owner_id, entity_type, entity_id, kind, storage_ref, name, mime, size_bytes, caption) values ('ffffffff-0000-0000-0000-00000000000f', 'aaaaaaaa-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000c3', 'awareness_entry', 'eeeeeeee-0000-0000-0000-00000000000e', 'image', 'aaaaaaaa-0000-0000-0000-00000000000a/awareness/ffffffff-0000-0000-0000-00000000000f.jpg', 'x.jpg', 'image/jpeg', 10, 'Opening')$q$, 'ok');
 select pg_temp.reset();
 
 select pg_temp.act('00000000-0000-0000-0000-0000000000c4');
@@ -171,9 +171,12 @@ select pg_temp.reset();
 
 -- ---------- security hardening ----------
 select pg_temp.act('00000000-0000-0000-0000-0000000000c3');
+select pg_temp.check('nobody signed in can use up the limits', $q$select hit_rate_limit('t:1', 2, 60)$q$, 'fail');
+select pg_temp.reset();
 select pg_temp.check('rate limit allows first hit', $q$select hit_rate_limit('t:1', 2, 60)::text$q$, 'rows:true');
 select pg_temp.check('rate limit allows second hit', $q$select hit_rate_limit('t:1', 2, 60)::text$q$, 'rows:true');
 select pg_temp.check('rate limit blocks third hit', $q$select hit_rate_limit('t:1', 2, 60)::text$q$, 'rows:false');
+select pg_temp.act('00000000-0000-0000-0000-0000000000c3');
 select pg_temp.check('rate limit table not readable', $q$select count(*) from rate_limit_hits$q$, 'rows:0');
 select pg_temp.reset();
 

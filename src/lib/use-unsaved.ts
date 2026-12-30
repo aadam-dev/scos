@@ -49,6 +49,8 @@ const WORDS = new Set(["text", "email", "tel", "url", "number"]);
 /** Whether this change put words in a form. Ticks and choices are quick to make again. */
 export function typedWords(e: FormEvent<HTMLElement>) {
   const el = e.target;
+  // A box with no name is a search or saves by itself.
+  if ((el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) && !el.name) return false;
   if (el instanceof HTMLTextAreaElement) return el.value !== el.defaultValue;
   return el instanceof HTMLInputElement && WORDS.has(el.type) && el.value !== el.defaultValue;
 }

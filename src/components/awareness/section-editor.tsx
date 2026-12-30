@@ -54,6 +54,7 @@ export function SectionEditor({
   const dirty = useRef(false);
   const editingRef = useRef(false);
   const latest = useRef<string | null>(null);
+  const version = useRef(0);
   const unsavedRef = useUnsaved();
   const presence = useSectionPresence(sectionKey);
   const liveHolder = presence.liveEditor ?? holderName;
@@ -94,11 +95,12 @@ export function SectionEditor({
     if (!editor || !dirty.current) return true;
     dirty.current = false;
     setSave("saving");
-    const sending = attempt(() => saveAwarenessSection(sectionId, JSON.stringify(editor.getJSON())));
+    const sending = attempt(() => saveAwarenessSection(sectionId, JSON.stringify(editor.getJSON()), version.current));
     inFlight.current = sending.then((r) => r.ok);
     const result = await sending;
     inFlight.current = null;
     if (result.ok) {
+      if ("version" in result && result.version !== undefined) version.current = result.version;
       if (!dirty.current) unsavedRef.current = false;
       setSave("saved");
       setError(null);
@@ -142,11 +144,11 @@ export function SectionEditor({
     () => () => {
       if (!editingRef.current) return;
       if (timer.current) clearTimeout(timer.current);
-      const words = dirty.current ? latest.current : null;
       const before = inFlight.current;
       void (async () => {
-        await before;
-        if (words) await attempt(() => saveAwarenessSection(sectionId, words));
+        await before; // if that one failed, its words are still waiting
+        const words = dirty.current ? latest.current : null;
+        if (words) await attempt(() => saveAwarenessSection(sectionId, words, version.current));
         await releaseAwarenessSection(sectionId);
       })().catch(() => undefined);
     },
@@ -161,6 +163,12 @@ export function SectionEditor({
       return;
     }
     setBlocked(null);
+    // Start from the newest words, not from a page that has been open for a while.
+    if ("version" in result && result.version !== undefined) {
+      version.current = result.version;
+      const now = result.body as { type?: string } | null | undefined;
+      if (!dirty.current) editor?.commands.setContent(now?.type === "doc" ? now : "", { emitUpdate: false });
+    }
     editingRef.current = true;
     setEditing(true);
     onEditing?.(true);

@@ -105,7 +105,7 @@ export async function saveMeetingMinutesDraft(formData: FormData) {
   const saved = await saveContent(supabase, id, formData, meeting.agenda_items, profile.id);
   if (saved.conflict) return CONFLICT;
   const { error } = saved;
-  if (error) return back(id, friendly(error.message, "The draft didn't save. Try again."));
+  if (error) return { ok: false, message: friendly(error.message, "The draft didn't save. Try again.") };
   revalidatePath(editorPath(id));
   return back(id, "Draft saved.");
 }
@@ -122,7 +122,7 @@ export async function submitMinutesForSignOff(formData: FormData) {
   const saved = await saveContent(supabase, id, formData, meeting.agenda_items, profile.id);
   if (saved.conflict) return CONFLICT;
   const { structured, blank, present, error } = saved;
-  if (error) return back(id, friendly(error.message, "The minutes didn't save. Try again."));
+  if (error) return { ok: false, message: friendly(error.message, "The minutes didn't save. Try again.") };
   if (blank || !present) return back(id, blank ? `Draft saved. Say who came first: ${blank} ${blank === 1 ? "person is" : "people are"} not marked yet.` : "Draft saved. Nobody is marked as present. If the meeting didn't take place, say so on its page.");
   const hasContent = structured.agenda_items.some((item) => item.discussion?.trim() || item.decisions?.trim());
   if (!hasContent && !structured.closing_notes?.trim()) return back(id, "Draft saved. Add discussion or decisions before sending for sign-off.");

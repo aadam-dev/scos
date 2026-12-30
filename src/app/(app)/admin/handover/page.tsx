@@ -54,7 +54,7 @@ export default async function HandoverPage() {
           </Section>
         }
         side={
-          <Section id="pass-on" title="Pass it on" description="The new chair and secretary take over at once. Whoever held those roles becomes a member.">
+          <Section id="pass-on" title="Pass it on" description="The new chair and secretary take over at once. Whoever held those roles becomes a member, and the new two give up any other position.">
             <ActionForm action={runTermRollover} className="grid gap-4">
               <Field id="termLabel" label="New semester"><Input id="termLabel" name="termLabel" required minLength={3} placeholder="Spring 2027" /></Field>
               <Field id="newChairId" label="New chair">{chooser("newChairId", "chair")}</Field>

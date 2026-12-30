@@ -123,6 +123,7 @@ export function EvidenceForm({
       state: "waiting" as const,
     }));
     setPending((p) => [...p, ...next]);
+    unsavedRef.current = true;
     if (fileInput.current) fileInput.current.value = "";
   }
 
@@ -172,7 +173,6 @@ export function EvidenceForm({
         setMessage({ ok: false, text: saved.message });
         return;
       }
-      unsavedRef.current = false;
       setEntryId(saved.id);
       const queue = pending.filter((p) => p.state !== "done");
       let failed = 0;
@@ -184,6 +184,7 @@ export function EvidenceForm({
         router.refresh();
         return;
       }
+      unsavedRef.current = false;
       setMessage({ ok: true, text: saved.message });
       router.refresh();
       if (!initial) {

@@ -20,8 +20,8 @@ export async function GET(request: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ message: "Sign in first." }, { status: 401 });
-  const { data: me } = await supabase.from("profiles").select("platform_role").eq("id", user.id).maybeSingle();
-  if (me?.platform_role !== "officer") return NextResponse.json({ message: "Only SC officers can export the programme summary." }, { status: 403 });
+  const { data: me } = await supabase.from("profiles").select("platform_role, membership_status").eq("id", user.id).maybeSingle();
+  if (me?.platform_role !== "officer" || me.membership_status !== "active") return NextResponse.json({ message: "Only SC officers can export the programme summary." }, { status: 403 });
 
   const cycleId = new URL(request.url).searchParams.get("cycle");
   if (!cycleId || !/^[0-9a-f-]{36}$/i.test(cycleId)) return NextResponse.json({ message: "Pick a cycle." }, { status: 400 });

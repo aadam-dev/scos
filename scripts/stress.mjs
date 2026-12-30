@@ -103,9 +103,9 @@ const HALF = "2099-S1"; // far away, so it never mixes with the demo's own numbe
 {
   await must(admin.from("funding_pots").insert({ half_year: HALF, amount: 350 }));
   const wanted = await must(admin.from("funding_requests").insert(chairs.concat(chairs).slice(0, 10).map((c, i) => ({ committee_id: c.committee_id, author_id: c.id, sent_by: c.id, author_name: c.full_name, title: `Stress ${i}`, programme_on: soon, half_year: HALF, place: "Hall", audience: "Students", goal: "A made-up programme.", asked: 100, status: "sent" }))).select("id"));
-  await must(admin.from("funding_lines").insert(wanted.map((w) => ({ request_id: w.id, sort: 0, item: "Hall", quantity: 1, unit_cost: 100, usd: 100 }))));
+  const lines = await must(admin.from("funding_lines").insert(wanted.map((w) => ({ request_id: w.id, sort: 0, item: "Hall", quantity: 1, unit_cost: 100, usd: 100 }))).select("id, request_id"));
   const db = as(officer.id);
-  const r = await rush(wanted.map((w) => () => db.rpc("decide_funding", { p_id: w.id, p_to: "approved" })));
+  const r = await rush(wanted.map((w) => () => db.rpc("decide_funding", { p_id: w.id, p_to: "approved", p_lines: { [lines.find((l) => l.request_id === w.id).id]: 100 } })));
   nobodyBroken("Funding", r);
   const yes = await must(admin.from("funding_requests").select("approved").eq("half_year", HALF).eq("status", "approved"));
   check("Funding: never more than there is", yes.length === 3, `${yes.length} of 3 approved, ${r.refused.length} refused`);
