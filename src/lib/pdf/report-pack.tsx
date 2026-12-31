@@ -247,7 +247,7 @@ function PackDocument({ pack, preparedBy, generatedAt }: PackPdfInput) {
           {pack.falling && (pack.falling.slipping || pack.falling.fallen) ? (
             <View>
               <Text style={s.h2} minPresenceAhead={60}>
-                Members falling away today
+                Member engagement today
               </Text>
               {committees
                 .filter((c) => fallingText(pack.falling!.byCommittee.get(c.row.committee_id)))

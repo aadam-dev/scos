@@ -8,6 +8,8 @@ import { guardMessage } from "@/lib/ops";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import type { ActionResult } from "@/lib/types";
 import { queueCommitteeEmail } from "@/lib/email";
+import { shortDate } from "@/lib/dates";
+import { notify } from "@/lib/notify";
 
 const planningSchema = z.object({
   title: z.string().min(3),
@@ -60,6 +62,8 @@ export async function createPlanningItem(formData: FormData) {
   if (error) {
     return redirect("/admin/planning?message=Could not create plan item.");
   }
+
+  if (ownerId !== profile.id) await notify(supabase, { kind: "task.assigned", committeeId: profile.committee_id, memberId: ownerId, titles: [parsed.data.title], due: parsed.data.targetDate ? shortDate(parsed.data.targetDate) : null });
 
   await queueCommitteeEmail({
     committeeId: profile.committee_id,

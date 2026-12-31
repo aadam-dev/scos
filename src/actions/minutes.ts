@@ -15,7 +15,8 @@ import {
 } from "@/lib/meeting-minutes";
 import { STANDARD_AGENDA } from "@/lib/meetings/regular";
 import { parseResolutions, signOffCandidates } from "@/lib/meetings/resolutions";
-import { notify } from "@/lib/notify";
+import { shortDate } from "@/lib/dates";
+import { notify, notifyAll } from "@/lib/notify";
 import { extractPlanningActionCandidates } from "@/lib/planning-sync";
 import { requireProfile } from "@/lib/profile";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -256,14 +257,15 @@ async function recordDecisions(input: {
   const { data: current } = await admin.from("profiles").select("id").eq("committee_id", input.committeeId).eq("membership_status", "active");
   const members = new Set((current ?? []).map((p) => p.id as string));
   if (toCreate.length) {
-    await admin.from("planning_items").insert(
+    const ownerOf = (c: (typeof toCreate)[number]) => (c.ownerId && members.has(c.ownerId) ? c.ownerId : input.ownerId);
+    const { error: notMade } = await admin.from("planning_items").insert(
       toCreate.map((c) => ({
         committee_id: input.committeeId,
         title: c.title,
         category: c.category,
         description: c.description,
         status: "planned",
-        owner_id: c.ownerId && members.has(c.ownerId) ? c.ownerId : input.ownerId,
+        owner_id: ownerOf(c),
         target_date: c.due,
         created_by: input.actorId,
         source_meeting_id: input.meetingId,
@@ -272,6 +274,13 @@ async function recordDecisions(input: {
         synced_from_minutes_at: new Date().toISOString(),
       })),
     );
+    // Each person hears what is theirs once, however many actions the meeting gave them.
+    const theirs = new Map<string, typeof toCreate>();
+    for (const c of toCreate) theirs.set(ownerOf(c), [...(theirs.get(ownerOf(c)) ?? []), c]);
+    if (!notMade)
+      await notifyAll(admin, [...theirs].filter(([id]) => id !== input.actorId && members.has(id)).map(([memberId, items]) => ({
+        kind: "task.assigned" as const, committeeId: input.committeeId, memberId, titles: items.map((c) => c.title), due: items.length === 1 && items[0]!.due ? shortDate(items[0]!.due) : null,
+      })));
   }
   await admin.from("meeting_minutes").update({ actions_synced_at: new Date().toISOString() }).eq("meeting_id", input.meetingId);
   return { resolutions: drafts.length, tasks: toCreate.length };

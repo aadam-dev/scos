@@ -35,4 +35,11 @@ describe("notification catalogue", () => {
     expect(buildNotification({ kind: "awareness.reviewed", committeeId: "c", reportId: "r", outcome: "returned", note: "Add reach" }).priority).toBe("high");
     expect(buildNotification({ kind: "awareness.due", committeeId: "c", title: "Awareness Month", daysLeft: -1 }).title).toMatch(/late/);
   });
+
+  it("tells someone what they were just given, once however many", () => {
+    const one = buildNotification({ kind: "task.assigned", committeeId: "c", memberId: "m", titles: ["Book the hall"], due: "4 Jan" });
+    expect([one.audience, one.title, one.body, one.href]).toEqual(["member", "Yours to do: Book the hall", "Due 4 Jan. Mark it done when it is.", "/planning"]);
+    const four = buildNotification({ kind: "task.assigned", committeeId: "c", memberId: "m", titles: ["A", "B", "C", "D"], due: null });
+    expect([four.title, four.body]).toEqual(["4 things are yours to do", "A; B; C; and 1 more."]);
+  });
 });

@@ -51,6 +51,7 @@ export type NotifyEvent =
   | { kind: "minutes.returned"; committeeId: string; memberId: string; meetingId: string; title: string; note: string; byName: string }
   | { kind: "minutes.overdue"; committeeId: string; memberId: string; meetingId: string; title: string; when: string; started: boolean }
   | { kind: "minutes.unsigned"; committeeId: string; memberId: string; meetingId: string; title: string }
+  | { kind: "task.assigned"; committeeId: string; memberId: string; titles: string[]; due: string | null }
   | { kind: "task.due"; committeeId: string; memberId: string; tasks: { title: string; due: string }[]; overdue: number }
   | { kind: "task.overdue_digest"; committeeId: string; count: number; examples: string[] }
   | { kind: "outreach.assigned"; committeeId: string; memberId: string; personId: string }
@@ -221,6 +222,20 @@ export function buildNotification(event: NotifyEvent): BuiltNotification {
       return { ...base, audience: "member", category: "tasks", type: event.kind, title: "Someone to follow up", body: "You have been asked to follow up with a person met on a visit.", href: `/visits/people/${event.personId}`, committeeId: event.committeeId, memberId: event.memberId };
     case "outreach.due":
       return { ...base, audience: "member", category: "tasks", type: event.kind, title: event.count === 1 ? "1 person to follow up" : `${event.count} people to follow up`, body: "The day you set to get back to them has come.", href: "/visits/people?show=due", committeeId: event.committeeId, memberId: event.memberId };
+    case "task.assigned": {
+      const n = event.titles.length;
+      return {
+        ...base,
+        audience: "member",
+        category: "tasks",
+        type: event.kind,
+        title: n === 1 ? `Yours to do: ${event.titles[0]}` : `${n} things are yours to do`,
+        body: n === 1 ? (event.due ? `Due ${event.due}. Mark it done when it is.` : "Mark it done when it is.") : `${event.titles.slice(0, 3).join("; ")}${n > 3 ? `; and ${n - 3} more` : ""}.`,
+        href: "/planning",
+        committeeId: event.committeeId,
+        memberId: event.memberId,
+      };
+    }
     case "task.due": {
       const n = event.tasks.length;
       const first = event.tasks[0];

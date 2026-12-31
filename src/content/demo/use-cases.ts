@@ -127,11 +127,11 @@ const ALL: UseCase[] = [
   {
     slug: "call-in-time",
     role: "chair",
-    title: "Notice who has stopped coming",
+    title: "Follow up when someone stops coming",
     why: "People rarely say they are leaving. SCOS shows you after two missed meetings, while a call still helps.",
     minutes: 1,
-    finish: { title: "Nobody drifted away unseen", text: "Your note stays with their name, so nobody asks them twice. Meetings missed while someone is away never count against them.", told: "The member sees the same thing on their own Home, in kinder words, and can say they are away." },
-    where: "Committee, then Who's taking part",
+    finish: { title: "You followed up in time", text: "Your note stays with their name, so nobody asks them twice. Meetings missed while someone is away never count against them.", told: "The member sees the same thing on their own Home, in kinder words, and can say they are away." },
+    where: "Committee, then Member engagement",
   },
   {
     slug: "send-logs-to-iou",
@@ -250,9 +250,9 @@ const ALL: UseCase[] = [
     where: "Awareness, then All committees",
   },
   {
-    slug: "see-who-is-falling-away",
+    slug: "member-engagement",
     role: "officer",
-    title: "See who is falling away, and why",
+    title: "Check member engagement",
     why: "Members go quiet long before a committee does. See it in every committee, judged by the same rules.",
     minutes: 1,
     finish: { title: "You know who, and why", text: "Each reason comes from the register and the logbook, so anyone can check it. SCOS never removes or penalises anyone. People decide." },

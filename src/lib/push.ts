@@ -24,14 +24,22 @@ export async function sendPushes(): Promise<number> {
   const db = createAdminClient();
   const vapidDetails = { subject: siteUrl("/").startsWith("https://") ? siteUrl("/") : "https://scos.invalid", publicKey: process.env.VAPID_PUBLIC_KEY!, privateKey: process.env.VAPID_PRIVATE_KEY! };
   let sent = 0;
+  const missed = new Set<string>();
+  const reached = new Set<string>();
+  // One that reached none of a person's devices is offered again to the next run, for up to an hour.
+  const finish = async () => {
+    const again = [...missed].filter((id) => !reached.has(id));
+    if (again.length) await db.from("notifications").update({ pushed_at: null }).in("id", again);
+    return sent;
+  };
   for (let round = 0; round < 25; round++) {
     const { data, error } = await db.rpc("claim_pushes", { p_limit: 200 });
     if (error) {
       console.error("[push] claim failed:", error.message);
-      return sent;
+      return finish();
     }
     const batch = (data ?? []) as Claimed[];
-    if (!batch.length) return sent;
+    if (!batch.length) return finish();
     const gone: string[] = [];
     for (let i = 0; i < batch.length; i += 20) {
       await Promise.all(
@@ -39,16 +47,20 @@ export async function sendPushes(): Promise<number> {
           try {
             await sendNotification({ endpoint: n.endpoint, keys: { p256dh: n.p256dh, auth: n.auth } }, pushPayload(n), { vapidDetails, TTL: 86_400, urgency: "high", timeout: 10_000 });
             sent += 1;
+            reached.add(n.tag);
           } catch (e) {
             const status = (e as { statusCode?: number }).statusCode;
             // The person switched alerts off or removed the app.
             if (status === 404 || status === 410) gone.push(n.device);
-            else console.error("[push] send failed:", status ?? (e instanceof Error ? e.message : "unknown"));
+            else {
+              missed.add(n.tag);
+              console.error("[push] send failed:", status ?? (e instanceof Error ? e.message : "unknown"));
+            }
           }
         }),
       );
     }
     if (gone.length) await db.from("push_devices").delete().in("id", gone);
   }
-  return sent;
+  return finish();
 }

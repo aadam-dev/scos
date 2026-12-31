@@ -15,7 +15,7 @@ export function CommitteeTable({ items, reports, parts }: { parts?: Map<string, 
     <DataTable
       caption="Committees compared"
       minWidth="58rem"
-      columns={[{ label: "Committee" }, { label: "How it is going" }, { label: "Members", align: "right" }, ...(parts ? [{ label: "Falling away", align: "right" as const }] : []), { label: "Hours claimed", align: "right" }, { label: "Attendance", align: "right" }, { label: "With evidence", align: "right", hideBelow: "lg" }, { label: "Last meeting", align: "right" }, { label: "Awareness report", align: "right", hideBelow: "lg" }]}
+      columns={[{ label: "Committee" }, { label: "How it is going" }, { label: "Members", align: "right" }, ...(parts ? [{ label: "Engagement", align: "right" as const }] : []), { label: "Hours claimed", align: "right" }, { label: "Attendance", align: "right" }, { label: "With evidence", align: "right", hideBelow: "lg" }, { label: "Last meeting", align: "right" }, { label: "Awareness report", align: "right", hideBelow: "lg" }]}
       rows={items.map(({ row, standing }) => ({
         key: row.committee_id,
         href: `/officer/committees?c=${row.slug ?? row.committee_id}#committee`,
@@ -29,7 +29,7 @@ export function CommitteeTable({ items, reports, parts }: { parts?: Map<string, 
             {standing.reasons.length ? <span className="text-xs text-ink-3">{standing.reasons.slice(0, 2).map((r, i) => (i ? r.charAt(0).toLowerCase() + r.slice(1) : r)).join(", ")}</span> : null}
           </span>,
           row.members,
-          ...(parts ? [<span key="f" className={fallingText(parts.get(row.committee_id)) ? "text-ink" : "text-ink-3"}>{fallingText(parts.get(row.committee_id)) ?? "Nobody"}</span>] : []),
+          ...(parts ? [<span key="f" className={fallingText(parts.get(row.committee_id)) ? "text-ink" : "text-ink-3"}>{fallingText(parts.get(row.committee_id)) ?? "No concerns"}</span>] : []),
           hours(Number(row.minutes_claimed)),
           percent(pct(Number(row.attendance_present), Number(row.attendance_expected))),
           percent(pct(Number(row.logs_with_evidence), Number(row.logs))),
@@ -37,7 +37,7 @@ export function CommitteeTable({ items, reports, parts }: { parts?: Map<string, 
           label[reports.get(row.committee_id) ?? ""] ?? "Not started",
         ],
       }))}
-      footer={["All committees", "", total((r) => r.members), ...(parts ? [fallingText({ slipping: falling("slipping"), fallen: falling("fallen") }) ?? "Nobody"] : []), hours(total((r) => r.minutes_claimed)), percent(pct(total((r) => r.attendance_present), total((r) => r.attendance_expected))), percent(pct(total((r) => r.logs_with_evidence), total((r) => r.logs))), "", ""]}
+      footer={["All committees", "", total((r) => r.members), ...(parts ? [fallingText({ slipping: falling("slipping"), fallen: falling("fallen") }) ?? "No concerns"] : []), hours(total((r) => r.minutes_claimed)), percent(pct(total((r) => r.attendance_present), total((r) => r.attendance_expected))), percent(pct(total((r) => r.logs_with_evidence), total((r) => r.logs))), "", ""]}
     />
   );
 }

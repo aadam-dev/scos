@@ -10,7 +10,7 @@ import { requireProfile } from "@/lib/profile";
 import { isFalling, kindWords, partReasons, PARTS } from "@/lib/taking-part";
 import { myStanding } from "@/lib/taking-part-data";
 
-export const metadata = { title: "Taking part | SCOS" };
+export const metadata = { title: "My engagement | SCOS" };
 
 const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
@@ -18,7 +18,7 @@ export default async function TakingPartPage() {
   const [me, part] = [await requireProfile(), await myStanding()];
   if (!part) return (
     <>
-      <PageHeader title="Taking part" description="How you are doing, by the same rules as everyone else." />
+      <PageHeader title="My engagement" description="How you are doing, by the same rules as everyone else." />
       <Section><EmptyState title="Nothing to show" action={<ButtonLink href="/dashboard" size="sm">Go home</ButtonLink>}>{me.platform_role === "officer" ? "Officers aren't on a committee's register." : "This couldn't be loaded. Try again in a moment."}</EmptyState></Section>
     </>
   );
@@ -27,7 +27,7 @@ export default async function TakingPartPage() {
 
   return (
     <>
-      <PageHeader title="Taking part" description="How you are doing, by the same rules as everyone else. Your chair, your secretary and the SC Officers see this too." />
+      <PageHeader title="My engagement" description="How you are doing, by the same rules as everyone else. Your chair, your secretary and the SC Officers see this too." />
       <TwoColumn
         main={
           <>

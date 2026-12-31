@@ -49,13 +49,13 @@ export default async function CommitteeOverviewPage() {
             </MetricGroup>
             <AreaChart label="Service hours claimed each month" points={months.map((m) => ({ label: monthName(m.month), value: Math.round(Number(m.minutes_claimed) / 6) / 10 }))} format={(n) => `${n} h`} height={210} />
           </Section>
-      <Section id="taking-part" title="Who's taking part" description="Judged by recent meetings and service, by the same rules everywhere." actions={<ButtonLink href="/admin/taking-part" variant="secondary" size="sm">See who and why</ButtonLink>}>
+      <Section id="taking-part" title="Member engagement" description="Judged by recent meetings and service, by the same rules everywhere." actions={<ButtonLink href="/admin/taking-part" variant="secondary" size="sm">See who and why</ButtonLink>}>
         <SegmentBar
-          label="Members by how they are taking part"
+          label="Members by engagement"
           segments={[
-            { label: "Taking part", value: part.filter((p) => p.status === "taking_part").length, color: "var(--pos)" },
-            { label: "Slipping", value: part.filter((p) => p.status === "slipping").length, color: "var(--warn)" },
-            { label: "Fallen away", value: part.filter((p) => p.status === "fallen").length, color: "var(--neg)" },
+            { label: "Active", value: part.filter((p) => p.status === "taking_part").length, color: "var(--pos)" },
+            { label: "At risk", value: part.filter((p) => p.status === "slipping").length, color: "var(--warn)" },
+            { label: "Inactive", value: part.filter((p) => p.status === "fallen").length, color: "var(--neg)" },
             { label: "Away, new or too early", value: part.filter((p) => ["away", "new", "unknown"].includes(p.status)).length, color: "var(--line-strong)" },
           ]}
         />

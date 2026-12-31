@@ -117,6 +117,7 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
   deadline: ["Deadline", "time"],
   deadline_override: ["Deadline for this committee", "time"],
   starts_on: ["Starts", "date"],
+  emailed_at: ["Invitation emailed", "time"],
   ends_on: ["Ends", "date"],
   semester_start: ["Semester starts", "date"],
   semester_end: ["Semester ends", "date"],
@@ -133,7 +134,7 @@ const FIELDS: Record<string, [label: string, kind: Kind]> = {
 /** Changes that only restate the sentence itself, or are SCOS keeping its own notes. */
 const QUIET = new Set([
   "status", "membership_status", "internal_status", "approved_at", "approved_by", "submitted_at", "published_at", "prepared_by", "version", "reviewed_at", "reviewed_by", "submitted_to_iou_at", "exported_at", "opened_at",
-  "closed_at", "session_expires_at", "cancelled_at", "chair_approved_by", "chair_approved_at", "pdf_document_id", "accepted_at", "claimed_at", "claimed_by", "marked_at", "marked_via", "source", "recorded_by", "corrected_at",
+  "closed_at", "session_expires_at", "cancelled_at", "chair_approved_by", "chair_approved_at", "pdf_document_id", "accepted_at", "claimed_at", "claimed_by", "emailed_by", "marked_at", "marked_via", "source", "recorded_by", "corrected_at",
   "responded_at", "rsvp", "deleted_at", "reminder_sent_at", "minutes_reminder_sent_at", "due_reminded_on", "source_type", "source_id", "register_done_at", "register_done_by", "register_asked", "plan_date", "did_not_happen", "funding_id", "funding_line_id", "actions_synced_at", "synced_from_minutes_at", "receipt_path", "committee_id", "confirmed", "approved_minutes", "attendance_mode", "withdrawn_at", "withdrawn_by", "details",
 ]);
 

@@ -1,6 +1,7 @@
 import Link from "@/components/workspace/link";
 import { Check, X } from "lucide-react";
 import { CommitteeTable } from "@/components/officer/committee-table";
+import { InviteAll, MemberPlaces, PlaceForm, type MemberPlace } from "@/components/members/member-places";
 import { PartList } from "@/components/members/part-list";
 import { byDistance, isFalling, PART_RULES } from "@/lib/taking-part";
 import { peopleStanding } from "@/lib/taking-part-data";
@@ -42,6 +43,14 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
     ...(leaders ?? []).map((p) => ({ id: p.id as string, name: p.full_name as string, title: p.role === "chair" ? "Chair" : p.role === "secretary" ? "Secretary" : "Vice chair", email: p.email as string | null, phone: p.phone as string | null })),
     ...inTouch.filter((c) => c.committee_id === open?.row.committee_id && !leaders?.some((p) => p.email === c.email)).map((c) => ({ id: c.id, name: c.full_name, title: c.title, email: c.email as string | null, phone: null })),
   ];
+  // Who a committee is expecting. A committee nobody has joined can still be opened, to invite its first people.
+  const unopened = !open && typeof params.c === "string" ? waiting.find((a) => (a.row.slug ?? a.row.committee_id) === params.c) : undefined;
+  const chosen = open ?? unopened;
+  const { data: expected } = chosen && officer.platform_role === "officer"
+    ? await (await createClient()).from("committee_roster").select("id, email, full_name, suggested_role, position, emailed_at").eq("committee_id", chosen.row.committee_id).eq("status", "invited").order("created_at")
+    : { data: [] };
+  const places = (expected ?? []) as MemberPlace[];
+  const needEmail = places.filter((p) => !p.email).length;
   const nameOf = new Map([...active, ...waiting].map((c) => [c.row.committee_id, c.row.name]));
 
   return (
@@ -91,10 +100,10 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
           </div>
           <div className="grid gap-3 border-t border-line pt-4">
             <div className="grid gap-0.5">
-              <h3 className="text-sm font-semibold">{falling.length ? `${plural(falling.length, "member")} falling away` : "Nobody is falling away"}</h3>
+              <h3 className="text-sm font-semibold">{falling.length ? `Member engagement: ${falling.length} to follow up` : "Member engagement: nobody to follow up"}</h3>
               <p className="max-w-[72ch] text-[0.8125rem] text-ink-3">{PART_RULES.slice(0, 2).map((r) => `${r.label}: ${r.text.charAt(0).toLowerCase()}${r.text.slice(1)}`).join(" ")}</p>
             </div>
-            {falling.length ? <PartList label="Members falling away" people={falling} /> : null}
+            {falling.length ? <PartList label="Members to follow up" people={falling} /> : null}
           </div>
           {officer.platform_role === "officer" ? (
             <div className="grid gap-2 border-t border-line pt-4">
@@ -114,6 +123,20 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
           ) : null}
         </Section>
       ) : null}
+      {unopened ? (
+        <Section id="committee" title={unopened.row.name} description={[unopened.row.city, unopened.row.country].filter(Boolean).join(", ")} actions={<><StatusChip label="Not started" tone="neutral" /><ButtonLink href="/officer/committees" variant="quiet" size="sm">Close</ButtonLink></>}>
+          <p className="max-w-[60ch] text-sm text-ink-2">Nobody has joined this committee on SCOS yet. Invite the chair first: they approve anyone who asks to join.</p>
+        </Section>
+      ) : null}
+      {chosen && officer.platform_role === "officer" ? (
+        <Section id="roster" title="Still to join" description={places.length ? `${plural(places.length, "person", "people")}${needEmail ? `, ${needEmail} still without an email` : ""}. Each has their role ready, and it is theirs when they sign in with Google.` : "Nobody is on the list. Add a name and email, then send the invitation."} actions={<InviteAll places={places} />}>
+          <MemberPlaces places={places} mayNameChair committeeId={chosen.row.committee_id} />
+          <details className="border-t border-line pt-3">
+            <summary className="w-fit cursor-pointer text-sm font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-[var(--focus)]">Add someone</summary>
+            <div className="max-w-xl pt-4"><PlaceForm mayNameChair committeeId={chosen.row.committee_id} /></div>
+          </details>
+        </Section>
+      ) : null}
       {open && officer.platform_role === "officer" ? <SemesterPanel committeeId={open.row.committee_id} officer /> : null}
 
       <Section id="all" title="Side by side" description={plural(list.length, "active committee")} actions={<Segmented label="Show" items={FILTERS.map((f) => ({ href: f.key === "all" ? "/officer/committees" : `/officer/committees?show=${f.key}`, label: f.label, current: f.key === show }))} />}>
@@ -121,7 +144,7 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
       </Section>
 
       {inTouch.length ? (
-        <Section id="contacts" title="Contacts" description="Only SC Officers can see these. Nobody has been sent an invitation.">
+        <Section id="contacts" title="Contacts" description="Only SC Officers can see these. To invite one, open their committee and add them under Still to join.">
           <details>
             <summary className="w-fit cursor-pointer text-sm font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-[var(--focus)]">Show {plural(inTouch.length, "contact")}</summary>
             <ul className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-x-8 lg:grid-cols-2">
@@ -138,12 +161,12 @@ export default async function OfficerCommitteesPage({ searchParams }: PageProps<
       ) : null}
 
       {waiting.length ? (
-        <Section id="not-started" title="Not started yet" description="On the programme's list, with no members or records this semester.">
+        <Section id="not-started" title="Not started yet" description="On the programme's list, with no members or records this semester. Open one to invite its first people.">
           <ul role="list" className="flex flex-wrap gap-2">
             {waiting.map(({ row }) => (
               <li key={row.committee_id}>
                 {row.slug ? (
-                  <Link href={`/committees/${row.slug}`} className="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[0.8125rem] text-ink-2 transition-colors hover:text-ink">
+                  <Link href={`/officer/committees?c=${row.slug}#committee`} className="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[0.8125rem] text-ink-2 transition-colors hover:text-ink">
                     {row.name.replace(/ Student Committee$/, "")}
                   </Link>
                 ) : (

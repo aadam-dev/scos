@@ -319,10 +319,11 @@ export async function getMyMembershipRequest() {
 
 export async function getCommitteeRoster() {
   const supabase = await createClient();
-  await requireAdminProfile();
+  const me = await requireAdminProfile();
   const { data } = await supabase
     .from("committee_roster")
-    .select("id, email, full_name, suggested_role, position")
+    .select("id, email, full_name, suggested_role, position, emailed_at")
+    .eq("committee_id", me.committee_id)
     .eq("status", "invited")
     .order("created_at");
 

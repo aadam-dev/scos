@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         <div className="max-w-md">
           <p className="font-display text-5xl leading-[0.95]">Sign in to the committee you keep.</p>
           <p className="mt-5 text-base leading-relaxed text-white/70">
-            Members sign in with Google. To look around first, open SCOS as one of the demo people. Everything they see is made up.
+            {demo ? "Members sign in with Google. To look around first, open SCOS as one of the demo people. Everything they see is made up." : "Your meetings, your hours and your committee's work, in one place."}
           </p>
         </div>
         <p className="text-sm text-white/50">© {new Date().getFullYear()} SCOS</p>

@@ -37,7 +37,7 @@ test("an officer makes the pack, and its hours agree with the officer desk", asy
   const sheet = wb.getWorksheet("Committees")!;
   const last = (header: string) => sheet.lastRow!.getCell((sheet.getRow(1).values as unknown[]).indexOf(header)).value;
   expect(last("Hours claimed")).toBe(Number(total.replace(/,/g, "")));
-  expect(`${last("Fallen away today")} fallen away, ${last("Slipping today")} slipping`).toBe(falling);
+  expect(`${last("Inactive today")} inactive, ${last("At risk today")} at risk`).toBe(falling);
 
   await officer.goto("/officer/audit?area=audit");
   await expect(officer.getByText("made the report pack PDF").first()).toBeVisible();

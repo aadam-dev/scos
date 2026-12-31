@@ -45,7 +45,7 @@ export interface AttentionFacts {
     /** The committee hasn't set its regular meeting day. */
     noMeetingDay?: boolean;
     requests: number;
-    /** Members slipping or fallen away whom nobody has contacted in two weeks. */
+    /** Members at risk or inactive whom nobody has contacted in two weeks. */
     calls?: string[];
     /** Events that are over, with nobody marked as having come. */
     eventsToMark?: { id: string; title: string; at: string }[];
@@ -88,7 +88,7 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
   }
 
   if (f.officer?.fallen?.members)
-    out.push({ id: "fallen", icon: "people", tone: "warn", title: `${plural(f.officer.fallen.members, "member has", "members have")} fallen away`, reason: `In ${names(f.officer.fallen.committees)}. Ask the chair whether anyone has called.`, pill: "Falling away", href: "/officer/committees#all", action: "See where", weight: 59 });
+    out.push({ id: "fallen", icon: "people", tone: "warn", title: `${plural(f.officer.fallen.members, "member is", "members are")} inactive`, reason: `In ${names(f.officer.fallen.committees)}. Ask the chair whether anyone has been in touch.`, pill: "Engagement", href: "/officer/committees#all", action: "See where", weight: 59 });
   for (const m of f.myMeetings?.starting ?? [])
     out.push({ id: `start:${m.id}`, icon: "checkin", tone: "pos", title: m.title, reason: "It's time. Open check-in, so everyone who comes is counted.", pill: "Starting now", href: `/meetings/${m.id}`, action: "Open", weight: 99 });
   for (const m of f.myMeetings?.toConfirm ?? [])
@@ -148,7 +148,7 @@ export function attentionFrom(f: AttentionFacts, now = new Date()): Need[] {
     for (const e of f.admin.eventsToMark ?? [])
       out.push({ id: `register:${e.id}`, icon: "people", tone: "warn", title: `Who came? ${e.title}`, reason: "Tick the names and their hours go in their logbooks.", pill: "To mark", href: `/admin/events#event-${e.id}`, action: "Mark", weight: 77, at: e.at });
     if (f.admin.calls?.length)
-      out.push({ id: "calls", icon: "people", tone: "warn", title: `${plural(f.admin.calls.length, "member")} worth a call`, reason: `${names(f.admin.calls)} ${f.admin.calls.length === 1 ? "has" : "have"} started missing meetings.`, pill: "Falling away", href: "/admin/taking-part", action: "See why", weight: 73 });
+      out.push({ id: "calls", icon: "people", tone: "warn", title: `${plural(f.admin.calls.length, "member")} to follow up`, reason: `${names(f.admin.calls)} ${f.admin.calls.length === 1 ? "has" : "have"} started missing meetings.`, pill: "Engagement", href: "/admin/taking-part", action: "See why", weight: 73 });
     if (f.admin.requests)
       out.push({ id: "requests", icon: "people", tone: "brand", title: `${plural(f.admin.requests, "person wants", "people want")} to join`, reason: "Read their note and give them an answer.", pill: "To answer", href: "/admin/intake", action: "Answer", weight: 74 });
     if (f.admin.semester)

@@ -1,19 +1,25 @@
 "use server";
 
+import { Resend } from "resend";
 import { POSITIONS } from "@/content/hours-guide";
+import { plural } from "@/lib/dates";
+import { invitationEmail, placeTitle } from "@/lib/invitation";
+import { allowRequest } from "@/lib/security/rate-limit";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { POSITION_KEYS } from "@/lib/positions";
 import { notify } from "@/lib/notify";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { requireAdminProfile } from "@/lib/profile";
+import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import { recordAudit } from "@/lib/audit";
 import { guardMessage } from "@/lib/ops";
-import type { ActionResult } from "@/lib/types";
+import type { ActionResult, CommitteePosition, CommitteeRole } from "@/lib/types";
 
 const placeSchema = z.object({
   placeId: z.uuid().optional(),
+  committeeId: z.uuid().optional(),
   fullName: z.string().trim().max(120),
   email: z.union([z.literal(""), z.email().max(254)]),
   role: z.enum(["chair", "secretary", "member"]),
@@ -26,11 +32,22 @@ const requestSchema = z.object({
   positions: z.array(z.enum(POSITIONS)).length(2).refine((p) => p[0] !== p[1]),
 });
 
+/** A chair or secretary keeps their own committee's list; an SC Officer keeps every one. The database checks which list. */
+async function requireListKeeper() {
+  const me = await requireProfile();
+  return me.platform_role === "officer" ? me : requireAdminProfile();
+}
+const listChanged = () => {
+  revalidatePath("/admin/members");
+  revalidatePath("/officer/committees");
+};
+
 /** Add someone to the member list, or change their details before they join. The email can come later. */
 export async function saveMemberPlace(f: FormData): Promise<ActionResult> {
-  await requireAdminProfile();
+  await requireListKeeper();
   const p = placeSchema.safeParse({
     placeId: f.get("placeId") || undefined,
+    committeeId: f.get("committeeId") || undefined,
     fullName: f.get("fullName") ?? "",
     email: String(f.get("email") ?? "").trim().toLowerCase(),
     role: f.get("role"),
@@ -38,21 +55,68 @@ export async function saveMemberPlace(f: FormData): Promise<ActionResult> {
   });
   if (!p.success) return { ok: false, message: "Check the name and email." };
   const { data, error } = await (await createClient()).rpc("save_member_place", {
-    p_place: p.data.placeId ?? null, p_name: p.data.fullName, p_email: p.data.email, p_role: p.data.role, p_position: p.data.position,
+    p_place: p.data.placeId ?? null, p_name: p.data.fullName, p_email: p.data.email, p_role: p.data.role, p_position: p.data.position, p_committee: p.data.committeeId ?? null,
   });
   if (error) return { ok: false, message: guardMessage(error, "That couldn't be saved. Try again.") };
-  revalidatePath("/admin/members");
+  listChanged();
   if (data === "joined") return { ok: true, message: "They had already signed in, so they've joined the committee." };
   return { ok: true, message: p.data.email ? "Saved. They join when they sign in with that email." : "Saved. Add an email when you have it." };
 }
 
+interface Invited {
+  id: string;
+  email: string;
+  full_name: string | null;
+  role: CommitteeRole;
+  position: CommitteePosition;
+  committee: string;
+  before: string | null;
+}
+
+/** Email people their place. Their role is already on the list, and is theirs the moment they sign in. */
+export async function emailInvitations(f: FormData): Promise<ActionResult> {
+  const me = await requireListKeeper();
+  const ids = z.array(z.uuid()).min(1).max(50).safeParse([...new Set(f.getAll("placeId").map(String))]);
+  if (!ids.success) return { ok: false, message: "Choose who to invite, up to 50 people at a time." };
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) return { ok: false, message: "Email isn't switched on for this site yet." };
+  if (!(await allowRequest(`invite:${me.id}`, 20, 3600))) return { ok: false, message: "That's a lot of invitations in an hour. Try again later." };
+
+  // The database checks who is asking, and marks people first so nobody is written to twice.
+  const { data, error } = await (await createClient()).rpc("invite_places", { p_places: ids.data });
+  if (error) return { ok: false, message: guardMessage(error, "The invitations weren't sent. Try again.") };
+  const people = (data ?? []) as Invited[];
+  if (!people.length) return { ok: false, message: ids.data.length > 1 ? "They have all been invited in the last day." : "They were invited in the last day. You can send it again tomorrow." };
+
+  const site = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
+  const from = process.env.RESEND_FROM_EMAIL;
+  let failed: string | null = null;
+  try {
+    const sent = await new Resend(process.env.RESEND_API_KEY).batch.send(
+      people.map((p) => ({ from, to: p.email, ...invitationEmail({ name: p.full_name, email: p.email, title: placeTitle(p.role, p.position), committee: p.committee, site }) })),
+    );
+    failed = sent.error?.message ?? null;
+  } catch (e) {
+    failed = e instanceof Error ? e.message : "unknown";
+  }
+  if (failed) {
+    console.error("[membership] invitations not emailed:", failed);
+    // Nothing went out, so the list must not say it did.
+    const db = createAdminClient();
+    await Promise.all(people.map((p) => db.from("committee_roster").update({ emailed_at: p.before }).eq("id", p.id)));
+    listChanged();
+    return { ok: false, message: "The email couldn't be sent, so nobody was invited. Try again in a few minutes." };
+  }
+  listChanged();
+  return { ok: true, message: people.length === 1 ? `Invitation sent to ${people[0]!.email}.` : `${plural(people.length, "invitation")} sent.` };
+}
+
 export async function withdrawMemberPlace(f: FormData): Promise<ActionResult> {
-  await requireAdminProfile();
+  await requireListKeeper();
   const id = z.uuid().safeParse(f.get("placeId"));
   if (!id.success) return { ok: false, message: "That person was not found." };
   const { error } = await (await createClient()).rpc("withdraw_member_place", { p_place: id.data });
   if (error) return { ok: false, message: guardMessage(error, "They couldn't be taken off the list. Try again.") };
-  revalidatePath("/admin/members");
+  listChanged();
   return { ok: true, message: "Taken off the list." };
 }
 

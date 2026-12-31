@@ -4,7 +4,7 @@ import { byDistance, fallingText, kindWords, needsCall, partReasons, type Person
 const now = new Date("2026-12-30T12:00:00Z");
 const p = (over: Partial<PersonPart>): PersonPart => ({ profile_id: "1", full_name: "Amina", status: "taking_part", missed_in_a_row: 0, meetings_counted: 4, meetings_came: 4, last_came_on: "2026-12-20", last_service_on: "2026-12-21", away_until: null, contacted_at: null, contacted_by: null, contact_note: null, ...over });
 
-describe("who is falling away, in words", () => {
+describe("member engagement, in words", () => {
   it("gives every reason that applies", () => {
     expect(partReasons(p({ status: "slipping", missed_in_a_row: 2, meetings_counted: 5, meetings_came: 2 }), now)).toEqual(["Missed the last 2 meetings", "Came to 2 of 5 this semester"]);
     expect(partReasons(p({ status: "fallen", missed_in_a_row: 3, last_service_on: "2026-10-25" }), now)).toEqual(["Missed the last 3 meetings", "No service for 66 days"]);
@@ -30,7 +30,7 @@ describe("who is falling away, in words", () => {
     expect(kindWords(p({ status: "slipping", missed_in_a_row: 0, meetings_came: 2 })).title).toBe("We'd love to see you more");
   });
   it("counts in one short line", () => {
-    expect(fallingText({ slipping: 2, fallen: 1 })).toBe("1 fallen away, 2 slipping");
+    expect(fallingText({ slipping: 2, fallen: 1 })).toBe("1 inactive, 2 at risk");
     expect(fallingText({ slipping: 0, fallen: 0 })).toBeNull();
   });
 });

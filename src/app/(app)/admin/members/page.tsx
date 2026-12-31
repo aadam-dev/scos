@@ -1,5 +1,5 @@
 import { ManageMembers, type ManagedMember, type MembershipEvent } from "@/components/members/manage-members";
-import { MemberPlaces, PlaceForm, type MemberPlace } from "@/components/members/member-places";
+import { InviteAll, MemberPlaces, PlaceForm, type MemberPlace } from "@/components/members/member-places";
 import { Alert } from "@/components/ui/alert";
 import { ButtonLink, PageHeader, Section, TwoColumn } from "@/components/workspace";
 import { getCommitteeRoster, getPendingMembershipRequests } from "@/lib/data";
@@ -64,7 +64,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
             />
           </Section>
           {places.length ? (
-            <Section id="roster" title="Still to join" description={needEmail ? `${plural(places.length, "person", "people")}, ${needEmail} still without an email.` : `${plural(places.length, "person", "people")}. They join when they sign in with Google.`}>
+            <Section id="roster" title="Still to join" description={`${plural(places.length, "person", "people")}${needEmail ? `, ${needEmail} still without an email` : ""}. Each has their role ready, and it is theirs when they sign in with Google.`} actions={<InviteAll places={places} />}>
               <MemberPlaces places={places} mayNameChair={viewer.role === "chair" || viewer.platform_role === "officer"} />
             </Section>
           ) : null}

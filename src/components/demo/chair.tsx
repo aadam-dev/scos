@@ -10,18 +10,18 @@ import { DEFAULT_PRIZES, optionsText, optionText } from "@/lib/awareness/prizes"
 import { exercise, Spot, type Story } from "./engine";
 import { Choices, DemoText, Facts, SampleFile, Sheet, Suggest, Tick } from "./parts";
 
-// ── Notice who has stopped coming ────────────────────────────────────────────
+// ── Follow up when someone stops coming ────────────────────────────────────────────
 
 const callInTime = exercise<{ why: boolean; called: boolean; note: string; noted: boolean }>({
-  screen: "Who's taking part",
+  screen: "Member engagement",
   initial: () => ({ why: false, called: false, note: "", noted: false }),
   steps: [
-    { key: "why", say: "SCOS says Yusuf is slipping. See why.", done: (s) => s.why, auto: (s) => ({ ...s, why: true }) },
+    { key: "why", say: "SCOS says Yusuf is at risk of dropping out. See why.", done: (s) => s.why, auto: (s) => ({ ...s, why: true }) },
     { key: "call", say: "Two missed meetings is a good time to call. Call Yusuf.", done: (s) => s.called, auto: (s) => ({ ...s, called: true }) },
     { key: "note", say: "Write what Yusuf said, so the secretary doesn't call too.", done: (s) => s.noted, auto: (s) => ({ ...s, note: "Exams until the 20th, then back.", noted: true }) },
   ],
   Screen: ({ s, set }) => (
-    <Sheet title="Worth a call" actions={<StatusChip label={s.noted ? "Slipping, contacted" : "Slipping"} tone="warn" />}>
+    <Sheet title="To follow up" actions={<StatusChip label={s.noted ? "At risk, contacted" : "At risk"} tone="warn" />}>
       <div>
         <p className="font-medium text-ink">Yusuf Rahman</p>
         <p className="text-sm text-ink-3">Member since March</p>

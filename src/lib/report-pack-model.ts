@@ -84,7 +84,7 @@ export const periodText = (p: Period) => `${day(p.from)} to ${day(p.to)}`;
 export const shortName = (n: string) => n.replace(/ Student Committee$/, "");
 
 export interface ReportPack {
-  /** Members slipping and fallen away today, by committee. Null for a period that is over: it can only be known now. */
+  /** Members at risk and inactive today, by committee. Null for a period that is over: it can only be known now. */
   falling: { byCommittee: Map<string, PartCounts>; slipping: number; fallen: number } | null;
   period: Period;
   /** The period has not ended, so the figures will still move. */
@@ -137,7 +137,7 @@ export function buildPack({ figures, awareness, period, today, parts }: { parts?
   }
   const of = (k: "slipping" | "fallen") => committees.reduce((n, c) => n + (parts?.get(c.row.committee_id)?.[k] ?? 0), 0);
   const falling = running && parts ? { byCommittee: parts, slipping: of("slipping"), fallen: of("fallen") } : null;
-  if (falling && committees.length) headlines.push(`Members to look after today: ${fallingText(falling) ?? "nobody is falling away"}.`);
+  if (falling && committees.length) headlines.push(`Member engagement today: ${fallingText(falling) ?? "nobody at risk or inactive"}.`);
   for (const a of awareness) {
     const accepted = a.rows.filter((r) => r.stageKey === "accepted").length;
     const deciding = a.rows.filter((r) => r.stageKey === "submitted").length;
@@ -168,7 +168,7 @@ export const PACK_NOTES = [
   "\"Sent to IOU\" counts hours in logs already sent, including those reviewed. \"Reviewed\" counts hours in logs IOU has reviewed.",
   "Members are people who are active today, so someone who has left since is not in the member count. Their hours still are.",
   "\"Reached the minimum\" means at least 10 hours claimed and 60% attendance within the period.",
-  "\"Slipping\" is missing the last 2 meetings, or coming to fewer than 60% once 3 have counted. \"Fallen away\" is missing the last 3, with no service for more than 45 days. Both are as they stood on the day the report was made.",
+  "\"At risk\" is missing the last 2 meetings, or coming to fewer than 60% once 3 have counted. \"Inactive\" is missing the last 3, with no service for more than 45 days. Both are as they stood on the day the report was made.",
   "Attendance leaves out members who were excused. Only meetings that were held and closed count as meetings held.",
   "\"Evidence\" is the share of logs with a photo or document attached.",
   "Reach in Awareness Month is each committee's own estimate, and only from reports that have reached the officers.",

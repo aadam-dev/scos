@@ -95,7 +95,7 @@ export const PAGE_GUIDE: Record<string, string> = {
   "/your-role": "Everything that is yours to do, and how often. It says what SCOS reminds you about and what is left to you.",
   "/academy": "What everyone else on the committee does, with a short quiz to finish.",
   "/officer": "All committees on one desk: what needs a decision, how each committee is doing and why.",
-  "/officer/committees": "Compare committees on members, hours, meetings and Awareness Month. Open one to see who is falling away, who to talk to, and its semester.",
+  "/officer/committees": "Compare committees on members, hours, meetings and Awareness Month. Open one to see its member engagement, who to talk to, and its semester.",
   "/officer/trends": "How the programme moves over time: service hours, meetings and attendance, month by month.",
   "/officer/report": "The whole semester in one document: every committee's hours, attendance, standing and Awareness Month. Check it here, then download it or file a copy.",
   "/officer/certificates": "Every certificate issued across the programme. Find one by name or code, open its check page, or withdraw it with a reason.",

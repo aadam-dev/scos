@@ -7,11 +7,11 @@ import { createClient } from "@/lib/supabase/server";
 import { byDistance, isFalling, needsCall } from "@/lib/taking-part";
 import { peopleStanding } from "@/lib/taking-part-data";
 
-export const metadata = { title: "Who's taking part | SCOS" };
+export const metadata = { title: "Member engagement | SCOS" };
 
 const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
-export default async function WhoIsTakingPartPage() {
+export default async function MemberEngagementPage() {
   const viewer = await requireAdminProfile();
   const [people, { data: contacts }] = await Promise.all([
     viewer.committee_id ? peopleStanding(viewer.committee_id) : null,
@@ -28,15 +28,15 @@ export default async function WhoIsTakingPartPage() {
 
   return (
     <>
-      <PageHeader title="Who's taking part" description="Who has started missing meetings, while there is still time to ask how they are." actions={<ButtonLink href="/admin/attendance" variant="secondary">Attendance</ButtonLink>} />
+      <PageHeader title="Member engagement" description="Who is active, who has started missing meetings, and why." actions={<ButtonLink href="/admin/attendance" variant="secondary">Attendance</ButtonLink>} />
       {people === null ? (
         <Section><EmptyState title="This couldn't be loaded">Try again in a moment.</EmptyState></Section>
       ) : (
         <TwoColumn
           main={
             <>
-              <Section id="calls" title="Worth a call" description={falling.length ? (calls ? `${plural(calls, "person", "people")} nobody has contacted in the last two weeks.` : "Everyone here has been contacted.") : undefined}>
-                {falling.length ? <PartList label="Worth a call" people={falling} manage={manage} reach={reach} /> : <EmptyState title="Nobody is falling away">Everyone who can be judged has been to a recent meeting or done some service.</EmptyState>}
+              <Section id="calls" title="To follow up" description={falling.length ? (calls ? `${plural(calls, "person", "people")} nobody has contacted in the last two weeks.` : "Everyone here has been contacted.") : undefined}>
+                {falling.length ? <PartList label="To follow up" people={falling} manage={manage} reach={reach} /> : <EmptyState title="Nobody to follow up">Everyone who can be judged has been to a recent meeting or done some service.</EmptyState>}
               </Section>
               {away.length ? <Section id="away" title="Away" description="Not counted until they are back."><PartList label="Away" people={away} manage={manage} /></Section> : null}
               {rest.length ? (
@@ -50,11 +50,11 @@ export default async function WhoIsTakingPartPage() {
             <>
               <Section id="count" title="The committee">
                 <SegmentBar
-                  label="Members by how they are taking part"
+                  label="Members by engagement"
                   segments={[
-                    { label: "Taking part", value: n("taking_part"), color: "var(--pos)" },
-                    { label: "Slipping", value: n("slipping"), color: "var(--warn)" },
-                    { label: "Fallen away", value: n("fallen"), color: "var(--neg)" },
+                    { label: "Active", value: n("taking_part"), color: "var(--pos)" },
+                    { label: "At risk", value: n("slipping"), color: "var(--warn)" },
+                    { label: "Inactive", value: n("fallen"), color: "var(--neg)" },
                     { label: "Away, new or too early", value: n("away") + n("new") + n("unknown"), color: "var(--line-strong)" },
                   ]}
                 />

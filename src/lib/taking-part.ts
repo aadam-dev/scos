@@ -1,7 +1,7 @@
 import { daysTo, plural, shortDate } from "@/lib/dates";
 
 /**
- * Who is taking part, slipping or has fallen away. The database decides which
+ * Member engagement: who is active, at risk or inactive. The database decides which
  * (member_standing in 20270110090000_taking_part.sql); this says it in words.
  * There is no score: the reasons are the whole story.
  */
@@ -34,17 +34,17 @@ export interface PartCounts {
 }
 
 export const PARTS: Record<PartKey, { label: string; tone: "pos" | "warn" | "neg" | "neutral" | "brand" }> = {
-  taking_part: { label: "Taking part", tone: "pos" },
-  slipping: { label: "Slipping", tone: "warn" },
-  fallen: { label: "Fallen away", tone: "neg" },
+  taking_part: { label: "Active", tone: "pos" },
+  slipping: { label: "At risk", tone: "warn" },
+  fallen: { label: "Inactive", tone: "neg" },
   away: { label: "Away", tone: "neutral" },
   new: { label: "New", tone: "brand" },
   unknown: { label: "Too early to say", tone: "neutral" },
 };
 
 export const PART_RULES = [
-  { label: "Slipping", text: "Missed the last 2 meetings, or came to fewer than 60% this semester once 3 have counted." },
-  { label: "Fallen away", text: "Missed the last 3 meetings, and no service for more than 45 days." },
+  { label: "At risk", text: "Missed the last 2 meetings, or came to fewer than 60% this semester once 3 have counted." },
+  { label: "Inactive", text: "Missed the last 3 meetings, and no service for more than 45 days." },
   { label: "Never counted", text: "Absences that were excused, meetings missed while away, and anyone's first 30 days." },
 ] as const;
 
@@ -73,10 +73,10 @@ const ORDER: Record<PartKey, number> = { fallen: 0, slipping: 1, away: 2, unknow
 export const byDistance = (a: PersonPart, b: PersonPart) =>
   Number(needsCall(b)) - Number(needsCall(a)) || ORDER[a.status] - ORDER[b.status] || b.missed_in_a_row - a.missed_in_a_row || a.full_name.localeCompare(b.full_name);
 
-/** "2 slipping, 1 fallen away". Null when nobody is. */
+/** "1 inactive, 2 at risk". Null when nobody is. */
 export function fallingText(c: Pick<PartCounts, "slipping" | "fallen"> | undefined): string | null {
   if (!c) return null;
-  return [c.fallen && `${c.fallen} fallen away`, c.slipping && `${c.slipping} slipping`].filter(Boolean).join(", ") || null;
+  return [c.fallen && `${c.fallen} inactive`, c.slipping && `${c.slipping} at risk`].filter(Boolean).join(", ") || null;
 }
 
 /** What the member themselves reads. Kind, and never a telling off. */

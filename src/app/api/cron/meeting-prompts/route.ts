@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { chaseDue, chaseWho, daytime, type ChaseStage } from "@/lib/meetings/chase";
 import { signOffCandidates } from "@/lib/meetings/resolutions";
 import { formatMeetingTime } from "@/lib/meetings/time";
-import { notifyAll, type NotifyEvent } from "@/lib/notify";
+import { deliverAfter, notifyAll, type NotifyEvent } from "@/lib/notify";
 import { cronAuthorized } from "@/lib/security/compare";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -83,5 +83,7 @@ export async function GET(request: Request) {
       events.push(c.stage === "confirm" ? { kind: "meeting.confirm", ...about, memberId, when } : c.stage === "minutes" ? { kind: "minutes.overdue", ...about, memberId, when, started: Boolean(c.prepared_by) } : { kind: "minutes.unsigned", ...about, memberId });
   }
   await notifyAll(db, events);
+  // Also sends any phone alert that has not gone out yet, such as one a push service turned away.
+  deliverAfter([]);
   return NextResponse.json({ ok: true, starting: starting.data?.length ?? 0, waiting: waiting.length, closed, sent: events.length });
 }

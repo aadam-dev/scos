@@ -100,13 +100,13 @@ export default async function OfficerDeskPage() {
                 {inTrouble.map((a) => a.row.name.replace(/ Student Committee$/, "")).join(", ")}. A call to the chair now is easier than a missing report later. Open a committee to see who to talk to.
               </Insight>
             ) : null}
-            <Section id="taking-part" title="Members" description="Judged by recent meetings and service. Open a committee to see who.">
+            <Section id="taking-part" title="Member engagement" description="Judged by recent meetings and service. Open a committee to see who.">
               <SegmentBar
-                label="Members by how they are taking part"
+                label="Members by engagement"
                 segments={[
-                  { label: "Taking part", value: parted("taking_part"), color: "var(--pos)" },
-                  { label: "Slipping", value: parted("slipping"), color: "var(--warn)" },
-                  { label: "Fallen away", value: parted("fallen"), color: "var(--neg)" },
+                  { label: "Active", value: parted("taking_part"), color: "var(--pos)" },
+                  { label: "At risk", value: parted("slipping"), color: "var(--warn)" },
+                  { label: "Inactive", value: parted("fallen"), color: "var(--neg)" },
                   { label: "Away, new or too early", value: parted("away") + parted("not_judged"), color: "var(--line-strong)" },
                 ]}
               />

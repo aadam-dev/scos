@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { deliverAfter } from "@/lib/notify";
 import { nextStep } from "@/lib/next-step";
 import { takeReturnPath } from "@/lib/return-to";
 import { createClient } from "@/lib/supabase/server";
@@ -41,5 +42,7 @@ export async function GET(request: Request) {
     .eq("id", user.id)
     .single();
 
+  // A first sign-in may have told the chair that this person joined.
+  deliverAfter([]);
   return NextResponse.redirect(new URL(nextStep(profile) ?? (await takeReturnPath()) ?? "/dashboard", request.url));
 }

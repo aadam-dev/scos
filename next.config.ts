@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
   // redirects, so /api stays; so does a sign-in already on its way back.
   async redirects() {
     return [
+      { source: "/demo/see-who-is-falling-away", destination: "/demo/member-engagement", permanent: true },
       {
         source: "/:path((?!api/|auth/|_next/|sw\\.js).*)",
         has: [{ type: "host", value: "scos-ten.vercel.app" }],

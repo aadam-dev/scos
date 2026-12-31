@@ -62,12 +62,12 @@ const compare = exercise<{ help: boolean; open: string | null; rules: boolean }>
   ),
 });
 
-// ── Who is falling away ──────────────────────────────────────────────────────
+// ── Member engagement ──────────────────────────────────────────────────────
 
 const FALLING = [
-  { name: "Dhaka", falling: "1 fallen away", members: 5 },
-  { name: "Jakarta", falling: "3 slipping", members: 9 },
-  { name: "Accra", falling: "2 slipping", members: 15 },
+  { name: "Dhaka", falling: "1 inactive", members: 5 },
+  { name: "Jakarta", falling: "3 at risk", members: 9 },
+  { name: "Accra", falling: "2 at risk", members: 15 },
   { name: "Lagos", falling: null, members: 12 },
 ] as const;
 
@@ -75,18 +75,18 @@ const falling = exercise<{ open: string | null; rules: boolean; talk: boolean }>
   screen: "Committees",
   initial: () => ({ open: null, rules: false, talk: false }),
   steps: [
-    { key: "open", say: "One member in Dhaka has fallen away. Open Dhaka to see who.", done: (s) => s.open === "Dhaka", auto: (s) => ({ ...s, open: "Dhaka" }) },
+    { key: "open", say: "One member in Dhaka is inactive. Open Dhaka to see who.", done: (s) => s.open === "Dhaka", auto: (s) => ({ ...s, open: "Dhaka" }) },
     { key: "rules", say: "Check the rule. It is the same for every member of every committee.", done: (s) => s.rules, auto: (s) => ({ ...s, rules: true }) },
     { key: "talk", say: "See who to talk to in Dhaka.", done: (s) => s.talk, auto: (s) => ({ ...s, talk: true }) },
   ],
   Screen: ({ s, set }) => (
-    <Sheet title="Members falling away">
+    <Sheet title="Member engagement">
       <ul className="divide-y divide-line">
         {FALLING.map((c) => {
           const button = (
             <button type="button" aria-expanded={s.open === c.name} onClick={() => set({ open: s.open === c.name ? null : c.name })} className="press flex min-h-12 w-full flex-wrap items-center justify-between gap-2 rounded-[12px] px-1 py-2 text-left">
               <span><span className="block font-medium text-ink">{c.name}</span><span className="num block text-xs text-ink-3">{c.members} members</span></span>
-              <span className={c.falling ? "text-sm text-ink" : "text-sm text-ink-3"}>{c.falling ?? "Nobody"}</span>
+              <span className={c.falling ? "text-sm text-ink" : "text-sm text-ink-3"}>{c.falling ?? "No concerns"}</span>
             </button>
           );
           return (
@@ -97,7 +97,7 @@ const falling = exercise<{ open: string | null; rules: boolean; talk: boolean }>
                   <div className="step-in grid gap-3 px-1 pb-3">
                     <div className="flex items-start justify-between gap-3">
                       <p className="text-sm text-ink-2"><span className="block font-medium text-ink">Halima Osei</span>Missed the last 3 meetings. No service for 66 days.</p>
-                      <StatusChip label="Fallen away" tone="neg" />
+                      <StatusChip label="Inactive" tone="neg" />
                     </div>
                     <Spot name="talk">
                       <WButton type="button" size="sm" variant="secondary" aria-expanded={s.talk} onClick={() => set({ talk: !s.talk })}>Who to talk to</WButton>
@@ -420,7 +420,7 @@ const message = exercise<{ kind: string | null; who: string | null; sent: boolea
 });
 
 export const EXERCISES = {
-  "see-who-is-falling-away": falling,
+  "member-engagement": falling,
   "send-a-message": message,
   "decide-a-budget": decide, "answer-an-issue": issue,
   "all-rep-meeting": allRep, "compare-committees": compare, "return-a-report": giveBack, "agree-the-ranking": ranking, "read-the-audit-trail": audit, "download-the-report-pack": pack };

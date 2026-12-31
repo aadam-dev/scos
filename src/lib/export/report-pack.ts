@@ -57,7 +57,7 @@ export async function buildReportPackWorkbook({ pack, preparedBy, generatedAt }:
     { header: "Standing", key: "standing", width: 16 },
     { header: "Why", key: "why", width: 56 },
     { header: "Members", key: "members", width: 10 },
-    ...(pack.falling ? [{ header: "Slipping today", key: "slipping", width: 14 }, { header: "Fallen away today", key: "fallen", width: 17 }] : []),
+    ...(pack.falling ? [{ header: "At risk today", key: "slipping", width: 14 }, { header: "Inactive today", key: "fallen", width: 17 }] : []),
     { header: "Reached minimum", key: "reached", width: 17 },
     { header: "Hours claimed", key: "claimed", width: 14, ...hoursStyle },
     { header: "Hours sent to IOU", key: "sent", width: 17, ...hoursStyle },
