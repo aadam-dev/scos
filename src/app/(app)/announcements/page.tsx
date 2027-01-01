@@ -3,13 +3,14 @@ import { ButtonLink, DataList, DataRow, EmptyState, PageHeader, Section, StatusC
 import { messagesFor, reachOfAll } from "@/lib/announcement-data";
 import { myState, needsMyReply, percent, type Reach } from "@/lib/announcements";
 import { dayTime, whenText } from "@/lib/dates";
+import { officerDesk } from "@/lib/officer-desk";
 import { requireProfile } from "@/lib/profile";
 
 export const metadata = { title: "Announcements | SCOS" };
 
 export default async function AnnouncementsPage() {
   const profile = await requireProfile();
-  const officer = profile.platform_role === "officer";
+  const officer = officerDesk(profile);
   const admin = profile.role === "chair" || profile.role === "secretary";
   const [items, reach] = await Promise.all([messagesFor(profile.id, { officer, committeeId: profile.committee_id }), admin ? reachOfAll() : new Map<string, Reach>()]);
   const waiting = items.filter((m) => needsMyReply(m, m.mine));

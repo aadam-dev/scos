@@ -22,7 +22,10 @@ export default async function DocumentsPage({ searchParams }: PageProps<"/docume
   if (f.folder) query = query.eq("folder", f.folder);
   if (f.committee && viewer.officer) query = query.eq("committee_id", f.committee);
   for (const word of f.q.split(" ").filter(Boolean)) query = query.or(`name.ilike.*${word}*,about.ilike.*${word}*`);
-  const [{ data, error }, { data: committees }] = await Promise.all([query.returns<LibraryRow[]>(), viewer.officer ? supabase.from("committees").select("id, name").eq("is_active", true).order("name") : Promise.resolve({ data: [] as { id: string; name: string }[] })]);
+  const committeeQuery = viewer.officer
+    ? supabase.from("committees").select("id, name").eq(profile.sandbox_view ? "is_sandbox" : "is_active", true).order("name")
+    : Promise.resolve({ data: [] as { id: string; name: string }[] });
+  const [{ data, error }, { data: committees }] = await Promise.all([query.returns<LibraryRow[]>(), committeeQuery]);
   if (error) console.error("[documents]", error.message);
   const rows = (data ?? []).slice(0, PAGE);
   const more = (data?.length ?? 0) > PAGE;

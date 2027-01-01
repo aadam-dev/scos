@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { ButtonLink, EmptyState, PageHeader, Section, StatusChip, WButton } from "@/components/workspace";
 import { ago, formatDeadline, isLateReport, relativeDays, reportStage } from "@/lib/awareness/labels";
 import type { CycleRow } from "@/lib/awareness/load";
+import { liveOfficer } from "@/lib/officer-desk";
 import { requireOfficerProfile } from "@/lib/officer";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,7 @@ function dayAfter(deadline: string | null) {
 export default async function OfficerAwarenessPage({ searchParams }: Props) {
   const officer = await requireOfficerProfile();
   const isOfficer = officer.platform_role === "officer";
+  const live = liveOfficer(officer);
   const { cycle: cycleParam, show = "all" } = await searchParams;
   const supabase = await createClient();
 
@@ -92,9 +94,11 @@ export default async function OfficerAwarenessPage({ searchParams }: Props) {
         actions={
           current && isOfficer ? (
             <>
+              {live ? (
               <ButtonLink href={`/officer/awareness/judging?cycle=${current.id}`} variant="secondary">
                 <Scale aria-hidden /> Judging
               </ButtonLink>
+              ) : null}
               <ButtonLink href={`/api/awareness/programme?cycle=${current.id}`} variant="secondary" prefetch={false}>
                 <FileSpreadsheet aria-hidden /> Programme summary
               </ButtonLink>
@@ -106,7 +110,7 @@ export default async function OfficerAwarenessPage({ searchParams }: Props) {
       {!current ? (
         <Section>
           <EmptyState icon={<HeartHandshake />} title="No cycles yet">
-            Open the first Awareness Month below. Every chair is notified.
+            {live ? "Open the first Awareness Month below. Every chair is notified." : "This practice world has no Awareness Month yet. Reset the practice committee to open one."}
           </EmptyState>
         </Section>
       ) : (
@@ -223,7 +227,7 @@ export default async function OfficerAwarenessPage({ searchParams }: Props) {
         </>
       )}
 
-      {isOfficer ? (
+      {live ? (
         <Section id="open" title="Open a new cycle" description="Awareness Month runs twice a year. Every chair is notified when it opens.">
           <ActionForm action={openAwarenessCycle} className="grid gap-3 rounded-card bg-surface p-4 shadow-card sm:grid-cols-3 sm:p-5">
             <div className="sm:col-span-2">

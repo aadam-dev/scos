@@ -44,7 +44,9 @@ export async function GET(request: Request) {
   if (error) return NextResponse.json({ message: "Meetings unavailable." }, { status: 500 });
 
   let sent = 0;
-  for (const m of meetings ?? []) {
+  const { data: practice } = await supabase.from("committees").select("id").eq("is_sandbox", true);
+  const practiceIds = new Set((practice ?? []).map((c) => c.id));
+  for (const m of (meetings ?? []).filter((meeting) => !practiceIds.has(meeting.committee_id))) {
     // Claim the meeting first so a retried run can't remind twice.
     const { data: claimed } = await supabase
       .from("meetings")

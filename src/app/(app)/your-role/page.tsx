@@ -14,7 +14,7 @@ export default async function YourRolePage({ searchParams }: PageProps<"/your-ro
   const [{ message }, profile] = await Promise.all([searchParams, requireProfile()]);
   const jobs = jobsFor(profile);
   const read = profile.role_read === roleKey(profile);
-  const officer = profile.platform_role === "officer";
+  const officer = profile.platform_role === "officer" || profile.sandbox_view === "officer";
   const runs = !officer && (profile.role === "chair" || profile.role === "secretary");
 
   const { data, error } = runs

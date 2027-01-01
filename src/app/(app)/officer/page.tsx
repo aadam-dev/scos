@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { ButtonLink, EmptyState, Insight, Metric, MetricGroup, PageHeader, Section, SegmentBar, TwoColumn, WButton } from "@/components/workspace";
 import { getCommitteeMapItems } from "@/lib/committee-map";
 import { hours, longDate, plural, shortDate } from "@/lib/dates";
+import { liveOfficer } from "@/lib/officer-desk";
 import { requireOfficerProfile } from "@/lib/officer";
 import { loadProgramme } from "@/lib/programme";
 import { createClient } from "@/lib/supabase/server";
@@ -17,7 +18,8 @@ export const metadata = { title: "Officer desk | SCOS" };
 
 export default async function OfficerDeskPage() {
   const [officer, programme, mapItems] = await Promise.all([requireOfficerProfile(), loadProgramme(), getCommitteeMapItems()]);
-  const { data: invites } = officer.platform_role === "officer" ? await (await createClient()).from("officer_invites").select("id, email, created_at").is("accepted_at", null).order("created_at") : { data: null };
+  const live = liveOfficer(officer);
+  const { data: invites } = live ? await (await createClient()).from("officer_invites").select("id, email, created_at").is("accepted_at", null).order("created_at") : { data: null };
   const { parts, active, waiting, cycle, reports, reportOf } = programme;
   const sum = (k: "members" | "members_on_track" | "minutes_claimed" | "attendance_present" | "attendance_expected" | "meetings_held") => active.reduce((n, a) => n + Number(a.row[k]), 0);
   const attendance = pct(sum("attendance_present"), sum("attendance_expected"));
@@ -70,7 +72,7 @@ export default async function OfficerDeskPage() {
           <Section id="map" title="Where they are" description="Pick a committee to open its public page." bodyClassName="overflow-hidden p-0 sm:p-0">
             <CommitteesMap committees={mapItems.filter((m) => !slugs.size || slugs.has(m.slug))} className="relative h-[380px] w-full overflow-hidden rounded-card" />
           </Section>
-            {officer.platform_role === "officer" ? (
+            {live ? (
               <Section id="invite" title="Name another officer" description="They become an SC Officer, with everything you can see, the first time they sign in with this address.">
                 <ActionForm action={inviteOfficer} className="grid gap-3">
                   <div className="grid gap-1.5">

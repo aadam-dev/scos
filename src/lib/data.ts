@@ -283,6 +283,7 @@ export async function getActiveCommittees() {
     .from("committees")
     .select("id, name, location, country, region")
     .eq("is_active", true)
+    .eq("is_sandbox", false)
     .order("name", { ascending: true });
 
   return data ?? [];

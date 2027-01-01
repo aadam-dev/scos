@@ -36,11 +36,11 @@ const STEPS: { key: Status; label: string }[] = [
 export default async function JudgingPage({ searchParams }: PageProps<"/officer/awareness/judging">) {
   const officer = await requireOfficerProfile();
   const header = { title: "Judging", back: { href: "/officer/awareness", label: "All committees" } };
-  if (officer.platform_role !== "officer") {
+  if (officer.platform_role !== "officer" || officer.sandbox_view === "officer") {
     return (
       <>
         <PageHeader {...header} />
-        <Section><EmptyState icon={<Scale />} title="SC officers run the judging">You&apos;ll find your committee&apos;s scores under Results once they are published.</EmptyState></Section>
+        <Section><EmptyState icon={<Scale />} title="SC officers run the judging">{officer.sandbox_view === "officer" ? "Judging belongs to the live programme. Practice reports can still be read under All committees." : "You'll find your committee's scores under Results once they are published."}</EmptyState></Section>
       </>
     );
   }

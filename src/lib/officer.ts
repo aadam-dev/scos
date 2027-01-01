@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAuthProfileState } from "@/lib/profile";
 import { isActiveMember, type ActiveProfile } from "@/lib/profile-client";
+import { officerDesk } from "@/lib/officer-desk";
 import type { PlatformRole } from "@/lib/types";
 
 export type OfficerProfile = ActiveProfile & { platform_role: PlatformRole };
@@ -19,8 +20,8 @@ export function hasOfficerAccess(
 export async function getOfficerProfile(): Promise<OfficerProfile | null> {
   const { user, profile } = await getAuthProfileState();
   if (!user || !profile || !isActiveMember(profile)) return null;
-  if (!hasOfficerAccess(profile.role, profile.platform_role ?? null)) return null;
-  return { ...profile, platform_role: profile.platform_role === "officer" ? "officer" : "member" };
+  if (!hasOfficerAccess(profile.role, profile.platform_role ?? null) && !officerDesk(profile)) return null;
+  return { ...profile, platform_role: officerDesk(profile) ? "officer" : "member" };
 }
 
 export async function requireOfficerProfile(): Promise<OfficerProfile> {
@@ -28,8 +29,8 @@ export async function requireOfficerProfile(): Promise<OfficerProfile> {
   if (!user) redirect("/login");
   if (!profile) redirect("/login?message=Profile not ready. Try signing in again.");
   if (!isActiveMember(profile)) redirect("/membership");
-  if (!hasOfficerAccess(profile.role, profile.platform_role ?? null)) {
+  if (!hasOfficerAccess(profile.role, profile.platform_role ?? null) && !officerDesk(profile)) {
     redirect("/dashboard?message=The officer console is for SC officers and chairs.");
   }
-  return { ...profile, platform_role: profile.platform_role === "officer" ? "officer" : "member" };
+  return { ...profile, platform_role: officerDesk(profile) ? "officer" : "member" };
 }

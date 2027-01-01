@@ -30,10 +30,10 @@ function groups(dir: string): string[] {
   }
 }
 
-const member: Viewer = { active: true, admin: false, chair: false, treasurer: false, officer: false };
-const chair: Viewer = { active: true, admin: true, chair: true, treasurer: false, officer: false };
+const member: Viewer = { active: true, admin: false, chair: false, treasurer: false, officer: false, practice: false };
+const chair: Viewer = { active: true, admin: true, chair: true, treasurer: false, officer: false, practice: false };
 const treasurer: Viewer = { ...member, treasurer: true };
-const officer: Viewer = { active: true, admin: false, chair: false, treasurer: false, officer: true };
+const officer: Viewer = { active: true, admin: false, chair: false, treasurer: false, officer: true, practice: false };
 
 describe("app registry", () => {
   it("every href resolves to a real page", () => {

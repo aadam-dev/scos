@@ -20,6 +20,7 @@ export async function GET(request: Request) {
   const { data: cycle } = await supabase
     .from("awareness_cycles")
     .select("id, title, deadline")
+    .is("sandbox_owner", null)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();

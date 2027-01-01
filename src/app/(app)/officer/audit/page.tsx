@@ -16,7 +16,8 @@ export default async function OfficerAuditPage({ searchParams }: PageProps<"/off
   const isOfficer = profile.platform_role === "officer";
   const filters = readFilters(params);
   const page = Math.min(1000, Math.max(0, Math.floor(Number(params.page)) || 0));
-  const [{ lines, more }, { data: committeeRows }] = await Promise.all([loadAudit(supabase, filters, page), supabase.from("committees").select("id, name").order("name")]);
+  const committeeQuery = supabase.from("committees").select("id, name").eq("is_sandbox", Boolean(profile.sandbox_view)).order("name");
+  const [{ lines, more }, { data: committeeRows }] = await Promise.all([loadAudit(supabase, filters, page), committeeQuery]);
   const committees = new Map((committeeRows ?? []).map((c) => [c.id, c.name]));
   const filtered = Boolean(filterQuery(filters));
 

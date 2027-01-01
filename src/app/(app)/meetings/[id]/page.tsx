@@ -391,7 +391,7 @@ export default async function MeetingDetailPage({ params, searchParams }: PagePr
         )}
       </Section>
 
-      {isCommitteeAdmin(profile.role) || profile.platform_role === "officer" ? <HistorySection id={meeting.id} title={meeting.title} /> : null}
+      {isCommitteeAdmin(profile.role) || profile.platform_role === "officer" || profile.sandbox_view === "officer" ? <HistorySection id={meeting.id} title={meeting.title} /> : null}
     </>
   );
 }

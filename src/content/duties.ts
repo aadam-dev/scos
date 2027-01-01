@@ -199,11 +199,12 @@ export interface Holder {
   role?: string | null;
   position?: string | null;
   platform_role?: string | null;
+  sandbox_view?: string | null;
 }
 
 /** Every job this person holds, the most particular first. Everyone on a committee is also a member. */
 export function jobsFor(p: Holder): Job[] {
-  if (p.platform_role === "officer") return [jobOf("officer")!];
+  if (p.platform_role === "officer" || p.sandbox_view === "officer") return [jobOf("officer")!];
   const keys = [p.role === "chair" || p.role === "secretary" ? p.role : null, p.position && p.position !== "none" ? p.position : null, "member"];
   return keys.flatMap((k) => (k ? (jobOf(k) ?? []) : []));
 }

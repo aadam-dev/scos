@@ -4,6 +4,7 @@ import { FocusRow } from "@/components/layout/focus-row";
 import { WorkspaceTheme } from "@/components/layout/theme";
 import { AppShell } from "@/components/layout/app-shell";
 import { DemoBanner } from "@/components/layout/demo-banner";
+import { PracticeBanner } from "@/components/layout/practice-banner";
 import { WorkspaceFooter } from "@/components/layout/workspace-footer";
 import { LiveRefresh } from "@/components/notifications/live-refresh";
 import { DeviceSync } from "@/components/pwa/device-sync";
@@ -37,6 +38,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <FocusRow />
       </Suspense>
       {demo ? <DemoBanner /> : null}
+      {profile?.sandbox_view ? <PracticeBanner view={profile.sandbox_view} /> : null}
       <AppShell apps={apps} viewer={card} unread={badges.unread ?? 0} guide={guide} footer={<WorkspaceFooter />}>
         {children}
       </AppShell>

@@ -3,6 +3,7 @@ import { Clock } from "lucide-react";
 import { redirect } from "next/navigation";
 import { signOut } from "@/actions/auth";
 import { requestCommitteeMembership } from "@/actions/membership";
+import { enterSandbox } from "@/actions/sandbox";
 import { Alert } from "@/components/ui/alert";
 import { Field } from "@/components/ui/field";
 import { FormSubmitButton } from "@/components/ui/form-submit-button";
@@ -48,6 +49,11 @@ export default async function MembershipPage({ searchParams }: PageProps<"/membe
     <div className="mx-auto w-full max-w-2xl">
       <PageHeader title="Join your committee" description={`You are signed in as ${profile?.email ?? user.email}.`} actions={<SignOut label="Use another account" />} />
       {typeof message === "string" ? <Alert className="mt-4">{message}</Alert> : null}
+      <Section title="Look around first" description="Open a practice committee of your own. You can try member, chair, secretary, treasurer and officer views. Nothing there is a real Student Committee, and you can leave whenever you want.">
+        <SafeForm action={enterSandbox}>
+          <FormSubmitButton pendingLabel="Opening...">Explore the practice committee</FormSubmitButton>
+        </SafeForm>
+      </Section>
       {request ? (
         <Section title="Your request" actions={<StatusChip label={request.status === "pending" ? "Waiting" : request.status === "approved" ? "Accepted" : "Declined"} tone={request.status === "pending" ? "warn" : request.status === "approved" ? "pos" : "neutral"} />}>
           <p className="whitespace-pre-wrap text-[0.875rem] text-ink-2">{request.message}</p>

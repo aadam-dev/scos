@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ButtonLink, DataList, DataRow, EmptyState, PageHeader, Section, Segmented, StatusChip, TwoColumn } from "@/components/workspace";
 import { plural, shortDate } from "@/lib/dates";
 import { safeRows } from "@/lib/ops";
+import { officerDesk } from "@/lib/officer-desk";
 import { requireProfile } from "@/lib/profile";
 import { exactHours, FORM_COLUMNS, formStage, type FormStatus, type ServiceForm } from "@/lib/service-form";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +27,7 @@ const SHOW: { key: string; label: string; status: FormStatus[] }[] = [
 
 export default async function OfficerFormsPage({ searchParams }: PageProps<"/officer/forms">) {
   const [profile, params, supabase] = await Promise.all([requireProfile(), searchParams, createClient()]);
-  if (profile.platform_role !== "officer") redirect("/dashboard");
+  if (!officerDesk(profile)) redirect("/dashboard");
   const show = SHOW.find((s) => s.key === params.show) ?? SHOW[0]!;
   const [forms, { data: mine }, committees, { count: waiting }] = await Promise.all([
     safeRows<ServiceForm>(() => {
@@ -34,7 +35,7 @@ export default async function OfficerFormsPage({ searchParams }: PageProps<"/off
       return (show.key === "sign" ? q.eq("kind", "committee").order("sent_at") : q.order("sent_at", { ascending: false })).limit(200);
     }),
     supabase.from("form_details").select("sign_name, sign_email, signature").eq("profile_id", profile.id).maybeSingle(),
-    safeRows<{ id: string; name: string }>(() => supabase.from("committees").select("id, name")),
+    safeRows<{ id: string; name: string }>(() => supabase.from("committees").select("id, name").eq("is_sandbox", Boolean(profile.sandbox_view))),
     supabase.from("service_forms").select("id", { count: "exact", head: true }).eq("status", "sent").eq("kind", "committee"),
   ]);
   const nameOf = new Map(committees.map((c) => [c.id, c.name.replace(/ Student Committee$/, "")]));

@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   const now = Date.now();
   const iso = (days: number) => new Date(now + days * 86_400_000).toISOString();
 
-  const { data: committees, error } = await supabase.from("committees").select("id").eq("is_active", true);
+  const { data: committees, error } = await supabase.from("committees").select("id").eq("is_active", true).eq("is_sandbox", false);
   if (error) return NextResponse.json({ message: "Committees unavailable." }, { status: 500 });
 
   let sent = 0;

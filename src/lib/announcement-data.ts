@@ -66,9 +66,13 @@ export async function committeesKeepingUp(days = 90) {
 /** How many people each choice in "Who is it for?" would reach today. */
 export async function audienceSizes(senderId: string) {
   const db = await createClient();
+  const { data: sender } = await db.from("profiles").select("sandbox_view").eq("id", senderId).maybeSingle();
+  const practice = Boolean(sender?.sandbox_view);
   const [people, committees] = await Promise.all([
     db.from("profiles").select("id, committee_id, role").eq("membership_status", "active").order("id").limit(10_000),
-    db.from("committees").select("id, name").eq("is_active", true).order("name"),
+    practice
+      ? db.from("committees").select("id, name").eq("is_sandbox", true).order("name")
+      : db.from("committees").select("id, name").eq("is_active", true).eq("is_sandbox", false).order("name"),
   ]);
   if (people.error || committees.error) throw new Error("The committees could not be read.");
   const others = (people.data as { id: string; committee_id: string | null; role: string }[]).filter((p) => p.id !== senderId);

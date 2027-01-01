@@ -26,7 +26,7 @@ const SAVED = "The semester is closed, but its record could not be filed. Use â€
 async function mayRun(committeeId: string) {
   const profile = await requireProfile();
   const own = profile.committee_id === committeeId && (profile.role === "chair" || profile.role === "secretary");
-  return own || profile.platform_role === "officer" ? profile : null;
+  return own || profile.platform_role === "officer" || profile.sandbox_view === "officer" ? profile : null;
 }
 
 function refresh() {

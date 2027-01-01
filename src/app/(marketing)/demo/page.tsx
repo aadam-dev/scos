@@ -114,6 +114,7 @@ export default function DemoPage() {
         <div className={wrap}>
           <h2 id="try-title" className={h2}>Now try it. Which one are you?</h2>
           <p className={`${lead} mb-7`}>{USE_CASES.length} short exercises, one or two minutes each. Each one shows you what to press, or does it for you. No account, and nothing is saved.</p>
+          <p className="mb-7 max-w-[60ch] text-ink-2">To use the real screens, <Link href="/login" className="font-medium text-ink underline-offset-4 hover:underline">sign in with Google</Link>. If you are not on a committee list yet, you can open a practice committee and switch between the jobs.</p>
           <RolePicker />
         </div>
       </section>

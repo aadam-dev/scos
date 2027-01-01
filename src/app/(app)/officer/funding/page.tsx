@@ -15,7 +15,8 @@ export const metadata = { title: "Funding - Officer console" };
 const short = (n?: string | null) => (n ?? "A committee").replace(/ Student Committee$/, "");
 
 export default async function OfficerFundingPage({ searchParams }: PageProps<"/officer/funding">) {
-  await requireOfficerProfile();
+  const officer = await requireOfficerProfile();
+  const live = officer.sandbox_view !== "officer";
   const [params, list, pots] = await Promise.all([searchParams, fundingList(), createClient().then((db) => db.from("funding_pots").select("half_year, amount, note"))]);
   const now = halfOf(new Date().toISOString());
   const half = params.half === nextHalf(now) ? nextHalf(now) : now;
@@ -54,12 +55,14 @@ export default async function OfficerFundingPage({ searchParams }: PageProps<"/o
                 <Metric label="Approved" value={amount(given)} size="sm" context={asking ? `${amount(asking)} more asked for` : undefined} />
               </MetricGroup>
             ) : <EmptyState title={`No funds set for ${halfLabel(half)}`}>Set them before you approve a budget. Programmes count in the half of the year they take place.</EmptyState>}
+            {live ? (
             <ActionForm action={setFundingPot} key={`${half}-${pot?.amount ?? ""}`} className="grid gap-3 border-t border-line pt-4">
               <input type="hidden" name="half" value={half} />
               <Field id="amount" label={`Funds for ${halfLabel(half)}, USD`} hint="Only SC Officers see this.">
                 <div className="flex gap-2"><Input id="amount" name="amount" inputMode="decimal" autoComplete="off" required defaultValue={pot ? Number(pot.amount) : undefined} /><WButton type="submit" variant="secondary" className="h-10">{pot ? "Change" : "Set"}</WButton></div>
               </Field>
             </ActionForm>
+            ) : <p className="border-t border-line pt-4 text-[0.875rem] text-ink-2">Practice budgets can be decided without setting the live funds.</p>}
           </Section>
         }
       />

@@ -19,6 +19,9 @@ export async function queueCommitteeEmail({
   }
 
   const supabase = createAdminClient();
+  const { data: committee } = await supabase.from("committees").select("is_sandbox").eq("id", committeeId).maybeSingle();
+  if (committee?.is_sandbox) return;
+
   const { data: members } = await supabase
     .from("profiles")
     .select("id, email")
@@ -53,6 +56,11 @@ export async function sendEmailEvent(eventId: string) {
     .single();
 
   if (!event || event.status !== "queued") return;
+
+  if (String(event.to_email ?? "").endsWith("@sandbox.scos.invalid") || (event.committee_id && (await supabase.from("committees").select("is_sandbox").eq("id", event.committee_id).maybeSingle()).data?.is_sandbox)) {
+    await supabase.from("email_events").update({ status: "failed", error_message: "Practice committees do not send email.", sent_at: new Date().toISOString() }).eq("id", eventId);
+    return;
+  }
 
   const resend = new Resend(process.env.RESEND_API_KEY);
   const result = await resend.emails.send({

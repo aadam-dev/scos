@@ -62,6 +62,8 @@ export interface Viewer {
   treasurer: boolean;
   /** IOU SC Officer (platform role). */
   officer: boolean;
+  /** A visitor in their own practice committee. */
+  practice: boolean;
 }
 
 export function viewerFrom(
@@ -70,6 +72,7 @@ export function viewerFrom(
         role?: CommitteeRole | string | null;
         position?: CommitteePosition | string | null;
         platform_role?: PlatformRole | string | null;
+        sandbox_view?: string | null;
         membership_status?: string | null;
       }
     | null
@@ -82,7 +85,8 @@ export function viewerFrom(
     admin: active && (role === "chair" || role === "secretary"),
     chair: active && role === "chair",
     treasurer: active && profile?.position === "treasurer",
-    officer: profile?.platform_role === "officer",
+    officer: profile?.platform_role === "officer" || profile?.sandbox_view === "officer",
+    practice: Boolean(profile?.sandbox_view),
   };
 }
 
@@ -235,7 +239,7 @@ export const APPS: AppDef[] = [
       { href: "/awareness/report", label: "Our report", visible: member, badge: "awareness", keywords: ["awareness month", "table of contents", "sign off"] },
       { href: "/awareness/results", label: "Results", visible: member, keywords: ["awareness month", "winners", "top 10", "honourable mentions", "ranking", "scores"] },
       { href: "/officer/awareness", label: "All committees", group: "manage", visible: (v) => v.officer, keywords: ["accept", "return", "nudge", "tracker"] },
-      { href: "/officer/awareness/judging", label: "Judging", group: "manage", visible: (v) => v.officer, keywords: ["judges", "criteria", "score", "rank", "top 10", "honourable mentions", "all rep meeting"] },
+      { href: "/officer/awareness/judging", label: "Judging", group: "manage", visible: (v) => v.officer && !v.practice, keywords: ["judges", "criteria", "score", "rank", "top 10", "honourable mentions", "all rep meeting"] },
     ],
   },
   {

@@ -509,7 +509,7 @@ export async function addAwarenessComment(formData: FormData): Promise<ActionRes
 
   const { data: report } = await supabase.from("awareness_reports").select("id, committee_id, status").eq("id", v.reportId).maybeSingle();
   if (!report) return { ok: false, message: "That report wasn't found." };
-  const fromOfficer = profile.platform_role === "officer" && report.committee_id !== profile.committee_id;
+  const fromOfficer = (profile.platform_role === "officer" || profile.sandbox_view === "officer") && report.committee_id !== profile.committee_id;
 
   const { error } = await supabase.from("awareness_comments").insert({
     report_id: v.reportId,

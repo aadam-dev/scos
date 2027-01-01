@@ -12,6 +12,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { officerDesk } from "@/lib/officer-desk";
 import { requireAdminProfile, requireProfile } from "@/lib/profile";
 import { recordAudit } from "@/lib/audit";
 import { guardMessage } from "@/lib/ops";
@@ -35,7 +36,7 @@ const requestSchema = z.object({
 /** A chair or secretary keeps their own committee's list; an SC Officer keeps every one. The database checks which list. */
 async function requireListKeeper() {
   const me = await requireProfile();
-  return me.platform_role === "officer" ? me : requireAdminProfile();
+  return officerDesk(me) ? me : requireAdminProfile();
 }
 const listChanged = () => {
   revalidatePath("/admin/members");

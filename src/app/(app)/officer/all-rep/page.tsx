@@ -16,7 +16,7 @@ function Step({ id, to, label, variant }: { id: string; to: "open" | "close"; la
 
 export default async function OfficerAllRepPage() {
   const officer = await requireOfficerProfile();
-  const isOfficer = officer.platform_role === "officer";
+  const isOfficer = officer.platform_role === "officer" && officer.sandbox_view !== "officer";
   const db = await createClient();
   const [meetings, codes, came, names] = await Promise.all([
     db.from("rep_meetings").select("id, title, starts_at, link, agenda, opened_at, closed_at").order("starts_at", { ascending: false }).limit(40),

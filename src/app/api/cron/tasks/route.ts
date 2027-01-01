@@ -42,7 +42,9 @@ export async function GET(request: Request) {
     .not("target_date", "is", null)
     .lte("target_date", horizon);
   if (error) return NextResponse.json({ message: "Tasks unavailable." }, { status: 500 });
-  const tasks = (data ?? []) as Task[];
+  const { data: practice } = await supabase.from("committees").select("id").eq("is_sandbox", true);
+  const practiceIds = new Set((practice ?? []).map((c) => c.id));
+  const tasks = ((data ?? []) as Task[]).filter((task) => !practiceIds.has(task.committee_id));
 
   // Who is still an active member: suspended and former members get nothing.
   const people = [...new Set(tasks.flatMap((t) => [t.owner_id, ...(t.planning_item_members ?? []).map((m) => m.member_id)]).filter(Boolean))] as string[];

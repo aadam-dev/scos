@@ -19,8 +19,8 @@ const POSITION_LABELS: Record<CommitteePosition, string | null> = {
 };
 
 /** "Chair, Accra SC" / "Treasurer, Kumasi SC" / "IOU SC Officer". */
-export function titleFor(profile: Pick<Profile, "role" | "position" | "platform_role">, committeeName: string | null) {
-  if (profile.platform_role === "officer") return "IOU SC Officer";
+export function titleFor(profile: Pick<Profile, "role" | "position" | "platform_role" | "sandbox_view">, committeeName: string | null) {
+  if (profile.platform_role === "officer" || profile.sandbox_view === "officer") return profile.sandbox_view === "officer" ? "Practice SC Officer" : "IOU SC Officer";
   const role =
     (profile.position && POSITION_LABELS[profile.position]) ||
     (profile.role === "chair" ? "Chair" : profile.role === "secretary" ? "Secretary" : "Member");

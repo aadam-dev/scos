@@ -31,7 +31,7 @@ export default async function AnnouncementPage({ params, searchParams }: PagePro
   if (!data) notFound();
   const m = data as Message;
   const mine = receipt.data as Receipt | null;
-  const officer = profile.platform_role === "officer";
+  const officer = profile.platform_role === "officer" || profile.sandbox_view === "officer";
   const admin = profile.role === "chair" || profile.role === "secretary";
   const canManage = m.scope === "global" ? officer : admin && m.committee_id === profile.committee_id;
   const open = isOpen(m);

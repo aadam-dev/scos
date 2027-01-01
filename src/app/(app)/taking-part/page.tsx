@@ -19,7 +19,7 @@ export default async function TakingPartPage() {
   if (!part) return (
     <>
       <PageHeader title="My engagement" description="How you are doing, by the same rules as everyone else." />
-      <Section><EmptyState title="Nothing to show" action={<ButtonLink href="/dashboard" size="sm">Go home</ButtonLink>}>{me.platform_role === "officer" ? "Officers aren't on a committee's register." : "This couldn't be loaded. Try again in a moment."}</EmptyState></Section>
+      <Section><EmptyState title="Nothing to show" action={<ButtonLink href="/dashboard" size="sm">Go home</ButtonLink>}>{me.platform_role === "officer" || me.sandbox_view === "officer" ? "Officers aren't on a committee's register." : "This couldn't be loaded. Try again in a moment."}</EmptyState></Section>
     </>
   );
   const words = kindWords(part);

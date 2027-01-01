@@ -34,9 +34,11 @@ async function awarenessIn(supabase: SupabaseClient, period: Period): Promise<Pa
  */
 export async function loadPack(supabase: SupabaseClient, params: Record<string, string | string[] | undefined>): Promise<{ pack: ReportPack; semester: Period; problem: string | null }> {
   const today = new Date().toISOString().slice(0, 10); // Accra keeps UTC.
-  const { data: terms, error: termError } = await supabase.from("committees").select("semester_start, semester_end").eq("is_active", true);
+  const { data: terms, error: termError } = await supabase.from("committees").select("semester_start, semester_end, is_active, is_sandbox");
   if (termError) throw new Error(`committees: ${termError.message}`);
-  const semester = commonSemester(terms ?? [], today);
+  const rows = (terms ?? []) as { semester_start: string; semester_end: string; is_active: boolean; is_sandbox: boolean }[];
+  const practice = rows.filter((row) => row.is_sandbox);
+  const semester = commonSemester(practice.length ? practice : rows.filter((row) => row.is_active && !row.is_sandbox), today);
   const { problem, ...period } = readPeriod(params, semester);
 
   const [{ data, error }, awareness, parts] = await Promise.all([supabase.rpc("programme_report", { p_from: period.from, p_to: period.to }), awarenessIn(supabase, period), standingCounts()]);

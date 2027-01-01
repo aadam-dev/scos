@@ -12,6 +12,7 @@ import { ButtonLink, PageHeader, Section, StatusChip, TwoColumn } from "@/compon
 import { COMMITTEE_WORK, COMMITTEE_WORK_LIMIT } from "@/content/hours-guide";
 import { plainDate, plural, shortDate } from "@/lib/dates";
 import { evidenceFiles } from "@/lib/home";
+import { officerDesk } from "@/lib/officer-desk";
 import { requireProfile } from "@/lib/profile";
 import { exactHours, FORM_COLUMNS, formStage, type ServiceForm } from "@/lib/service-form";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +21,7 @@ export const metadata = { title: "Sign a supervisor form | SCOS" };
 
 export default async function OfficerFormPage({ params, searchParams }: PageProps<"/officer/forms/[id]">) {
   const [{ id }, { message }, profile, supabase] = await Promise.all([params, searchParams, requireProfile(), createClient()]);
-  if (profile.platform_role !== "officer") redirect("/dashboard");
+  if (!officerDesk(profile)) redirect("/dashboard");
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { data } = await supabase.from("service_forms").select(FORM_COLUMNS).eq("id", id).eq("kind", "committee").maybeSingle();
   if (!data) notFound();

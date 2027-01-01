@@ -40,6 +40,7 @@ export type Profile = {
   email: string;
   role: CommitteeRole;
   platform_role?: PlatformRole | null;
+  sandbox_view?: "member" | "chair" | "secretary" | "treasurer" | "officer" | null;
   position?: CommitteePosition | null;
   tour_progress?: TourProgress | null;
   joined_date: string | null;
